@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آزمایشگاه شبکه | HomeNet OS</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script><script defer src="device.js"></script>
+<script defer src="engine.js"></script><script defer src="simulation.js"></script>
+<script defer src="capacity.js"></script><script defer src="dashboard.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand" dir="ltr"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#08786d"/><path d="M10 26V15l10-6 10 6v11M10 21h20" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="10" cy="28" r="3" fill="#b9ffcf"/><circle cx="30" cy="28" r="3" fill="#b9ffcf"/><circle cx="20" cy="21" r="3" fill="#fff"/></svg>HomeNet <span>OS</span></div>
+<span class="badge">آفلاین · آزمایشگاه ۲</span></div>
+<nav class="wrap" aria-label="بخش‌ها"><button aria-pressed="true" data-page="network">مسیرها</button><button data-page="capacity">ظرفیت</button><button data-page="device">شناسنامه</button><button data-page="compare">مقایسه</button></nav>
+</header>
+<main class="wrap">
+<p id="error" role="alert" hidden></p>
+<section id="network">
+<div class="title"><div><h1>شبیه‌ساز مسیرها</h1><p>برای آزمایش قطع و بازگشت، وضعیت لینک‌ها را تغییر دهید.</p></div><button id="reset">بازنشانی نمونه</button></div>
+<div class="grid links" id="links"></div>
+<div class="columns">
+<div>
+<article class="result" aria-live="polite">
+<div class="bar"><span>تصمیم برای جریان نمونه</span><b id="generation"></b></div>
+<h2 id="action"></h2><p id="reason"></p>
+<div id="route"></div></article>
+<article><div class="bar"><h2>ساعت مجازی DSL</h2><b class="badge" id="time"></b></div>
+<div id="ticks" dir="ltr" aria-hidden="true"></div>
+<input aria-label="ثانیهٔ شبیه‌سازی" id="second" type="range" dir="ltr" min="0" max="38" step="2" value="38">
+<div class="bar points" dir="ltr"><button data-second="0">0s</button><button data-second="6">6s</button><button data-second="8">8s</button><button data-second="38">38s</button></div>
+<p id="clockNote"></p>
+<label><input id="cold" type="checkbox"> شروع سرد از زمان همگامی خط</label>
+</article>
+</div>
+<article><h2>سیاست ترافیک</h2>
+<label class="stack">اولویت جریان<select id="profile"><option value="game">بازی · اول DSL</option><option value="A">دانلود A · فیبر، DSL، سلولی</option><option value="B">دانلود B · فیبر، سلولی، DSL</option><option value="weighted">وزنی · فیبر ۳ و DSL ۱</option></select></label>
+<div class="bar"><button id="next">جریان تازه</button><b id="flow"></b></div>
+<div id="controls"></div>
+</article>
+</div>
+<article><h2>آخرین تصمیم‌ها</h2><p>هشت رویداد آخر در حافظهٔ این صفحه نگه داشته می‌شود.</p><ol id="log"></ol></article>
+</section>
+<section id="capacity" hidden>
+<h1>ظرفیت دو مسیر</h1><p>آزمایش مستقل با فیبر و DSL مصنوعی. همهٔ نرخ‌ها بر حسب مگابیت بر ثانیه هستند.</p>
+<div class="grid" id="rates" aria-live="polite"></div>
+<article><h2>محدودیت سمت مقابل</h2><div class="grid">
+<label class="stack">سقف مشترک <input id="peer" type="number" min="0" max="1000000" value="120"></label>
+<label class="stack">تعداد جریان‌های مستقل<input id="flows" type="number" min="1" max="10000" value="16"></label>
+<label><input type="checkbox" id="compatible"> همتای سازگار با تجمیع</label></div></article>
+<div class="columns" id="capacityLinks"></div>
+<p>تک‌جریان عادی روی سریع‌ترین مسیر سالم است. چند جریان می‌توانند هر دو مسیر را اشباع کنند. کران نظری سربار، بازچینی و کنترل ازدحام را لحاظ نمی‌کند. این مدل سنجش MPTCP نیست.</p>
+</section>
+<section id="device" hidden>
+<h1>شناسنامهٔ دستگاه</h1>
+<article class="result"><div class="bar"><h2 dir="ltr">D5H-EA62</h2><b>Etisalat</b></div><p>اطلاعات تاریخی از F357 و F364 • نرم‌افزار <bdi id="historical"></bdi></p>
+<p>پنل فعلی بررسی نشد. نسخهٔ کنونی، برد و باندهای فعال نامعلوم‌اند.</p></article>
+<article><h2>دو فهرست تاریخی باند</h2><p id="bands" dir="ltr"></p><p>این دو تصویر انتخاب‌های رابط را نشان می‌دهند. عملکرد قفل یا تجمیع تأیید نشده است.</p></article>
+<article><h2>سیگنال و منابع · دادهٔ مصنوعی</h2><p>سن بیش از ۶۰ ثانیه در این نمونه کهنه محسوب می‌شود.</p><div id="metrics" class="grid"></div></article>
+<article><h2>شواهد ۳۳ قابلیت</h2><p>فقط نمایش • نتیجهٔ فعلی، اثر و ماندگاری همگی نامعلوم‌اند. منابع آرشیوی به نقل از بررسی قبلی‌اند.</p><div id="menus"></div></article>
+</section>
+<section id="compare" hidden>
+<h1>مقایسهٔ دو مشاهده</h1><p>خروجی دستی نسخهٔ یک با ۳۳ ردیف و حداکثر ۶۴ کیبی‌بایت را انتخاب کنید. فایل‌ها فقط در حافظهٔ محلی این صفحه پردازش می‌شوند.</p>
+<div class="columns">
+<article><label class="stack">فایل اول<input type="file" id="file0" accept=".json"></label><p id="state0">انتخاب نشده</p></article>
+<article><label class="stack">فایل دوم<input type="file" id="file1" accept=".json"></label><p id="state1">انتخاب نشده</p></article>
+</div>
+<div class="bar"><button id="sample">دو نمونهٔ مصنوعی</button><button class="primary" id="save" disabled>دریافت اختلاف‌ها</button></div>
+<article><h2 id="count" aria-live="polite">در انتظار دو فایل</h2><p>ترتیب از فایل اول به دوم است. تاریخ خروجی زمان مشاهده را ثابت نمی‌کند. اثر هر قابلیت نامعلوم است.</p><div id="diff"></div></article>
+</section>
+<footer>HomeNet OS &nbsp; / &nbsp; آزمایشگاه مستقل • بدون ارتباط با مودم و بدون ذخیرهٔ تنظیمات</footer>
+</main></body></html>

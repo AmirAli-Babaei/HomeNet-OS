@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const a=require('node:assert/strict');
+const cp=require('node:child_process');
+const root=path.join(__dirname,'..','..');
+const plan=JSON.parse(cp.execFileSync(process.execPath,['--permission','--allow-fs-read=.',path.join(__dirname,'plan.cjs')],{cwd:root,encoding:'utf8'}));
+const guard=fs.readFileSync(path.join(root,'lab/d5h-4b-4b-20261217T003005Z-probe/run2.sh'),'utf8').split("python3 -I")[0];
+a(guard.includes('readlink /proc/self/ns/net'));
+const source=fs.readFileSync(path.join(__dirname,'experiment.py'),'utf8');
+const body=[guard,"python3 -I -B -u - <<'HN_PY'",'import json',"plan=json.loads('''"+JSON.stringify(plan)+"''')",source,'HN_PY',''].join('\n').replace(/\r\n/g,'\n');
+process.stdout.write(body);

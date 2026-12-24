@@ -1,0 +1,334 @@
+{
+  "runs": [
+    {
+      "generation": "2a84e3fb-1cf4-4c32-8945-1b62eafae02c",
+      "at": 1797871893.547605,
+      "counters": {
+        "device10_up1": {
+          "packets": 76,
+          "bytes": 1314879
+        },
+        "device10_down1": {
+          "packets": 72,
+          "bytes": 3892
+        },
+        "device11_up1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up1": {
+          "packets": 1,
+          "bytes": 55
+        },
+        "device10_v6down1": {
+          "packets": 1,
+          "bytes": 66
+        },
+        "up1": {
+          "packets": 77,
+          "bytes": 1314934
+        },
+        "down1": {
+          "packets": 73,
+          "bytes": 3958
+        },
+        "device10_up2": {
+          "packets": 25,
+          "bytes": 875
+        },
+        "device10_down2": {
+          "packets": 25,
+          "bytes": 1100
+        },
+        "device11_up2": {
+          "packets": 1,
+          "bytes": 35
+        },
+        "device11_down2": {
+          "packets": 1,
+          "bytes": 44
+        },
+        "device10_v6up2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up2": {
+          "packets": 26,
+          "bytes": 910
+        },
+        "down2": {
+          "packets": 26,
+          "bytes": 1144
+        },
+        "device10_up3": {
+          "packets": 17,
+          "bytes": 595
+        },
+        "device10_down3": {
+          "packets": 17,
+          "bytes": 714
+        },
+        "device11_up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up3": {
+          "packets": 17,
+          "bytes": 595
+        },
+        "down3": {
+          "packets": 17,
+          "bytes": 714
+        },
+        "forward_denied": {
+          "packets": 1,
+          "bytes": 35
+        }
+      }
+    },
+    {
+      "generation": "d478e2b5-bef7-4375-a8fe-43dcbfd7a4dc",
+      "at": 1797871975.1499646,
+      "counters": {
+        "device10_up1": {
+          "packets": 82,
+          "bytes": 1315090
+        },
+        "device10_down1": {
+          "packets": 78,
+          "bytes": 4164
+        },
+        "device11_up1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up1": {
+          "packets": 1,
+          "bytes": 55
+        },
+        "device10_v6down1": {
+          "packets": 1,
+          "bytes": 66
+        },
+        "up1": {
+          "packets": 83,
+          "bytes": 1315145
+        },
+        "down1": {
+          "packets": 79,
+          "bytes": 4230
+        },
+        "device10_up2": {
+          "packets": 17,
+          "bytes": 595
+        },
+        "device10_down2": {
+          "packets": 17,
+          "bytes": 748
+        },
+        "device11_up2": {
+          "packets": 1,
+          "bytes": 35
+        },
+        "device11_down2": {
+          "packets": 1,
+          "bytes": 44
+        },
+        "device10_v6up2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up2": {
+          "packets": 18,
+          "bytes": 630
+        },
+        "down2": {
+          "packets": 18,
+          "bytes": 792
+        },
+        "device10_up3": {
+          "packets": 19,
+          "bytes": 665
+        },
+        "device10_down3": {
+          "packets": 19,
+          "bytes": 798
+        },
+        "device11_up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up3": {
+          "packets": 19,
+          "bytes": 665
+        },
+        "down3": {
+          "packets": 19,
+          "bytes": 798
+        },
+        "forward_denied": {
+          "packets": 1,
+          "bytes": 35
+        }
+      }
+    },
+    {
+      "generation": "a89933c0-c6bd-4c04-b977-f86134f0d0dd",
+      "at": 1797872237.8872814,
+      "counters": {
+        "device10_up1": {
+          "packets": 88,
+          "bytes": 1315300
+        },
+        "device10_down1": {
+          "packets": 84,
+          "bytes": 4408
+        },
+        "device11_up1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up1": {
+          "packets": 1,
+          "bytes": 55
+        },
+        "device10_v6down1": {
+          "packets": 1,
+          "bytes": 66
+        },
+        "up1": {
+          "packets": 89,
+          "bytes": 1315355
+        },
+        "down1": {
+          "packets": 85,
+          "bytes": 4474
+        },
+        "device10_up2": {
+          "packets": 18,
+          "bytes": 630
+        },
+        "device10_down2": {
+          "packets": 18,
+          "bytes": 792
+        },
+        "device11_up2": {
+          "packets": 1,
+          "bytes": 35
+        },
+        "device11_down2": {
+          "packets": 1,
+          "bytes": 44
+        },
+        "device10_v6up2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up2": {
+          "packets": 19,
+          "bytes": 665
+        },
+        "down2": {
+          "packets": 19,
+          "bytes": 836
+        },
+        "device10_up3": {
+          "packets": 12,
+          "bytes": 420
+        },
+        "device10_down3": {
+          "packets": 12,
+          "bytes": 504
+        },
+        "device11_up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up3": {
+          "packets": 12,
+          "bytes": 420
+        },
+        "down3": {
+          "packets": 12,
+          "bytes": 504
+        },
+        "forward_denied": {
+          "packets": 1,
+          "bytes": 35
+        }
+      }
+    }
+  ],
+  "days": {
+    "2026-12-21": {
+      "up": 3949319,
+      "down": 17450
+    }
+  },
+  "months": {
+    "2026-12": {
+      "up": 3949319,
+      "down": 17450
+    }
+  }
+}

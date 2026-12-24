@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>HomeNet OS | آزمایش سیاست شبکه</title>
+  <link rel="stylesheet" href="../d5h-4b-4b-20261216T235407Z-probe/style.css">
+  <script defer src="../d5h-ui-v4-e41c/legacy.js"></script>
+  <script defer src="../d5h-ui-v4-e41c/sample.js"></script>
+  <script defer src="../d5h-ui-v4-e41c/contract.js"></script>
+  <script defer src="../d5h-ui-v4-e41c/policy.js"></script>
+  <script defer src="bridge.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+  <header><span dir="ltr">HomeNet OS</span><a href="../d5h-4b-4b-20261216T235407Z-probe/index.html">وضعیت روتر</a></header>
+  <main>
+    <section class="intro">
+      <span class="tag">آزمایشگاه OpenWrt</span>
+      <h1>آزمایش سیاست مسیر گوشی</h1>
+      <p>رفتار گوشی هنگام قطع DSL را انتخاب کنید و فایل درخواست آزمون را بگیرید.</p>
+    </section>
+    <section class="card inputs">
+      <label>رفتار هنگام قطع DSL
+        <select id="mode">
+          <option value="STRICT">توقف دسترسی</option>
+          <option value="PREFERRED">استفاده از فیبر</option>
+        </select>
+      </label>
+      <button id="export" type="button">دریافت درخواست آزمون</button>
+      <label>گزارش اجرا <input id="evidence" type="file" accept=".json,application/json"></label>
+      <p role="status" id="status">اجرای فایل فقط در مهمان آزمایشگاهی OpenWrt انجام می‌شود.</p>
+    </section>
+    <section class="card">
+      <h2>پیش‌نمایش تصمیم V4</h2>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول تصمیم‌ها">
+        <table><thead><tr><th>وضعیت DSL</th><th>خانوادهٔ IP</th><th>تصمیم</th><th>مسیر در مدل</th><th>حکم ثبت‌شده در فایروال</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

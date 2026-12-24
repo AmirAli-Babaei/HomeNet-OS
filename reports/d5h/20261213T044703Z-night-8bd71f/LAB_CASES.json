@@ -1,0 +1,2594 @@
+{
+ "version": 1,
+ "status": "SIMULATED",
+ "product_test": "NOT RUN",
+ "source_ref": "KB12 KB13 KB14 KB15 KB23 / acceptance.json",
+ "cases": [
+  {
+   "id": "T01",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "اولویت بازی هنگام سلامت دو مسیر",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "game",
+   "eligible": [
+    "dsl",
+    "fiber"
+   ],
+   "expected": "dsl",
+   "condition": "اولویت DSL"
+  },
+  {
+   "id": "T02",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "DSL در دسترس نیست",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "game",
+   "eligible": [
+    "fiber",
+    "cell"
+   ],
+   "expected": "fiber",
+   "condition": "قطع DSL"
+  },
+  {
+   "id": "T03",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "تنها مسیر هزینه‌دار بدون مجوز",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "game",
+   "eligible": [
+    "cell"
+   ],
+   "expected": "deny",
+   "condition": "هزینه سلولی مجاز نیست"
+  },
+  {
+   "id": "T04",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "انتخاب اصلی دانلود",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "download",
+   "eligible": [
+    "fiber",
+    "dsl"
+   ],
+   "expected": "fiber",
+   "condition": "دانلود عادی"
+  },
+  {
+   "id": "T05",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": true,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "با مجوز هزینه نیز اولویت A با DSL است",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "download",
+   "eligible": [
+    "dsl",
+    "cell"
+   ],
+   "expected": "dsl",
+   "condition": "فرض آزمایش A"
+  },
+  {
+   "id": "T06",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": false,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": true,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "خروج مستقیم جایگزین تونل نشود",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "vpn-required",
+   "eligible": [
+    "fiber",
+    "dsl"
+   ],
+   "expected": "deny",
+   "condition": "تونل خراب"
+  },
+  {
+   "id": "T07",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": true,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "مسیر تونل روی فیبر",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "vpn-required",
+   "eligible": [
+    "fiber"
+   ],
+   "expected": "vpn@fiber",
+   "condition": "تونل سالم"
+  },
+  {
+   "id": "T08",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "admin",
+    "local_allowed": true,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "مدیریت محلی از WAN مستقل است",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "management",
+   "eligible": [],
+   "expected": "local",
+   "condition": "حفظ مسیر محلی مجاز"
+  },
+  {
+   "id": "T09",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "admin",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "سلامت اینترنت دسترسی مدیریت نمی‌دهد",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "guest-admin",
+   "eligible": [
+    "fiber"
+   ],
+   "expected": "deny",
+   "condition": "مهمان مجاز نیست"
+  },
+  {
+   "id": "T10",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": false,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": true,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "الزام حل‌کننده خصوصی",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "dns-private",
+   "eligible": [
+    "dsl"
+   ],
+   "expected": "deny",
+   "condition": "resolver اجباری در دسترس نیست"
+  },
+  {
+   "id": "T11",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v6",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": true,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "نبود پوشش خانواده کاربر",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "ipv6-private",
+   "eligible": [
+    "fiber"
+   ],
+   "expected": "deny",
+   "condition": "تونل فقط v4"
+  },
+  {
+   "id": "T12",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "نبود مسیر سالم",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "general",
+   "eligible": [],
+   "expected": "deny",
+   "condition": "همه مسیرها قطع"
+  },
+  {
+   "id": "T13",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": {
+     "wan": "fiber",
+     "kind": "established",
+     "until_s": 60,
+     "vpn": false
+    },
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "حفظ نشست سالم قدیمی",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "game-established",
+   "eligible": [
+    "dsl",
+    "fiber"
+   ],
+   "expected": "fiber",
+   "condition": "نشست موجود روی فیبر سالم پس از failback"
+  },
+  {
+   "id": "T14",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "جریان تازه پس از پایان دوره ثبات",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "game-new",
+   "eligible": [
+    "dsl",
+    "fiber"
+   ],
+   "expected": "dsl",
+   "condition": "پس از پایان hold"
+  },
+  {
+   "id": "T15",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "probe",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": false,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": "dsl",
+    "reply_via": "fiber"
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "پاسخ از WAN دیگر کنار گذاشته شود",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "probe-dsl",
+   "eligible": [
+    "fiber"
+   ],
+   "expected": "fail",
+   "condition": "پاسخ از WAN دیگر پذیرفته نیست"
+  },
+  {
+   "id": "T16",
+   "source_ref": "acceptance.json / KB13",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "clock_s": 40,
+    "kind": "forward",
+    "local_allowed": false,
+    "client": "groupA",
+    "realm": [
+     "general"
+    ],
+    "transport": "udp",
+    "service": "svcA",
+    "key": "flow-A",
+    "ip": "v4",
+    "health": {
+     "fiber": {
+      "up": false,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "dsl": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     },
+     "cell": {
+      "up": true,
+      "carrier": true,
+      "families": [
+       "v4",
+       "v6"
+      ]
+     }
+    },
+    "ppp_ready": true,
+    "cell_permission": true,
+    "budget": 10,
+    "counter_ok": true,
+    "tunnel_up": true,
+    "tunnel_families": [
+     "v4",
+     "v6"
+    ],
+    "resolver_ok": true,
+    "previous": null,
+    "probe_target": null,
+    "reply_via": null
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ],
+     [
+      "dsl"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "مجوز و سلامت یکسان با فرض A، اولویت متفاوت",
+   "assumptions": "eligible سلامت پیش از هزینه است. گروه‌های مسیر به ترتیب اولویت‌اند. بودجه با واحد مصنوعی، مقدار مثبت معتبر، PPP آماده و زمان ۴۰ پس از ثبات است. دامنه تونل فیبر و DSL است.",
+   "profile": "download-B",
+   "eligible": [
+    "dsl",
+    "cell"
+   ],
+   "expected": "cell",
+   "condition": "سناریوی B با مجوز سهمیه"
+  },
+  {
+   "id": "X01",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "displayed": true,
+    "requested": true,
+    "effective": null,
+    "direct": false,
+    "revision_known": false
+   },
+   "policy": {},
+   "reason": "گزینه نمایشی اثر یا سازگاری برد را اثبات نمی‌کند",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "evidence",
+   "expected": "UNKNOWN"
+  },
+  {
+   "id": "X02",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "raw": 45,
+    "unit": null
+   },
+   "policy": {},
+   "reason": "بدون واحد، تبدیل انجام نشود و مقدار خام جدا بماند",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "unit",
+   "expected": null
+  },
+  {
+   "id": "X03",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "value": 0,
+     "error": false,
+     "age_s": 1
+    },
+    {
+     "value": null,
+     "error": false,
+     "age_s": 1
+    },
+    {
+     "value": 0,
+     "error": false,
+     "age_s": 5
+    },
+    {
+     "value": null,
+     "error": true,
+     "age_s": 0
+    }
+   ],
+   "policy": {
+    "ttl_s": 5
+   },
+   "reason": "صفر معتبر و سه وضعیت غیبت داده متمایز باشند",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "reading",
+   "expected": [
+    0,
+    "missing",
+    "stale",
+    "error"
+   ]
+  },
+  {
+   "id": "X04",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "schemaVersion": 1,
+     "names": [
+      "a",
+      "a"
+     ]
+    },
+    {
+     "schemaVersion": 2,
+     "names": [
+      "b"
+     ]
+    },
+    {
+     "schemaVersion": 1,
+     "names": [
+      "a",
+      "b"
+     ]
+    }
+   ],
+   "policy": {
+    "supported": 1
+   },
+   "reason": "رد تکرار و نسخه نامعتبر با شاهد مثبت",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "schema",
+   "expected": [
+    "reject",
+    "reject",
+    "accept"
+   ]
+  },
+  {
+   "id": "X05",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "seconds": [
+     0,
+     2,
+     4,
+     6,
+     8,
+     10
+    ],
+    "ready_s": 8
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "پیش از PPP مسیر داده DSL مجاز نشود",
+   "assumptions": "همگامی در صفر، سایر شروط از ابتدا سالم، رخداد شروع سرد و نه بازگشت از Down",
+   "operation": "ppp",
+   "expected": [
+    "fiber",
+    "fiber",
+    "fiber",
+    "fiber",
+    "dsl",
+    "dsl"
+   ]
+  },
+  {
+   "id": "X06",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "initial": "Up",
+    "responses": [
+     3,
+     1,
+     0,
+     3,
+     3
+    ]
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "دو دور شکست بدون قطع حامل موجب جابه‌جایی نشود",
+   "assumptions": "هر دو ثانیه، Degraded تا پیش از سه شکست قابل انتخاب است",
+   "operation": "switch",
+   "expected": [
+    "dsl",
+    "dsl",
+    "dsl",
+    "dsl",
+    "dsl"
+   ]
+  },
+  {
+   "id": "X07",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "initial": "Up",
+    "responses": [
+     3,
+     1,
+     0,
+     1,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ]
+   },
+   "policy": {
+    "quorum": 2,
+    "targets": 3,
+    "period_s": 2,
+    "failures": 3,
+    "successes": 5,
+    "stable_s": 30
+   },
+   "reason": "ثبت زمان تغییر وضعیت‌های افت، قطع، بازیابی و ثبات",
+   "assumptions": "پایان دور صفر سالم، شکست در ۲ و ۴ و ۶، اولین موفقیت بازگشت در ۸، معیارها با هم لازم هستند",
+   "operation": "threshold",
+   "expected": [
+    2,
+    6,
+    8,
+    38,
+    "Up"
+   ]
+  },
+  {
+   "id": "X08",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "initial": "Up",
+    "responses": [
+     3,
+     1,
+     0,
+     1,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2,
+     2
+    ]
+   },
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "قبل و پس از پایان دوره ثبات، نشست موجود و تازه جدا شوند",
+   "assumptions": "ثانیه‌های ۳۶ و ۳۸، در هر زمان ابتدا نشست فیبر و سپس جریان جدید",
+   "operation": "return",
+   "expected": [
+    "fiber",
+    "fiber",
+    "fiber",
+    "dsl"
+   ]
+  },
+  {
+   "id": "X09",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": true,
+     "budget": 0,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    },
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": true,
+     "budget": 10,
+     "counter_ok": false,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    },
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": true,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    }
+   ],
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "صفر یا عدم اعتبار شمارنده، اجازه مصرف نمی‌دهد",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "route",
+   "expected": [
+    "deny",
+    "deny",
+    "cell"
+   ]
+  },
+  {
+   "id": "X10",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": false,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": false,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": {
+      "wan": "fiber",
+      "kind": "established",
+      "until_s": 60,
+      "vpn": false
+     },
+     "probe_target": null,
+     "reply_via": null
+    }
+   ],
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": true,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "با وجود نشست مستقیم قبلی الزام تونل مقدم است",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "route",
+   "expected": [
+    "deny"
+   ]
+  },
+  {
+   "id": "X11",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "shared": false,
+     "age": 10,
+     "ttl": 10
+    },
+    {
+     "shared": true,
+     "age": 2,
+     "ttl": 10
+    },
+    {
+     "shared": false,
+     "age": 2,
+     "ttl": 10
+    }
+   ],
+   "policy": {},
+   "reason": "مقصد تازه یکتا هم به‌تنهایی برنامه قطعی را تعیین نمی‌کند",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "mapping",
+   "expected": [
+    "UNKNOWN",
+    "UNKNOWN",
+    "single-destination"
+   ]
+  },
+  {
+   "id": "X12",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v6",
+     "health": {
+      "fiber": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": false,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    },
+    {
+     "clock_s": 40,
+     "kind": "forward",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v6",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": true,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": false,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    }
+   ],
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "fiber"
+     ],
+     [
+      "dsl"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": true,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "خانواده فاقد پوشش نباید مستقیم خارج شود",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "route",
+   "expected": [
+    "deny",
+    "vpn@dsl"
+   ]
+  },
+  {
+   "id": "X13",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "clock_s": 40,
+     "kind": "admin",
+     "local_allowed": true,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": false,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    },
+    {
+     "clock_s": 40,
+     "kind": "admin",
+     "local_allowed": false,
+     "client": "groupA",
+     "realm": [
+      "general"
+     ],
+     "transport": "udp",
+     "service": "svcA",
+     "key": "flow-A",
+     "ip": "v4",
+     "health": {
+      "fiber": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "dsl": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      },
+      "cell": {
+       "up": false,
+       "carrier": true,
+       "families": [
+        "v4",
+        "v6"
+       ]
+      }
+     },
+     "ppp_ready": true,
+     "cell_permission": false,
+     "budget": 10,
+     "counter_ok": true,
+     "tunnel_up": true,
+     "tunnel_families": [
+      "v4",
+      "v6"
+     ],
+     "resolver_ok": true,
+     "previous": null,
+     "probe_target": null,
+     "reply_via": null
+    }
+   ],
+   "policy": {
+    "generation": 7,
+    "paths": [
+     [
+      "dsl"
+     ],
+     [
+      "fiber"
+     ],
+     [
+      "cell"
+     ]
+    ],
+    "force_tunnel": false,
+    "private_dns": false,
+    "allowed_tunnel": [
+     "fiber",
+     "dsl"
+    ],
+    "block": false,
+    "rules": [],
+    "weight": {
+     "fiber": 3,
+     "dsl": 1,
+     "cell": 1
+    }
+   },
+   "reason": "قطع اینترنت مدیریت محلی مجاز را قطع نمی‌کند",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "route",
+   "expected": [
+    "local",
+    "deny"
+   ]
+  },
+  {
+   "id": "X14",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    [
+     3,
+     2
+    ],
+    [
+     3,
+     12
+    ]
+   ],
+   "policy": {},
+   "reason": "اشتراک بیتی دو نویسنده در یک دامنه ممنوع است",
+   "assumptions": "فقط قرارداد داده مصنوعی در حافظه",
+   "operation": "marks",
+   "expected": [
+    "reject",
+    "accept"
+   ]
+  },
+  {
+   "id": "X15",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": [
+    {
+     "base": 7,
+     "new": 7,
+     "time": 3
+    },
+    {
+     "base": 7,
+     "new": 8,
+     "time": 12
+    },
+    {
+     "base": 7,
+     "new": 8,
+     "time": 10
+    },
+    {
+     "base": 7,
+     "new": 8,
+     "time": 9
+    },
+    {
+     "base": 6,
+     "new": 8,
+     "time": 3
+    }
+   ],
+   "policy": {
+    "active": 7,
+    "deadline": 10
+   },
+   "reason": "نسل، مهلت انحصاری و انطباق با مبنا مستقل ارزیابی شوند",
+   "assumptions": "هر نمونه از نسل سالم ۷ شروع می‌شود",
+   "operation": "commit",
+   "expected": [
+    7,
+    7,
+    7,
+    8,
+    7
+   ]
+  },
+  {
+   "id": "X16",
+   "source_ref": "D5H_OVERNIGHT_FA §۸ / KB12–15 و KB23",
+   "scope": "offline logical model",
+   "status": "SIMULATED",
+   "product_test": "NOT RUN",
+   "inputs": {
+    "n": 10000,
+    "weights": {
+     "fiber": 3,
+     "dsl": 1
+    },
+    "key_prefix": "case-",
+    "sizes_bytes": {
+     "fiber": 1000,
+     "dsl": 9000
+    }
+   },
+   "policy": {
+    "low": 0.72,
+    "high": 0.78
+   },
+   "reason": "شمارش در باند پذیرش و سهم حجم متفاوت باشد. نرخ بدون زمان نامعلوم است",
+   "assumptions": "دو مسیر هم‌اولویت، کلیدهای case-0 تا case-9999 با پیشوند night-v1/، هشت بایت اول SHA-256 بزرگ‌پایان به پیمانه چهار، باقی‌مانده کمتر از سه برای فیبر. اندازه عمداً تابع مسیر است",
+   "operation": "distribution",
+   "expected": [
+    10000,
+    true,
+    true,
+    "UNKNOWN"
+   ]
+  }
+ ]
+}

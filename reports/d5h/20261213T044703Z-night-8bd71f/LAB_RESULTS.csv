@@ -1,0 +1,33 @@
+id,group,expected,actual,model_check,reason,rule,exclusions,status,product_test
+T01,base,dsl,dsl,PASS,اولین مسیر مجاز,base,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T02,base,fiber,fiber,PASS,اولین مسیر مجاز,base,"{""dsl"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+T03,base,deny,deny,PASS,فاقد مسیر مجاز,base,"{""dsl"": ""ناسالم"", ""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+T04,base,fiber,fiber,PASS,اولین مسیر مجاز,base,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T05,base,dsl,dsl,PASS,اولین مسیر مجاز,base,"{""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+T06,base,deny,deny,PASS,تونل لازم قطع است,base,{},SIMULATED,NOT RUN
+T07,base,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,base,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T08,base,local,local,PASS,مدیر مجاز,local,{},SIMULATED,NOT RUN
+T09,base,deny,deny,PASS,منع مهمان,acl,{},SIMULATED,NOT RUN
+T10,base,deny,deny,PASS,حل‌کننده الزامی در دسترس نیست,base,{},SIMULATED,NOT RUN
+T11,base,deny,deny,PASS,خانواده در تونل مجاز نیست,base,{},SIMULATED,NOT RUN
+T12,base,deny,deny,PASS,فاقد مسیر مجاز,base,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T13,base,fiber,fiber,PASS,حفظ وابستگی سالم,base,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T14,base,dsl,dsl,PASS,اولین مسیر مجاز,base,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+T15,base,fail,fail,PASS,مسیر پاسخ نامعتبر,probe,{},SIMULATED,NOT RUN
+T16,base,cell,cell,PASS,اولین مسیر مجاز,base,"{""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+X01,edge,"""UNKNOWN""","""UNKNOWN""",PASS,گزینه نمایشی اثر یا سازگاری برد را اثبات نمی‌کند,evidence,{},SIMULATED,NOT RUN
+X02,edge,null,null,PASS,بدون واحد، تبدیل انجام نشود و مقدار خام جدا بماند,unit,{},SIMULATED,NOT RUN
+X03,edge,"[0,""missing"",""stale"",""error""]","[0,""missing"",""stale"",""error""]",PASS,صفر معتبر و سه وضعیت غیبت داده متمایز باشند,reading,{},SIMULATED,NOT RUN
+X04,edge,"[""reject"",""reject"",""accept""]","[""reject"",""reject"",""accept""]",PASS,رد تکرار و نسخه نامعتبر با شاهد مثبت,schema,{},SIMULATED,NOT RUN
+X05,edge,"[""fiber"",""fiber"",""fiber"",""fiber"",""dsl"",""dsl""]","[""fiber"",""fiber"",""fiber"",""fiber"",""dsl"",""dsl""]",PASS,پیش از PPP مسیر داده DSL مجاز نشود,ppp,{},SIMULATED,NOT RUN
+X06,edge,"[""dsl"",""dsl"",""dsl"",""dsl"",""dsl""]","[""dsl"",""dsl"",""dsl"",""dsl"",""dsl""]",PASS,دو دور شکست بدون قطع حامل موجب جابه‌جایی نشود,switch,{},SIMULATED,NOT RUN
+X07,edge,"[2,6,8,38,""Up""]","[2,6,8,38,""Up""]",PASS,ثبت زمان تغییر وضعیت‌های افت، قطع، بازیابی و ثبات,threshold,{},SIMULATED,NOT RUN
+X08,edge,"[""fiber"",""fiber"",""fiber"",""dsl""]","[""fiber"",""fiber"",""fiber"",""dsl""]",PASS,قبل و پس از پایان دوره ثبات، نشست موجود و تازه جدا شوند,return,{},SIMULATED,NOT RUN
+X09,edge,"[""deny"",""deny"",""cell""]","[""deny"",""deny"",""cell""]",PASS,صفر یا عدم اعتبار شمارنده، اجازه مصرف نمی‌دهد,route,{},SIMULATED,NOT RUN
+X10,edge,"[""deny""]","[""deny""]",PASS,با وجود نشست مستقیم قبلی الزام تونل مقدم است,route,{},SIMULATED,NOT RUN
+X11,edge,"[""UNKNOWN"",""UNKNOWN"",""single-destination""]","[""UNKNOWN"",""UNKNOWN"",""single-destination""]",PASS,مقصد تازه یکتا هم به‌تنهایی برنامه قطعی را تعیین نمی‌کند,mapping,{},SIMULATED,NOT RUN
+X12,edge,"[""deny"",""vpn@dsl""]","[""deny"",""vpn@dsl""]",PASS,خانواده فاقد پوشش نباید مستقیم خارج شود,route,{},SIMULATED,NOT RUN
+X13,edge,"[""local"",""deny""]","[""local"",""deny""]",PASS,قطع اینترنت مدیریت محلی مجاز را قطع نمی‌کند,route,{},SIMULATED,NOT RUN
+X14,edge,"[""reject"",""accept""]","[""reject"",""accept""]",PASS,اشتراک بیتی دو نویسنده در یک دامنه ممنوع است,marks,{},SIMULATED,NOT RUN
+X15,edge,"[7,7,7,8,7]","[7,7,7,8,7]",PASS,نسل، مهلت انحصاری و انطباق با مبنا مستقل ارزیابی شوند,commit,{},SIMULATED,NOT RUN
+X16,edge,"[10000,true,true,""UNKNOWN""]","[10000,true,true,""UNKNOWN""]",PASS,شمارش در باند پذیرش و سهم حجم متفاوت باشد. نرخ بدون زمان نامعلوم است,distribution,{},SIMULATED,NOT RUN

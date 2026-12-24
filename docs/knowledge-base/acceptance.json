@@ -1,0 +1,153 @@
+{
+  "status": "PROPOSED / NOT RUN",
+  "cases": [
+    {
+      "id": "T01",
+      "profile": "game",
+      "eligible": [
+        "dsl",
+        "fiber"
+      ],
+      "expected": "dsl",
+      "condition": "اولویت DSL"
+    },
+    {
+      "id": "T02",
+      "profile": "game",
+      "eligible": [
+        "fiber",
+        "cell"
+      ],
+      "expected": "fiber",
+      "condition": "قطع DSL"
+    },
+    {
+      "id": "T03",
+      "profile": "game",
+      "eligible": [
+        "cell"
+      ],
+      "expected": "deny",
+      "condition": "هزینه سلولی مجاز نیست"
+    },
+    {
+      "id": "T04",
+      "profile": "download",
+      "eligible": [
+        "fiber",
+        "dsl"
+      ],
+      "expected": "fiber",
+      "condition": "دانلود عادی"
+    },
+    {
+      "id": "T05",
+      "profile": "download",
+      "eligible": [
+        "dsl",
+        "cell"
+      ],
+      "expected": "dsl",
+      "condition": "فرض آزمایش A"
+    },
+    {
+      "id": "T06",
+      "profile": "vpn-required",
+      "eligible": [
+        "fiber",
+        "dsl"
+      ],
+      "expected": "deny",
+      "condition": "تونل خراب"
+    },
+    {
+      "id": "T07",
+      "profile": "vpn-required",
+      "eligible": [
+        "fiber"
+      ],
+      "expected": "vpn@fiber",
+      "condition": "تونل سالم"
+    },
+    {
+      "id": "T08",
+      "profile": "management",
+      "eligible": [],
+      "expected": "local",
+      "condition": "حفظ مسیر محلی مجاز"
+    },
+    {
+      "id": "T09",
+      "profile": "guest-admin",
+      "eligible": [
+        "fiber"
+      ],
+      "expected": "deny",
+      "condition": "مهمان مجاز نیست"
+    },
+    {
+      "id": "T10",
+      "profile": "dns-private",
+      "eligible": [
+        "dsl"
+      ],
+      "expected": "deny",
+      "condition": "resolver اجباری در دسترس نیست"
+    },
+    {
+      "id": "T11",
+      "profile": "ipv6-private",
+      "eligible": [
+        "fiber"
+      ],
+      "expected": "deny",
+      "condition": "تونل فقط v4"
+    },
+    {
+      "id": "T12",
+      "profile": "general",
+      "eligible": [],
+      "expected": "deny",
+      "condition": "همه مسیرها قطع"
+    },
+    {
+      "id": "T13",
+      "profile": "game-established",
+      "eligible": [
+        "dsl",
+        "fiber"
+      ],
+      "expected": "fiber",
+      "condition": "نشست موجود روی فیبر سالم پس از failback"
+    },
+    {
+      "id": "T14",
+      "profile": "game-new",
+      "eligible": [
+        "dsl",
+        "fiber"
+      ],
+      "expected": "dsl",
+      "condition": "پس از پایان hold"
+    },
+    {
+      "id": "T15",
+      "profile": "probe-dsl",
+      "eligible": [
+        "fiber"
+      ],
+      "expected": "fail",
+      "condition": "پاسخ از WAN دیگر پذیرفته نیست"
+    },
+    {
+      "id": "T16",
+      "profile": "download-B",
+      "eligible": [
+        "dsl",
+        "cell"
+      ],
+      "expected": "cell",
+      "condition": "سناریوی B با مجوز سهمیه"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>HomeNet OS | وضعیت روتر</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="snapshot.js"></script>
+  <script defer src="panel.js"></script>
+</head>
+<body>
+  <header><span dir="ltr">HomeNet OS</span><a href="../d5h-ui-v4-e41c/index.html">شبیه‌ساز سیاست شبکه</a></header>
+  <main>
+    <section class="intro">
+      <span class="tag">فقط‌خواندنی</span>
+      <h1>وضعیت روتر</h1>
+      <p>رابط‌ها، مسیر پیش‌فرض و شمارنده‌های ترافیک را از یک برداشت محلی ببینید.</p>
+    </section>
+    <section class="card inputs" aria-label="برداشت‌ها">
+      <label>برداشت فعلی <input id="current" type="file" accept=".json,application/json"></label>
+      <label>برداشت قبلی از همان دستگاه <input id="previous" type="file" accept=".json,application/json"></label>
+      <button id="demo" type="button">نمایش دادهٔ نمونه</button>
+      <p id="notice" role="status">یک فایل JSON را از جمع‌آورندهٔ لینوکس یا تبدیل‌کنندهٔ OpenWrt انتخاب کنید.</p>
+    </section>
+    <section id="overview" class="overview" hidden aria-label="خلاصه"></section>
+    <section id="details" class="card" hidden>
+      <div class="section-head"><h2>رابط‌ها</h2><span id="interval"></span></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول رابط‌های شبکه">
+        <table>
+          <thead><tr><th>رابط</th><th>وضعیت</th><th>مسیر پیش‌فرض</th><th>دریافت</th><th>ارسال</th><th>تغییر دریافت</th><th>تغییر ارسال</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p>همهٔ شمارنده‌ها بر حسب بایت‌اند. «—» یعنی مقدار در دسترس نیست یا با برداشت قبلی قابل مقایسه نیست.</p>
+    </section>
+    <section class="card"><h2>پوشش این نسخه</h2>
+      <p>وضعیت رابط و مسیر از برداشت دستگاه خوانده می‌شود. مشاهدهٔ Wi-Fi، سیم‌کارت، فایروال، VPN و QoS به اتصال‌دهنده‌های جداگانه نیاز دارد.</p>
+    </section>
+  </main>
+</body>
+</html>

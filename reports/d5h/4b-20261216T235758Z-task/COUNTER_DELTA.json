@@ -1,0 +1,20 @@
+{
+  "seconds": 0.176,
+  "interfaces": [
+    {
+      "name": "lo",
+      "rxBytes": "48",
+      "txBytes": "48"
+    },
+    {
+      "name": "hnpeer",
+      "rxBytes": "0",
+      "txBytes": "0"
+    },
+    {
+      "name": "hnlan",
+      "rxBytes": "0",
+      "txBytes": "0"
+    }
+  ]
+}

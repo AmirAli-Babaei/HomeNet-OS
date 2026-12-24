@@ -1,0 +1,27 @@
+# Merge manually into project .gitignore; do not blindly replace existing rules.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+private/
+firmware-original/
+firmware-private/
+*.bin
+*.img
+*.ubi
+*.ubifs
+*.nand
+*.dump
+nvram/
+calibration/
+artifacts/builds/
+artifacts/reports/private/
+research/upstream/
+graphify-out/
+__pycache__/
+.pytest_cache/
+.venv/

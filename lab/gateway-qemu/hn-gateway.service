@@ -1,0 +1,13 @@
+[Unit]
+Description=HomeNet isolated gateway qualification
+After=local-fs.target
+ConditionPathExists=/etc/homenet-gateway-lab
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/homenet-gateway/gateway.py
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=180
+ExecStopPost=/usr/bin/systemctl --no-block poweroff
+[Install]
+WantedBy=multi-user.target

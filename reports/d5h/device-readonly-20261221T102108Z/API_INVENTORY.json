@@ -1,0 +1,70 @@
+{
+  "source": "docs/devices/greenpacket-d5h-ea62/api/API_CATALOG.md",
+  "discovery": "historical report only",
+  "live_requests": 0,
+  "items": [
+    {
+      "path": "/web/v1/startup/webui/visibilityinfo",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/deviceinfo",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/network/wirelessnetworksetting/preferredmode",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/network/wirelessnetworksetting/workmode",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/network/plmnconfig",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/system/devicemanagement/config",
+      "reported_method": "GET",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/system/ping",
+      "reported_method": "UNKNOWN",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/system/ddns",
+      "reported_method": "UNKNOWN",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    },
+    {
+      "path": "/web/v1/setting/system/iperf/config",
+      "reported_method": "UNKNOWN",
+      "status": "UNKNOWN",
+      "readonly_semantics": "UNKNOWN",
+      "request_sent": false
+    }
+  ]
+}

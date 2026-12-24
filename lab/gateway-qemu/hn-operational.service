@@ -1,0 +1,16 @@
+[Unit]
+Description=HomeNet operational isolated gateway
+After=local-fs.target
+ConditionPathExists=/etc/homenet-gateway-lab
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 /opt/homenet-gateway/operational.py
+Restart=on-failure
+RestartSec=3s
+WatchdogSec=60s
+TimeoutStartSec=45s
+TimeoutStopSec=20s
+StandardOutput=journal+console
+StandardError=journal+console
+[Install]
+WantedBy=multi-user.target

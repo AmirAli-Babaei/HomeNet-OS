@@ -1,0 +1,9 @@
+....
+[mock-api] "GET /health HTTP/1.1" 200 -
+[mock-api] "POST /api/status HTTP/1.1" 405 -
+[mock-api] "GET /api/status HTTP/1.1" 200 -
+[mock-api] "GET /missing HTTP/1.1" 404 -
+----------------------------------------------------------------------
+Ran 4 tests in 0.557s
+
+OK

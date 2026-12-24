@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "source": "V4-e41c",
+  "status": "MODEL_ONLY",
+  "networkMeasured": false,
+  "unit": "decimal bytes",
+  "windows": [
+    {
+      "id": "C24-a",
+      "seconds": 1,
+      "totals": {
+        "FIBER": 0,
+        "DSL": 0,
+        "CELLULAR": 5000000
+      },
+      "users": {
+        "laptop": {
+          "down": 30,
+          "up": 10
+        }
+      },
+      "intervals": [
+        [
+          1,
+          [
+            [
+              "ALLOW",
+              "CELLULAR",
+              null
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "C24-b",
+      "seconds": 59,
+      "totals": {
+        "FIBER": 0,
+        "DSL": 0,
+        "CELLULAR": 0
+      },
+      "users": {
+        "laptop": {
+          "down": 0,
+          "up": 0
+        }
+      },
+      "intervals": [
+        [
+          59,
+          [
+            [
+              "DENY",
+              null,
+              null
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "A05",
+      "seconds": 60,
+      "totals": {
+        "FIBER": 30000000,
+        "DSL": 0,
+        "CELLULAR": 0
+      },
+      "users": {
+        "laptop": {
+          "down": 4,
+          "up": 0
+        }
+      },
+      "intervals": [
+        [
+          30,
+          [
+            [
+              "ALLOW",
+              "FIBER",
+              null
+            ]
+          ]
+        ],
+        [
+          30,
+          [
+            [
+              "DENY",
+              null,
+              null
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "C17",
+      "seconds": 60,
+      "totals": {
+        "FIBER": 187500000,
+        "DSL": 0,
+        "CELLULAR": 0
+      },
+      "users": {
+        "guest": {
+          "down": 10,
+          "up": 2.5
+        },
+        "guest2": {
+          "down": 10,
+          "up": 2.5
+        }
+      },
+      "intervals": [
+        [
+          60,
+          [
+            [
+              "ALLOW",
+              "FIBER",
+              null
+            ],
+            [
+              "ALLOW",
+              "FIBER",
+              null
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "C18",
+      "seconds": 60,
+      "totals": {
+        "FIBER": 375000000,
+        "DSL": 0,
+        "CELLULAR": 0
+      },
+      "users": {
+        "guest": {
+          "down": 20,
+          "up": 5
+        },
+        "guest2": {
+          "down": 20,
+          "up": 5
+        }
+      },
+      "intervals": [
+        [
+          60,
+          [
+            [
+              "ALLOW",
+              "FIBER",
+              null
+            ],
+            [
+              "ALLOW",
+              "FIBER",
+              null
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "id": "C01",
+      "ip": "v4",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null
+    },
+    {
+      "id": "C02",
+      "ip": "v4",
+      "device": "phone",
+      "action": "DENY",
+      "wan": null,
+      "tunnel": null
+    },
+    {
+      "id": "C03",
+      "ip": "v4",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": null
+    },
+    {
+      "id": "C19-up",
+      "ip": "v4",
+      "device": "tv",
+      "action": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": "T1"
+    },
+    {
+      "id": "C19-down",
+      "ip": "v4",
+      "device": "tv",
+      "action": "DENY",
+      "wan": null,
+      "tunnel": null
+    },
+    {
+      "id": "C19-control",
+      "ip": "v4",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null
+    },
+    {
+      "id": "C01",
+      "ip": "v6",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null
+    },
+    {
+      "id": "C02",
+      "ip": "v6",
+      "device": "phone",
+      "action": "DENY",
+      "wan": null,
+      "tunnel": null
+    },
+    {
+      "id": "C03",
+      "ip": "v6",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": null
+    },
+    {
+      "id": "C19-up",
+      "ip": "v6",
+      "device": "tv",
+      "action": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": "T1"
+    },
+    {
+      "id": "C19-down",
+      "ip": "v6",
+      "device": "tv",
+      "action": "DENY",
+      "wan": null,
+      "tunnel": null
+    },
+    {
+      "id": "C19-control",
+      "ip": "v6",
+      "device": "phone",
+      "action": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null
+    }
+  ],
+  "ledgerScope": [
+    {
+      "device": "laptop",
+      "printerPolicy": "LOCAL",
+      "entryLocalForLaptop": "LOCAL"
+    },
+    {
+      "device": "guest",
+      "printerPolicy": "DENY",
+      "entryLocalForLaptop": "LOCAL"
+    },
+    {
+      "device": "iot",
+      "printerPolicy": "DENY",
+      "entryLocalForLaptop": "LOCAL"
+    }
+  ]
+}

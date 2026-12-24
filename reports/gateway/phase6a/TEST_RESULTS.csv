@@ -1,0 +1,31 @@
+requirement,status,test,evidence
+Normal WAN1 routing,PASS,WAN1_and_NAT,GATEWAY_EVIDENCE_FINAL.json
+WAN1 failure,PASS,WAN1_failure_WAN2,GATEWAY_EVIDENCE_FINAL.json
+WAN2 failover,PASS,WAN1_failure_WAN2,GATEWAY_EVIDENCE_FINAL.json
+WAN2 failure,PASS,WAN2_failure_WAN3,GATEWAY_EVIDENCE_FINAL.json
+WAN3 failover,PASS,WAN2_failure_WAN3,GATEWAY_EVIDENCE_FINAL.json
+WAN recovery,PASS,recovery,GATEWAY_EVIDENCE_FINAL.json
+Weighted distribution,PASS,weighted_distribution,GATEWAY_EVIDENCE_FINAL.json
+Per-device WAN selection,PASS,device_policy,GATEWAY_EVIDENCE_FINAL.json
+NAT,PASS,WAN1_and_NAT,GATEWAY_EVIDENCE_FINAL.json
+DNS,PASS,DNS,GATEWAY_EVIDENCE_FINAL.json
+IPv4 connectivity,PASS,WAN1_and_NAT,GATEWAY_EVIDENCE_FINAL.json
+IPv6 connectivity,PASS,IPv6,GATEWAY_EVIDENCE_FINAL.json
+Firewall isolation,PASS,firewall_isolation,GATEWAY_EVIDENCE_FINAL.json
+Traffic accounting,PASS,iperf3_accounting,GATEWAY_EVIDENCE_FINAL.json
+Counter persistence after restart,PASS,persistent_accounting,GATEWAY_EVIDENCE_FINAL.json
+Routing-loop prevention,PASS,loop_prevention,GATEWAY_EVIDENCE_FINAL.json
+Simultaneous WAN failure,PASS,all_WAN_failure,GATEWAY_EVIDENCE_FINAL.json
+Invalid policy rejection,PASS,invalid_policy_rejection,GATEWAY_EVIDENCE_FINAL.json
+namespaces,PASS,namespaces,GATEWAY_EVIDENCE_FINAL.json
+strict_device_outage,PASS,strict_device_outage,GATEWAY_EVIDENCE_FINAL.json
+connection_persistence,PASS,connection_persistence,GATEWAY_EVIDENCE_FINAL.json
+failure_aware_weight,PASS,failure_aware_weight,GATEWAY_EVIDENCE_FINAL.json
+tcpdump_path,PASS,tcpdump_path,GATEWAY_EVIDENCE_FINAL.json
+actual_forward_counters,PASS,actual_forward_counters,GATEWAY_EVIDENCE_FINAL.json
+vpn_required_policy,PASS,vpn_required_policy,GATEWAY_EVIDENCE_FINAL.json
+netdev_counters_separate,PASS,netdev_counters_separate,GATEWAY_EVIDENCE_FINAL.json
+route_inspection,PASS,route_inspection,GATEWAY_EVIDENCE_FINAL.json
+Day/month accounting reconciliation,PASS,Read-only persisted DB sums,GATEWAY_ACCOUNTING_VERIFIED.json
+Debian restart,PASS,PreviousRuns=2 and reboot,GATEWAY_EVIDENCE_RESTART.json / GATEWAY_EVIDENCE_FINAL.json
+Long-running production service,PARTIAL,one-shot qualification only,KNOWN_ISSUES.md

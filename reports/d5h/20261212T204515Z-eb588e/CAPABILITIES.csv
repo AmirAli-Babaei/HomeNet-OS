@@ -1,0 +1,124 @@
+﻿id,capability,requested,displayed,observed,effective,persistence,evidence,grade,limitation,reviewed_Tehran,live_test
+C-R001,APN Management,PROPOSED P1,منو,سابقه APN,UNKNOWN,UNKNOWN,KB03 C03 / F356,REPORTED,فعال‌بودن و مسیر خروجی نامعلوم,2026-12-13,NOT RUN
+C-R002,Multi-APN در صورت پشتیبانی,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R002,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R003,Operator Selection,PROPOSED P1,انتخاب دستی خالی و پر,پاسخ تاریخی,UNKNOWN,UNKNOWN,F370 F374-F376,REPORTED,ثبت اپراتور ثابت نشده,2026-12-13,NOT RUN
+C-R004,Automatic/Manual Network Selection,PROPOSED P1,انتخاب شبکه,UNKNOWN,UNKNOWN,UNKNOWN,F370 F375-F376,REPORTED,پیکربندی با ثبت واقعی متفاوت است,2026-12-13,NOT RUN
+C-R005,LTE/5G SA/NSA,PROPOSED P1,NSA Only و Auto(NSA/SA),گزارش NSA,UNKNOWN,UNKNOWN,F338 F349 F220,REPORTED,ثبت فعلی یا SA مستقل نامعلوم,2026-12-13,NOT RUN
+C-R006,Band Lock,PROPOSED P1,دو فهرست متفاوت,UNKNOWN,UNKNOWN,UNKNOWN,F339 F359,REPORTED,فهرست با حامل فعال متفاوت است,2026-12-13,NOT RUN
+C-R007,Cell Lock,PROPOSED P1,Auto Select,UNKNOWN,UNKNOWN,UNKNOWN,F358,REPORTED,اثری از قفل مؤثر نداریم,2026-12-13,NOT RUN
+C-R008,PCI Selection,PROPOSED P2,گزینش خودکار سلول,UNKNOWN,UNKNOWN,UNKNOWN,KB24 F358,REPORTED,انتخاب دستی اثبات نشده,2026-12-13,NOT RUN
+C-R009,Carrier Aggregation Status,PROPOSED P1,UNKNOWN,ترکیب‌های نقل‌شده,UNKNOWN,UNKNOWN,KB25 F220 W01,REPORTED,کانال همسایه و CA فعال جدا هستند,2026-12-13,NOT RUN
+C-R010,RSRP / RSRQ / SINR / RSSI,PROPOSED P1,RSRP / SINR,نمونه تاریخی,UNKNOWN,UNKNOWN,F337 F354 KB25,REPORTED,دو شاخص دیگر و مقیاس خام نامعلوم,2026-12-13,NOT RUN
+C-R011,SIM Status,PROPOSED P1,UNKNOWN,چراغ تاریخی,UNKNOWN,UNKNOWN,F033:529,REPORTED,معنای دقیق و ثبت فعلی نامعلوم,2026-12-13,NOT RUN
+C-R012,SIM PIN,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R012,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R013,SMS,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB10 F222,UNKNOWN,سرنخ کد قدیم,2026-12-13,NOT RUN
+C-R014,USSD,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R014,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R015,Roaming,PROPOSED P1,فیلد تنظیم,UNKNOWN,UNKNOWN,UNKNOWN,KB24 F370,REPORTED,وضعیت واقعی رومینگ نامعلوم,2026-12-13,NOT RUN
+C-R016,Modem Diagnostics,PROPOSED P1,منوی اسکن,UNKNOWN,UNKNOWN,UNKNOWN,F356,REPORTED,اجرا خارج از دامنه,2026-12-13,NOT RUN
+C-R017,DHCP WAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R017,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R018,Static WAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R018,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R019,PPPoE,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R019,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R020,VLAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R020,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R021,MTU,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R021,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R022,MAC Clone,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R022,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R023,WAN Port Reassignment,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F033:501-517 W02,UNKNOWN,نگاشت پورت موجود نیست,2026-12-13,NOT RUN
+C-R024,Port Status,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F032:187-196,UNKNOWN,شماره و نقش پورت احراز نشد,2026-12-13,NOT RUN
+C-R025,Link Speed,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,W02,UNKNOWN,رده خانواده برای سرعت مذاکره شده کافی نیست,2026-12-13,NOT RUN
+C-R026,LAN/WAN Segmentation,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R026,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R027,IPv4/IPv6,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R027,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R028,چند WAN فعال,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,W01 F361,UNKNOWN,مسیر پیش‌فرض شاهد سه WAN نیست,2026-12-13,NOT RUN
+C-R029,Health Monitoring,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R029,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R030,Load Balancing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R030,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R031,Weighted Load Balancing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R031,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R032,Policy-Based Routing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R032,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R033,Per-Device Routing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R033,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R034,Per-IP Routing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R034,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R035,Per-Domain Routing,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R035,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R036,Per-Port/Protocol Routing,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R036,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R037,Sticky Sessions,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R037,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R038,Failover,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R038,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R039,Failback,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R039,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R040,Health Check Hysteresis,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R040,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R041,WAN Priority,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R041,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R042,Traffic Accounting,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R042,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R043,Connection Tracking,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R043,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R044,Routing Diagnostics,PROPOSED P0,مسیر و همسایگان,UNKNOWN,UNKNOWN,UNKNOWN,F361 F362,REPORTED,آزمایش مسیر انجام نشده,2026-12-13,NOT RUN
+C-R045,Xray,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R045,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R046,VLESS,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R046,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R047,Reality,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R047,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R048,VMess در صورت نیاز,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R048,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R049,Trojan,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R049,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R050,Shadowsocks,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R050,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R051,WireGuard,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R051,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R052,OpenVPN,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R052,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R053,Subscription Import,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R053,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R054,Subscription Update,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R054,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R055,Node Management,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R055,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R056,Automatic Node Selection,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R056,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R057,Per-Device VPN,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R057,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R058,Per-Domain VPN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R058,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R059,VPN Kill Switch,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R059,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R060,DNS Leak Prevention,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R060,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R061,IPv6 Leak Prevention,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R061,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R062,Direct/VPN Policy,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R062,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R063,Firewall Zones,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R063,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R064,NAT,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R064,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R065,Port Forwarding,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R065,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R066,DHCP,PROPOSED P1,منو,UNKNOWN,UNKNOWN,UNKNOWN,F356,REPORTED,ارائه خدمت و نقش سرور نامعلوم,2026-12-13,NOT RUN
+C-R067,Static Leases,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R067,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R068,DNS Cache,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R068,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R069,DNS-over-HTTPS,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R069,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R070,DNS-over-TLS,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R070,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R071,Ad Blocking,PROPOSED P2,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R071,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R072,Device Isolation,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R072,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R073,Guest Network,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R073,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R074,IoT Network,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R074,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R075,VLAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R075,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R076,Access Control,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R076,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R077,IPv6 Policy,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R077,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R078,مصرف هر دستگاه,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R078,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R079,مصرف هر WAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R079,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R080,سرعت لحظه‌ای,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R080,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R081,تاریخچه مصرف,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R081,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R082,Uptime,PROPOSED P1,UNKNOWN,زمان نسبی هشدار,UNKNOWN,UNKNOWN,KB25 F220,REPORTED,uptime فعلی نامعلوم,2026-12-13,NOT RUN
+C-R083,Latency,PROPOSED P1,UNKNOWN,پینگ تاریخی,UNKNOWN,UNKNOWN,KB25 F220,REPORTED,قابلیت پایش در خود محصول اثبات نشده,2026-12-13,NOT RUN
+C-R084,Packet Loss,PROPOSED P1,UNKNOWN,گزارش نمونه E02,UNKNOWN,UNKNOWN,KB25 F220,REPORTED,قابلیت پایش جاری نامعلوم,2026-12-13,NOT RUN
+C-R085,Jitter,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R085,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R086,Failover Events,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R086,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R087,CPU,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R087,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R088,RAM,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R088,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R089,Temperature,PROPOSED P1,UNKNOWN,هشدار نقل‌شده,UNKNOWN,UNKNOWN,KB25 F220,REPORTED,دما و سلامت حسگر نامعلوم,2026-12-13,NOT RUN
+C-R090,Logs,PROPOSED P1,UNKNOWN,سابقه گزارش لاگ,UNKNOWN,UNKNOWN,F033:524-526,REPORTED,محتوا در دست نیست,2026-12-13,NOT RUN
+C-R091,Alerts,PROPOSED P1,UNKNOWN,هشدار حرارتی تاریخی,UNKNOWN,UNKNOWN,F220 KB25,REPORTED,اعلان به کاربر نامعلوم,2026-12-13,NOT RUN
+C-R092,Persian/English,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R092,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R093,RTL/LTR,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R093,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R094,Responsive Design,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R094,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R095,Dashboard حرفه‌ای,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R095,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R096,مدیریت دستگاه‌ها,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R096,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R097,مدیریت WAN,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R097,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R098,مدیریت Cellular,PROPOSED P1,گزینه‌های شبکه,UNKNOWN,UNKNOWN,UNKNOWN,F356 F359,REPORTED,مدیریت واقعی و پایدار نامعلوم,2026-12-13,NOT RUN
+C-R099,Rule Editor,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R099,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R100,VPN Dashboard,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R100,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R101,Traffic Dashboard,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R101,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R102,Diagnostics,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / R102,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-R103,Backup/Restore,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,"F065 R09 / C02, KB11",UNKNOWN,صرفاً طرح و نیازمندی. خروجی تهیه نشد,2026-12-13,NOT RUN
+C-R104,Update Management,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F032 KB11,UNKNOWN,مدرک بسته رسمی و روش تأییدشده نداریم,2026-12-13,NOT RUN
+C-B01,Bonding تک‌جریان,PROPOSED OPEN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB14 ADR-B01,UNKNOWN,پرونده باز,2026-12-13,NOT RUN
+C-B02,دو سیم فعال,PROPOSED OPEN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B02,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-B03,تشخیص برنامه,PROPOSED OPEN,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B03,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-B04,QoS/SQM,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B04,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-B05,Wi-Fi و Mesh,PROPOSED P2,دو باند و AX,اتصال تاریخی,UNKNOWN,UNKNOWN,F347 F220 W02,REPORTED,Mesh و تعداد زنجیره نامعلوم,2026-12-13,NOT RUN
+C-B06,حفظ تنظیم سالم,PROPOSED P0,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B06,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-B07,بازیابی برد,PROPOSED GATE,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F013 F048 KB11,UNKNOWN,BLOCKED,2026-12-13,NOT RUN
+C-B08,حفظ پنل کارخانه,PROPOSED GATE,پنل تاریخی,UNKNOWN,UNKNOWN,UNKNOWN,F357 F364,REPORTED,حفظ آن پس از تغییر اثبات نشده,2026-12-13,NOT RUN
+C-B09,مدیریت سهمیه,PROPOSED P1,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B09,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-B10,حفظ منابع,PROPOSED GATE,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,KB06 + requirements.csv / B10,UNKNOWN,فقط هدف محصول. شاهد مستقیم کافی در دامنه بررسی نیست,2026-12-13,NOT RUN
+C-SSH,SSH,بررسی مدرک,Enable,اتصال موفق گزارش نشده,UNKNOWN,UNKNOWN,F377 F363 F071,REPORTED,علت نامعلوم,2026-12-13,NOT RUN
+C-TEL,Telnet,بررسی مدرک,Disable,اتصال موفق گزارش نشده,UNKNOWN,UNKNOWN,F377 F363,REPORTED,وجود سرویس نامعلوم,2026-12-13,NOT RUN
+C-MG,دامنه مدیریت,بررسی مدرک,LocalManagement,UNKNOWN,UNKNOWN,UNKNOWN,F377,REPORTED,اثر محدودیت نامعلوم,2026-12-13,NOT RUN
+C-ROLE,نقش مدیریت,بررسی مدرک,UNKNOWN,Super Admin گزارش مالک,UNKNOWN,UNKNOWN,F052 F367,REPORTED,سطح دسترسی سیستم نامعلوم,2026-12-13,NOT RUN
+C-BR,Bridge,بررسی مدرک,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F032 KB07,UNKNOWN,سرنخ محصول,2026-12-13,NOT RUN
+C-ROUTE,خروجی اینترنت,بررسی مدرک,مسیر پیش‌فرض,شکست تاریخی اینترنت با پنل سالم,UNKNOWN,UNKNOWN,F361 F033:531-533,REPORTED,زمان نمونه‌ها یکسان نیست,2026-12-13,NOT RUN
+C-SAFE,پایداری زیر بار,بررسی مدرک,UNKNOWN,خاموشی و بازه جدا بدون راه‌اندازی مجدد,UNKNOWN,UNKNOWN,KB25 F220 F033,REPORTED,شرایط کنترل نشده,2026-12-13,NOT RUN
+C-FULL,نسخه کامل تأییدشده,بررسی مدرک,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F013 KB11,UNKNOWN,BLOCKED,2026-12-13,NOT RUN
+C-OEM,بازگشت همان نسخه بدون پنل,بررسی مدرک,UNKNOWN,UNKNOWN,UNKNOWN,UNKNOWN,F048 W03 W06,UNKNOWN,BLOCKED,2026-12-13,NOT RUN

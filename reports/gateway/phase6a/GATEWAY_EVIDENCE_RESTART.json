@@ -1,0 +1,263 @@
+{
+  "source": "isolated-linux-namespaces",
+  "applied": false,
+  "results": {
+    "namespaces": {
+      "status": "PASS",
+      "evidence": [
+        "hn_gateway",
+        "hn_wan_d5h",
+        "hn_wan_fiber",
+        "hn_wan_dsl",
+        "hn_lan_client"
+      ]
+    },
+    "WAN1_and_NAT": {
+      "status": "PASS",
+      "evidence": "d5h 10.101.1.1"
+    },
+    "IPv6": {
+      "status": "PASS",
+      "evidence": "d5h fd42:6:200::10"
+    },
+    "WAN1_failure_WAN2": {
+      "status": "PASS",
+      "evidence": "fiber 10.102.1.1"
+    },
+    "WAN2_failure_WAN3": {
+      "status": "PASS",
+      "evidence": "dsl 10.103.1.1"
+    },
+    "all_WAN_failure": {
+      "status": "PASS",
+      "evidence": "positive controls before outage; timeout on all-down"
+    },
+    "recovery": {
+      "status": "PASS",
+      "evidence": "d5h 10.101.1.1"
+    },
+    "device_policy": {
+      "status": "PASS",
+      "evidence": "fiber 10.102.1.1"
+    },
+    "strict_device_outage": {
+      "status": "PASS",
+      "evidence": "other client positive; strict fiber device blocked"
+    },
+    "weighted_distribution": {
+      "status": "PASS",
+      "evidence": {
+        "d5h": 18,
+        "fiber": 9,
+        "dsl": 13
+      }
+    },
+    "connection_persistence": {
+      "status": "PASS",
+      "evidence": [
+        "d5h",
+        "d5h",
+        "d5h",
+        "d5h",
+        "d5h"
+      ]
+    },
+    "failure_aware_weight": {
+      "status": "PASS",
+      "evidence": [
+        "dsl",
+        "dsl",
+        "fiber",
+        "fiber",
+        "dsl",
+        "dsl",
+        "dsl",
+        "fiber",
+        "fiber",
+        "fiber",
+        "fiber",
+        "fiber"
+      ]
+    },
+    "DNS": {
+      "status": "PASS",
+      "evidence": "DNS forwarded\n"
+    },
+    "tcpdump_path": {
+      "status": "PASS",
+      "evidence": "16:52:52.050303 IP 10.101.1.1.50926 > 198.18.6.10.46000: UDP, length 7"
+    },
+    "iperf3_accounting": {
+      "status": "PASS",
+      "evidence": {
+        "payloadBytes": 1310720,
+        "forwardedL3Bytes": 1314026
+      }
+    },
+    "actual_forward_counters": {
+      "status": "PASS",
+      "evidence": {
+        "device10_up1": {
+          "packets": 81,
+          "bytes": 1315006
+        },
+        "device10_down1": {
+          "packets": 77,
+          "bytes": 4080
+        },
+        "device11_up1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down1": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up1": {
+          "packets": 1,
+          "bytes": 55
+        },
+        "device10_v6down1": {
+          "packets": 1,
+          "bytes": 66
+        },
+        "up1": {
+          "packets": 82,
+          "bytes": 1315061
+        },
+        "down1": {
+          "packets": 78,
+          "bytes": 4146
+        },
+        "device10_up2": {
+          "packets": 17,
+          "bytes": 595
+        },
+        "device10_down2": {
+          "packets": 17,
+          "bytes": 748
+        },
+        "device11_up2": {
+          "packets": 1,
+          "bytes": 35
+        },
+        "device11_down2": {
+          "packets": 1,
+          "bytes": 44
+        },
+        "device10_v6up2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down2": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up2": {
+          "packets": 18,
+          "bytes": 630
+        },
+        "down2": {
+          "packets": 18,
+          "bytes": 792
+        },
+        "device10_up3": {
+          "packets": 19,
+          "bytes": 665
+        },
+        "device10_down3": {
+          "packets": 19,
+          "bytes": 798
+        },
+        "device11_up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device11_down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6up3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "device10_v6down3": {
+          "packets": 0,
+          "bytes": 0
+        },
+        "up3": {
+          "packets": 19,
+          "bytes": 665
+        },
+        "down3": {
+          "packets": 19,
+          "bytes": 798
+        },
+        "forward_denied": {
+          "packets": 0,
+          "bytes": 0
+        }
+      }
+    },
+    "netdev_counters_separate": {
+      "status": "PASS",
+      "evidence": {
+        "d5h": {
+          "rxBytes": 7320,
+          "txBytes": 1319247,
+          "rxPackets": 101,
+          "txPackets": 109
+        },
+        "fiber": {
+          "rxBytes": 2774,
+          "txBytes": 3228,
+          "rxPackets": 37,
+          "txPackets": 39
+        },
+        "dsl": {
+          "rxBytes": 2950,
+          "txBytes": 3323,
+          "rxPackets": 40,
+          "txPackets": 41
+        }
+      }
+    },
+    "loop_prevention": {
+      "status": "PASS",
+      "evidence": {
+        "positive": "target ping received",
+        "ttl1": "gateway expired TTL"
+      }
+    },
+    "firewall_isolation": {
+      "status": "PASS",
+      "evidence": {
+        "positive": "LAN listener reachable locally",
+        "deniedPackets": 1
+      }
+    },
+    "invalid_policy_rejection": {
+      "status": "PASS",
+      "evidence": "rejected"
+    },
+    "persistent_accounting": {
+      "status": "PASS",
+      "evidence": {
+        "previousRuns": 1
+      }
+    },
+    "route_inspection": {
+      "status": "PASS",
+      "evidence": [
+        "0:\tfrom all lookup local",
+        "101:\tfrom all fwmark 0x1 lookup 101",
+        "102:\tfrom all fwmark 0x2 lookup 102",
+        "103:\tfrom all fwmark 0x3 lookup 103",
+        "32766:\tfrom all lookup main",
+        "32767:\tfrom all lookup default"
+      ]
+    }
+  },
+  "previousRuns": 1,
+  "status": "PARTIAL"
+}

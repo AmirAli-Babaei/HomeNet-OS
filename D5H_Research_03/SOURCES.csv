@@ -1,0 +1,50 @@
+﻿id,source,url,scope
+S01,ICASA • 2023 p.81,https://www.icasa.org.za/uploads/files/List-of-Type-Approved-Equipment-2023-update.pdf#page=81,نام دقیق EA62 و گونه‌های نزدیک جدا ثبت شده‌اند. این سند هویت تجاری است.
+S02,Green Packet • D5H series,https://www.greenpacket.com/smart-devices/5g,اینترنت سیمی و سلولی، پشتیبان دو مسیر، Wi-Fi 6 و T750 در سطح خانواده.
+S03,Green Packet • GP Classic,https://www.greenpacket.com/smart-devices/gp-classic,گزینه‌های اترنت، MIMO، 2NR CA و EasyMesh خانواده. تعداد WAN مستقل این واحد معلوم نیست.
+S04,Green Packet • 2NR CA,https://www.greenpacket.com/our-news/green-packets-5g-cpe-devices-now-supports-2nr-carrier-aggregation-extending-sub6-ghz-spectrum-coverage,تجمیع حامل‌های رادیویی و جایگاه T750 در D5H.
+S05,Green Packet • Contact,https://www.greenpacket.com/contact-us,مسیر استعلام سازنده برای SKU و بازیابی. مکاتبه‌ای انجام نشده.
+S06,Teltonika • RUTX50,https://wiki.teltonika-networks.com/view/RUTX50_Mobile,مرجع انتخاب باند، پروفایل سلولی، محدودیت مصرف و تعویض سیم.
+S07,Teltonika • Dual-SIM,https://wiki.teltonika-networks.com/view/Dual-SIM_Support,تمایز دو سیم آماده‌به‌کار با دو نشست دیتای هم‌زمان.
+S08,Zyxel • NR Outdoor,https://spdl.zyxel.com/NR7302/user_guide/NR7302_NR%20Outdoor%20OPAL-Series_UG_V1.00_Ed5_2023-09-25.pdf#page=90,نمونهٔ کنترل سلول LTE و 5G، وابسته به مدل و نرم‌افزار.
+S09,MikroTik • LTE/5G,https://help.mikrotik.com/docs/spaces/ROS/pages/30146563/LTE%205G,تفاوت امکانات کنترل باند بین مودم‌ها.
+S10,UniFi • WAN,https://help.ui.com/hc/en-us/articles/360052548713-WAN-Failover-Load-Balancing-and-Port-Remapping-on-UniFi-Gateways,توزیع اتصالات جدید با وزن، تغییر نقش پورت و پشتیبان.
+S11,UniFi • Policy Routing,https://help.ui.com/hc/en-us/articles/12566175125783-UniFi-Gateway-Policy-Based-Routing,سیاست مسیریابی و گزینه قطع ترافیک در شکست.
+S12,pfSense • Gateway Groups,https://docs.netgate.com/pfsense/en/latest/multiwan/load-balance-and-failover.html,گروه‌های اولویت‌دار، توزیع بار و هزینهٔ چسبندگی اتصال.
+S13,OPNsense • Multi WAN,https://docs.opnsense.org/manual/multiwan.html,اولویت‌ چندسطحی و تفکیک مسیرهای جایگزین.
+S14,FortiOS • Performance SLA,https://docs.fortinet.com/document/fortigate/latest/administration-guide/943037/monitoring-performance-sla,سنجش تأخیر، نوسان و اتلاف برای هر لینک.
+S15,Linux • Multipath TCP,https://docs.kernel.org/networking/mptcp.html,نیاز به پشتیبانی دو سر ارتباط و امکان بازگشت به TCP عادی.
+S16,OpenMPTCProuter,https://www.openmptcprouter.com/,الگوی تجمیع دسترسی‌های ناهمگون روی بستر OpenWrt.
+S17,OpenMPTCProuter Wiki,https://github.com/Ysurac/openmptcprouter/wiki,در معماری مستند این پروژه، VPS هم لازم است.
+S18,Peplink • SpeedFusion,https://www.peplink.com/technology/speedfusion-bonding-technology,تفکیک تجمیع، تداوم نشست و ارسال افزونه برای کاهش اثر اتلاف.
+S19,Speedify • Session Settings,https://support.speedify.com/article/310-session-settings,نمونهٔ جداسازی حالت سرعت، افزونگی و توزیع محلی.
+S20,MikroTik • Queues,https://help.mikrotik.com/docs/spaces/ROS/pages/328088/Queues,تفکیک زیرجریان و محدودیت هر زیرصف با PCQ.
+S21,Firewalla • Smart Queue,https://help.firewalla.com/hc/en-us/articles/360056976594-Firewalla-Feature-Smart-Queue,محدودیت در دو جهت و تفاوت سقف مشترک گروه با سقف فردی.
+S22,Linux tc • CAKE,https://www.man7.org/linux/man-pages/man8/tc-cake.8.html,عدالت میزبان، هزینهٔ سربار لینک و صف‌بندی.
+S23,UniFi • QoS,https://help.ui.com/hc/en-us/articles/204911354-UniFi-QoS-and-Traffic-Shaping,نمونهٔ اثر فعال کردن QoS بر شتاب‌دهی و توان عبور همان پلتفرم.
+S24,Linux • Flowtable,https://docs.kernel.org/5.10/networking/nf_flowtable.html,مسیر سریع می‌تواند بخشی از پردازش معمول را رد کند. سنجش شمارنده و قواعد لازم است.
+S25,OpenWrt • pbr,https://docs.mossdef.org/pbr/1.2.4/,قواعد آدرس، دامنه، درگاه، پروتکل و مقصد VPN.
+S26,OpenWrt • mwan3 Makefile,https://github.com/openwrt/packages/blob/master/net/mwan3/Makefile,وابستگی‌های نسخهٔ مشاهده‌شده به ipset و iptables. سازگاری با نسخهٔ هدف باید بررسی شود.
+S27,OpenWrt • firewall4,https://git.openwrt.org/openwrt/openwrt/tree/?path=package%2Fnetwork%2Fconfig%2Ffirewall4%2FMakefile,پیاده‌سازی فایروال مبتنی بر nftables.
+S28,Linux • DSA,https://docs.kernel.org/networking/dsa/configuration.html,نمونهٔ مدل‌سازی پورت، پل و VLAN روی تجهیزات دارای درایور سازگار.
+S29,IETF • RFC 8678,https://www.rfc-editor.org/info/rfc8678/,پیچیدگی آدرس مبدأ در چند اتصال IPv6 و پیشوندهای مجزای اپراتور.
+S30,IETF • RFC 9849,https://datatracker.ietf.org/doc/html/rfc9849,حفاظت از اطلاعات ClientHello و محدودیت شناسایی مقصد رمزگذاری‌شده.
+S31,XTLS • Xray-core,https://github.com/XTLS/Xray-core,مرجع هسته و تعهدات مجوز. برای نسخهٔ انتخابی بازبینی شود.
+S32,XTLS • VLESS,https://raw.githubusercontent.com/XTLS/Xray-docs-next/main/docs/en/config/outbounds/vless.md,مدل خروجی و گزینه‌های پروتکل.
+S33,XTLS • Transport,https://raw.githubusercontent.com/XTLS/Xray-docs-next/main/docs/en/config/transport.md,تفکیک روش انتقال از امنیت آن، از جمله XHTTP و REALITY.
+S34,XTLS • Discussion 4113,https://github.com/XTLS/Xray-core/discussions/4113,اطلاعات تکمیلی توسعه‌دهندگان XHTTP، جایگزین تست نسخه نیست.
+S35,sing-box • V2Ray transports,https://sing-box.sagernet.org/configuration/shared/v2ray-transport/,فهرست پیاده‌سازی مستقل. انتقال کامل پروفایل بین هسته‌ها تضمین نمی‌شود.
+S36,WireGuard,https://www.wireguard.com/,تونل لایه IP روی UDP.
+S37,OpenVPN • Manual,https://openvpn.net/community-docs/community-articles/openvpn-2-6-manual.html,تونل و انتقال TCP یا UDP.
+S38,strongSwan,https://docs.strongswan.org/docs/latest/howtos/introduction.html,مرجع راهکار IPsec.
+S39,Tailscale • Subnet routers,https://tailscale.com/docs/features/subnet-routers,دسترسی انتخابی به زیرشبکه.
+S40,Tailscale • Exit nodes,https://tailscale.com/docs/features/exit-nodes,خروج اینترنت از یک گره مستقل.
+S41,ASUS • VPN Fusion,https://rog.asus.com/support/faq/1048506/,تخصیص هم‌زمان دستگاه‌های مختلف به تونل‌های مختلف.
+S42,GL.iNet • VPN Dashboard,https://docs.gl-inet.com/router/en/4/interface_guide/vpn_dashboard_v4.9/,انتخاب کلاینت مبدأ و مدیریت تونل‌ها در پنل.
+S43,UniFi • PPSK / RADIUS,https://help.ui.com/hc/en-us/articles/29887064407319-Using-PPSK-RADIUS-for-Multiple-VLANs-On-an-SSID-in-UniFi-Network,انتساب شبکه مجازی به گروه‌های مختلف روی یک SSID.
+S44,UniFi • Isolation,https://help.ui.com/hc/en-us/articles/18965560820247-Implementing-Network-and-Client-Isolation-in-UniFi,تفکیک کاربر و شبکه و تفاوت سطح اعمال جداسازی.
+S45,FRITZ!Box • Profiles,https://fritz.com/en/apps/knowledge-base/FRITZ-Box-7490/8_Restricting-internet-use-with-the-FRITZ-Box-parental-controls/,زمان‌بندی و بودجهٔ دسترسی برای گروه دستگاه‌ها.
+S46,RouterOS • Specifications,https://help.mikrotik.com/docs/spaces/ROS/pages/19136707/Software%20Specifications,الگوهای امکانات پیشرفته مانند VRF و مسیریابی پویا.
+S47,OpenWrt • LuCI,https://github.com/openwrt/luci,الگوی تفکیک پنل مدیریت و خدمات سیستم.
+S48,Broadband Forum • TR-369,https://usp.technology/,چارچوب مدیریت استاندارد تجهیزات در صورت پشتیبانی رسمی.
+S49,RAUC • Basics,https://rauc.readthedocs.io/en/latest/basic.html,مرجع مفهومی چرخهٔ به‌روزرسانی و بازیابی تعبیه‌شده، بدون ادعای پشتیبانی این برد.

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui",
+  "captured": {
+    "network": {
+      "method": "GET",
+      "path": "/web/v1/dashboard/internetinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:32:20.735Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Status": "Connected",
+          "WorkMode": "LTE",
+          "RSRP": "-75",
+          "RSRQ": "-11",
+          "SINR": "10"
+        }
+      }
+    },
+    "signal": {
+      "method": "GET",
+      "path": "/web/v1/startup/radiocellsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:32:20.747Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Items": [
+            {
+              "WorkMode": "5G",
+              "RSRP": "-",
+              "RSRQ": "-",
+              "RSSI": "-",
+              "SINR": "-"
+            },
+            {
+              "WorkMode": "4G",
+              "RSRP": "-75dBm",
+              "RSRQ": "-11dB",
+              "RSSI": "-63",
+              "SINR": "10dB"
+            }
+          ]
+        }
+      }
+    },
+    "identity": {
+      "method": "GET",
+      "path": "/web/v1/setting/deviceinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:32:21.365Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "RunningTime": "4:56 hour",
+          "ProductModel": "D5H-EA62",
+          "HardwareVersion": "D5H-EA62",
+          "SoftwareVersion": "130.4249.401.051"
+        }
+      }
+    },
+    "dhcp": {
+      "method": "GET",
+      "path": "/web/v1/setting/network/lansetting",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:32:22.493Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "DhcpServerStatus": "Enable"
+        }
+      }
+    }
+  }
+}

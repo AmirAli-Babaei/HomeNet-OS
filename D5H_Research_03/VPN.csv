@@ -1,0 +1,21 @@
+﻿id,engine,protocol,transport,security,priority,verify,pinned_versions,test
+V01,Xray-core,VLESS,XHTTP,REALITY,اول,نسخهٔ دو سر، حالت و flow و پوشش UDP جدا بررسی شوند,UNKNOWN,NOT RUN
+V02,Xray-core,VLESS,RAW,REALITY,اول,flow مستقل از XHTTP، مذاکره و قطع امن,UNKNOWN,NOT RUN
+V03,Xray-core,VLESS,XHTTP,TLS,اول,تطبیق نسخه‌ها، نام سرویس و رفتار DNS,UNKNOWN,NOT RUN
+V04,Xray-core,VLESS,WebSocket,TLS,دوم,سازگاری و هزینه زیر بار,UNKNOWN,NOT RUN
+V05,Xray-core,VLESS,gRPC,TLS,دوم,وضعیت پشتیبانی نسخه و جریان‌های هم‌زمان,UNKNOWN,NOT RUN
+V06,Xray-core,VLESS,HTTPUpgrade,TLS,دوم,انتقال دقیق بدون تبدیل به WS,UNKNOWN,NOT RUN
+V07,Xray-core,Trojan,وابسته به نسخه,TLS,دوم,پشتیبانی UDP مستقل,UNKNOWN,NOT RUN
+V08,Xray-core,VMess,وابسته به نسخه,وابسته به نسخه,سازگاری قدیمی,بررسی نیاز و محدودیت,UNKNOWN,NOT RUN
+V09,Xray-core,Shadowsocks,وابسته به نسخه,درون پروتکل,دوم,روش رمز و قابلیت UDP,UNKNOWN,NOT RUN
+V10,WireGuard,تونل IP,UDP,درون پروتکل,اول,انتخاب WAN و مسیرهای مجاز,UNKNOWN,NOT RUN
+V11,OpenVPN,تونل IP,UDP,پروفایل امن,دوم,مسیر پیش‌فرض و DNS,UNKNOWN,NOT RUN
+V12,OpenVPN,تونل IP,TCP,پروفایل امن,دوم,اثر سربار TCP روی TCP,UNKNOWN,NOT RUN
+V13,strongSwan,IKEv2/IPsec,وابسته به محیط,IPsec,دوم,دسترسی کاربر یا سایت‌به‌سایت,UNKNOWN,NOT RUN
+V14,Tailscale,شبکه خصوصی,وابسته به محیط,درون سامانه,اختیاری,تفاوت exit و subnet,UNKNOWN,NOT RUN
+V15,ZeroTier,شبکه مجازی,وابسته به محیط,وابسته به نسخه,پژوهش,نیاز به مرجع نسخه و نقش رابط,UNKNOWN,NOT RUN
+V16,sing-box,VLESS,طبق ماتریس هسته,طبق ماتریس هسته,پژوهش,تبدیل پروفایل Xray فرض نشود,UNKNOWN,NOT RUN
+V17,افزونه,Hysteria 2,بررسی شود,بررسی شود,پژوهش,سازگاری همتا و UDP,UNKNOWN,NOT RUN
+V18,افزونه,TUIC,بررسی شود,بررسی شود,پژوهش,هزینه CPU و UDP,UNKNOWN,NOT RUN
+V19,افزونه,SOCKS5,طبق هسته,پوشش مستقل,اختیاری,دامنه پوشش و UDP,UNKNOWN,NOT RUN
+V20,افزونه,HTTP CONNECT,طبق هسته,پوشش مستقل,اختیاری,پوشش TCP و حریم خصوصی,UNKNOWN,NOT RUN

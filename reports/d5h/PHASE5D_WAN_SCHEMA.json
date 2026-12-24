@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui-schema-only",
+  "samples": [
+    {
+      "index": 1,
+      "startedAt": "2026-12-21T14:54:30.164Z",
+      "startedMonotonicMs": 1169,
+      "responses": [
+        {
+          "path": "/web/v1/dashboard/internetinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:31.858Z",
+          "monotonicMs": 2862,
+          "schema": {
+            "Status": "string",
+            "Operator": "string",
+            "WorkMode": "string",
+            "Band": "string",
+            "CellId": "string",
+            "ECellId": "string",
+            "RSRP": "string",
+            "RSRQ": "string",
+            "SINR": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/setting/deviceinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:32.330Z",
+          "monotonicMs": 3335,
+          "schema": {
+            "RunningTime": "string",
+            "ProductModel": "string",
+            "HardwareVersion": "string",
+            "SoftwareVersion": "string",
+            "UBootVersion": "string",
+            "SerialNumber": "string",
+            "IMEI": "string",
+            "IMSI": "string",
+            "MSISDN": "string",
+            "MacAddress": "string",
+            "IpAddress": "string",
+            "SubnetMask": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/dashboard/waninfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:32.435Z",
+          "monotonicMs": 3440,
+          "schema": {
+            "ConnectMethod": "string",
+            "ConnectMode": "string",
+            "ConnectionUptime": "string",
+            "IpAddress": "string",
+            "MacAddress": "string",
+            "SubnetMask": "string",
+            "Gateway": "string",
+            "DnsServer": "string"
+          },
+          "code": 200
+        }
+      ],
+      "verified": true
+    },
+    {
+      "index": 2,
+      "startedAt": "2026-12-21T14:54:42.487Z",
+      "startedMonotonicMs": 13492,
+      "responses": [
+        {
+          "path": "/web/v1/dashboard/internetinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:43.225Z",
+          "monotonicMs": 14229,
+          "schema": {
+            "Status": "string",
+            "Operator": "string",
+            "WorkMode": "string",
+            "Band": "string",
+            "CellId": "string",
+            "ECellId": "string",
+            "RSRP": "string",
+            "RSRQ": "string",
+            "SINR": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/dashboard/waninfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:44.078Z",
+          "monotonicMs": 15082,
+          "schema": {
+            "ConnectMethod": "string",
+            "ConnectMode": "string",
+            "ConnectionUptime": "string",
+            "IpAddress": "string",
+            "MacAddress": "string",
+            "SubnetMask": "string",
+            "Gateway": "string",
+            "DnsServer": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/setting/deviceinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:44.114Z",
+          "monotonicMs": 15119,
+          "schema": {
+            "RunningTime": "string",
+            "ProductModel": "string",
+            "HardwareVersion": "string",
+            "SoftwareVersion": "string",
+            "UBootVersion": "string",
+            "SerialNumber": "string",
+            "IMEI": "string",
+            "IMSI": "string",
+            "MSISDN": "string",
+            "MacAddress": "string",
+            "IpAddress": "string",
+            "SubnetMask": "string"
+          },
+          "code": 200
+        }
+      ],
+      "verified": true
+    },
+    {
+      "index": 3,
+      "startedAt": "2026-12-21T14:54:54.164Z",
+      "startedMonotonicMs": 25169,
+      "responses": [
+        {
+          "path": "/web/v1/dashboard/internetinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:54.920Z",
+          "monotonicMs": 25925,
+          "schema": {
+            "Status": "string",
+            "Operator": "string",
+            "WorkMode": "string",
+            "Band": "string",
+            "CellId": "string",
+            "ECellId": "string",
+            "RSRP": "string",
+            "RSRQ": "string",
+            "SINR": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/setting/deviceinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:55.674Z",
+          "monotonicMs": 26679,
+          "schema": {
+            "RunningTime": "string",
+            "ProductModel": "string",
+            "HardwareVersion": "string",
+            "SoftwareVersion": "string",
+            "UBootVersion": "string",
+            "SerialNumber": "string",
+            "IMEI": "string",
+            "IMSI": "string",
+            "MSISDN": "string",
+            "MacAddress": "string",
+            "IpAddress": "string",
+            "SubnetMask": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/dashboard/waninfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:54:55.780Z",
+          "monotonicMs": 26785,
+          "schema": {
+            "ConnectMethod": "string",
+            "ConnectMode": "string",
+            "ConnectionUptime": "string",
+            "IpAddress": "string",
+            "MacAddress": "string",
+            "SubnetMask": "string",
+            "Gateway": "string",
+            "DnsServer": "string"
+          },
+          "code": 200
+        }
+      ],
+      "verified": true
+    },
+    {
+      "index": 4,
+      "startedAt": "2026-12-21T14:55:05.831Z",
+      "startedMonotonicMs": 36836,
+      "responses": [
+        {
+          "path": "/web/v1/dashboard/internetinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:06.589Z",
+          "monotonicMs": 37593,
+          "schema": {
+            "Status": "string",
+            "Operator": "string",
+            "WorkMode": "string",
+            "Band": "string",
+            "CellId": "string",
+            "ECellId": "string",
+            "RSRP": "string",
+            "RSRQ": "string",
+            "SINR": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/setting/deviceinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:07.309Z",
+          "monotonicMs": 38314,
+          "schema": {
+            "RunningTime": "string",
+            "ProductModel": "string",
+            "HardwareVersion": "string",
+            "SoftwareVersion": "string",
+            "UBootVersion": "string",
+            "SerialNumber": "string",
+            "IMEI": "string",
+            "IMSI": "string",
+            "MSISDN": "string",
+            "MacAddress": "string",
+            "IpAddress": "string",
+            "SubnetMask": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/dashboard/waninfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:07.409Z",
+          "monotonicMs": 38414,
+          "schema": {
+            "ConnectMethod": "string",
+            "ConnectMode": "string",
+            "ConnectionUptime": "string",
+            "IpAddress": "string",
+            "MacAddress": "string",
+            "SubnetMask": "string",
+            "Gateway": "string",
+            "DnsServer": "string"
+          },
+          "code": 200
+        }
+      ],
+      "verified": true
+    },
+    {
+      "index": 5,
+      "startedAt": "2026-12-21T14:55:17.517Z",
+      "startedMonotonicMs": 48521,
+      "responses": [
+        {
+          "path": "/web/v1/dashboard/internetinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:18.211Z",
+          "monotonicMs": 49215,
+          "schema": {
+            "Status": "string",
+            "Operator": "string",
+            "WorkMode": "string",
+            "Band": "string",
+            "CellId": "string",
+            "ECellId": "string",
+            "RSRP": "string",
+            "RSRQ": "string",
+            "SINR": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/setting/deviceinfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:18.939Z",
+          "monotonicMs": 49943,
+          "schema": {
+            "RunningTime": "string",
+            "ProductModel": "string",
+            "HardwareVersion": "string",
+            "SoftwareVersion": "string",
+            "UBootVersion": "string",
+            "SerialNumber": "string",
+            "IMEI": "string",
+            "IMSI": "string",
+            "MSISDN": "string",
+            "MacAddress": "string",
+            "IpAddress": "string",
+            "SubnetMask": "string"
+          },
+          "code": 200
+        },
+        {
+          "path": "/web/v1/dashboard/waninfo",
+          "method": "GET",
+          "status": 200,
+          "capturedAt": "2026-12-21T14:55:19.026Z",
+          "monotonicMs": 50030,
+          "schema": {
+            "ConnectMethod": "string",
+            "ConnectMode": "string",
+            "ConnectionUptime": "string",
+            "IpAddress": "string",
+            "MacAddress": "string",
+            "SubnetMask": "string",
+            "Gateway": "string",
+            "DnsServer": "string"
+          },
+          "code": 200
+        }
+      ],
+      "verified": true
+    }
+  ]
+}

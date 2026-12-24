@@ -1,0 +1,216 @@
+{
+ "run_id": "20261213T044703Z-night-8bd71f",
+ "started_utc": "2026-12-13T04:47:03Z",
+ "deadline_utc": "2026-12-13T06:47:03Z",
+ "checkpoint_utc": "2026-12-13T05:11:04Z",
+ "quota_status": "QUOTA_UNAVAILABLE",
+ "completed": [
+  "COMPLETE برای محتوای گزارش، مشروط به بازخوانی فهرست نهایی در پاسخ تحویل",
+  "مبنای ورودی ثابت و کنترل ۱۵ خروجی پیشین، ۵ مرجع و ۱۱۴ مسیر",
+  "شواهد، تصمیم بازیابی، مجوز، ردیابی نیازها، معماری، مدل و گزارش‌های صبح و ادامه",
+  "بازبینی‌های خواندنی و متوالی دستگاه، Firmware، بازیابی و امنیت انجام شد. بازبین امنیت در ۳۳ فایل موجود پیش از این نقطه ایراد قابل گزارش مشاهده نکرد. محرمانگی کامل تضمین نشده و این بررسی مجوز G9 نیست",
+  "کنترل نهایی پیش از فهرست، نسخه ۱. شاخص سهمیه در دسترس نبود"
+ ],
+ "counts": {
+  "L": 114,
+  "M": 33,
+  "phase1": 15,
+  "references": 5,
+  "facts": 40,
+  "history": 99,
+  "prior_web": 7,
+  "recovery_gates": 14,
+  "requirements": 114,
+  "trace": 123,
+  "acceptance": 29,
+  "T": 16,
+  "X": 16,
+  "mutations": 16,
+  "grid": 64,
+  "supplement": 20,
+  "P0_checks": 5,
+  "invariants": 32768,
+  "negative_checks": 16,
+  "product_tests": 0,
+  "modem_contacts": 0,
+  "reviews": 4,
+  "csv": 12,
+  "csv_rows": 621,
+  "links": 47
+ },
+ "pending": [],
+ "blocked": [
+  "تماس دستگاه",
+  "پشتیبان عملی",
+  "بازیابی مستقل",
+  "ساخت و نصب"
+ ],
+ "next_action": "کنترل SHA256SUMS و پاسخ تحویل ملاک پایان است. پس از تأیید بدون شاهد جدید یا دستور صریح، آغاز خودکار انجام نشود.",
+ "files": [
+  {
+   "name": "ACCEPTANCE_PLAN.csv",
+   "bytes": 6019,
+   "sha256": "a5ea02bed91709b97688725541fdeeadb527e0f7e49cbb068e8d52546b7a8b72"
+  },
+  {
+   "name": "ARCHITECTURE_FA.md",
+   "bytes": 12552,
+   "sha256": "32b1751a3ff525e9ecdc1794b7f7b6eaaef2cc35a671d11cf3038bf98be2852c"
+  },
+  {
+   "name": "BASE_END.csv",
+   "bytes": 12197,
+   "sha256": "4939b583f51b2c814d036b3acb4ce014f668aa20415edfbf80b177e5055b4cc0"
+  },
+  {
+   "name": "BASE_START.csv",
+   "bytes": 10838,
+   "sha256": "f63a4521c04a824bd5bd509666bd4e1f4d98d6df1c510149be615abc5561fbff"
+  },
+  {
+   "name": "COVERAGE_FA.md",
+   "bytes": 5742,
+   "sha256": "10f3721032b6dae3ea5fa4d92006d5449aa8f87ffe033df999d637c8575b988b"
+  },
+  {
+   "name": "CP_01.json",
+   "bytes": 1083,
+   "sha256": "f4e4002088fc525f209cd7fe1538e73519cbc952cb62835904119337d6d6fea8"
+  },
+  {
+   "name": "CP_02.json",
+   "bytes": 1543,
+   "sha256": "1f216e96fb8c7f9c2b353e0c59d28426cf895a28e23491f4cdfefcc7a3726c44"
+  },
+  {
+   "name": "CP_03.json",
+   "bytes": 1932,
+   "sha256": "3a7310206b39c96998bd5f716a44f4f89243b4b324da38f98b4d7f5a2672294e"
+  },
+  {
+   "name": "CP_04.json",
+   "bytes": 2359,
+   "sha256": "1ea1793c02ca267577cda7985581be0dc4cbec132a62e066c82a820eeb5f269e"
+  },
+  {
+   "name": "CP_05.json",
+   "bytes": 2720,
+   "sha256": "b663a647ee441becf26d44a9f0f2da92464b98a44cee37c1726aaff35e766d57"
+  },
+  {
+   "name": "CP_06.json",
+   "bytes": 3338,
+   "sha256": "57fbf9dcbd5aa8da813389a4cdc766cb509e1797aeb96a90cf3692bb5c4297c2"
+  },
+  {
+   "name": "CP_07.json",
+   "bytes": 3861,
+   "sha256": "d613497e24f7202506001fca15235c006064bc6e28c5adeabb039f2dd89c7630"
+  },
+  {
+   "name": "CP_08.json",
+   "bytes": 4454,
+   "sha256": "06957f613bf795dbaec4c0ebf38a0c0da0a94c14a30f1454c8574c5317849104"
+  },
+  {
+   "name": "CP_09.json",
+   "bytes": 4878,
+   "sha256": "fcc124a40f74a7f8c26c94de6dafce22951067047616a5e1c2cd1dda6b316061"
+  },
+  {
+   "name": "EVIDENCE_FA.md",
+   "bytes": 7451,
+   "sha256": "5d5e178a3292d43ce057a2ac70899940504bf66b2316099d36c27a134e92936b"
+  },
+  {
+   "name": "FACT_REVIEW.csv",
+   "bytes": 18850,
+   "sha256": "9e0e8ce3250476e1133826d3978db6e3f942ccd48e443287669a535a3d6edaaa"
+  },
+  {
+   "name": "GRID.csv",
+   "bytes": 9904,
+   "sha256": "430a741af12d34483775acb6f538a4c9d0191858d0560a8340586d3a10f9529b"
+  },
+  {
+   "name": "INVARIANTS.csv",
+   "bytes": 391,
+   "sha256": "a1ffc791dbd45189518569f7d99fbcecdf0a3f820bbac1ef8f140f2834f3593f"
+  },
+  {
+   "name": "LAB_CASES.json",
+   "bytes": 51141,
+   "sha256": "74179893e72310ff505890a490f226d10f5fb7cb2c94da3e6dda38ad26cccec2"
+  },
+  {
+   "name": "LAB_RESULTS.csv",
+   "bytes": 4906,
+   "sha256": "b8614db7993d7172025ca2c061bb0c91bb41cdfff573fa7175f8524e49f3dee6"
+  },
+  {
+   "name": "MODEL_FA.md",
+   "bytes": 10833,
+   "sha256": "1ca2b268f57559efa612a50f9e5daa773bc1e37f4b08252a572b9ba568fbc01c"
+  },
+  {
+   "name": "MORNING_FA.md",
+   "bytes": 4900,
+   "sha256": "929e24f6dc8d172a580a7577a9bf48a76a5562bc7685aba56a0048aacdc1430f"
+  },
+  {
+   "name": "P0_CHECKS.csv",
+   "bytes": 1393,
+   "sha256": "6a3e0fffde8f373b715c5d6003d4a363cb56078365777d6ea1d3a5407e0c6ff0"
+  },
+  {
+   "name": "QA_FA.md",
+   "bytes": 13702,
+   "sha256": "859f22dec79e86f125396ce39d40a7f67e129763707ad557a6d9013e8d9c404f"
+  },
+  {
+   "name": "RECOVERY_FA.md",
+   "bytes": 12433,
+   "sha256": "7571e8be5698010607c64006619d8bf1321d87777b6ee9a7f9a0da1079ba2574"
+  },
+  {
+   "name": "RECOVERY_PRELIM_FA.md",
+   "bytes": 566,
+   "sha256": "5f154c32d1acf1d1585b75e30fd689f0f9ccce5aa20290f22c7153df13e49ab7"
+  },
+  {
+   "name": "RESUME_FA.md",
+   "bytes": 2881,
+   "sha256": "f7e67984fb7c21da58e71072f7503fc6c69d411839bde77517774957e9e433ef"
+  },
+  {
+   "name": "RUN.md",
+   "bytes": 2707,
+   "sha256": "eafa963356afa48fb512dacf7fe74503d4f8a78cf6a37b3a8c99d4159b50ce43"
+  },
+  {
+   "name": "SCOPE_PROPOSAL_FA.md",
+   "bytes": 7173,
+   "sha256": "f3546bf01e4a443a9b3c9521e3d41ba8662f53f07dcbde72f6400921d3fb07ce"
+  },
+  {
+   "name": "SENSITIVITY.csv",
+   "bytes": 2322,
+   "sha256": "68f5d9babfd988b771f745f54b26dd3ee1d1e4399485b72febee42944c682711"
+  },
+  {
+   "name": "SUPPLEMENT.csv",
+   "bytes": 3997,
+   "sha256": "b7ece8c80c56657b71c09aed816b54cd303a716c75fee2063e293a849eb47df8"
+  },
+  {
+   "name": "TIMELINE.csv",
+   "bytes": 3979,
+   "sha256": "c4dac7237559617d82daabf977bff5aa5a4cee5fad5251130ab069d7957f0080"
+  },
+  {
+   "name": "TRACE.csv",
+   "bytes": 50117,
+   "sha256": "d9d06fcea2acd257d51c87a5437426d2649c6f686993dac25d6c408c7d4cb94f"
+  }
+ ]
+}

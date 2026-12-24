@@ -1,0 +1,31 @@
+{
+  "qemu": "QEMU emulator version 11.1.0 (v11.1.0-12130-ge470268ff4)",
+  "imageSHA256": "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499",
+  "rawSHA256": "27d6a99117a6d9c2a8eedbfda0f8baa7a3149f7ddfa168f4bb0ae13815130162",
+  "argv": [
+    "-no-user-config",
+    "-nodefaults",
+    "-machine",
+    "pc",
+    "-accel",
+    "tcg",
+    "-m",
+    "512",
+    "-smp",
+    "2",
+    "-nic",
+    "none",
+    "-display",
+    "none",
+    "-monitor",
+    "none",
+    "-serial",
+    "stdio",
+    "-no-reboot",
+    "-boot",
+    "c",
+    "-drive",
+    "file=boot-disk.img,format=raw,if=ide,snapshot=on"
+  ],
+  "nonce": "HN_a34373567cf76376"
+}

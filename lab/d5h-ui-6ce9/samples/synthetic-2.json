@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "source": "owner-manual",
+  "exportedAt": "2000-01-02T00:00:00.000Z",
+  "verifiedOnDevice": false,
+  "rows": [
+    {
+      "id": "UI-01",
+      "feature": "مدل و نسخه",
+      "visibility": "seen",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-02",
+      "feature": "برند پنل",
+      "visibility": "seen",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-03",
+      "feature": "وضعیت 4G و 5G",
+      "visibility": "uncertain",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-04",
+      "feature": "حالت شبکه",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-05",
+      "feature": "انتخاب سلول",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-06",
+      "feature": "انتخاب باند",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-07",
+      "feature": "پروفایل APN",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-08",
+      "feature": "انتخاب اپراتور",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-09",
+      "feature": "وای‌فای دوبانده",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-10",
+      "feature": "DHCP",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-11",
+      "feature": "جدول مسیر",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-12",
+      "feature": "همسایه‌های شبکه",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-13",
+      "feature": "جست‌وجوی شبکه",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-14",
+      "feature": "پشتیبان تنظیمات",
+      "visibility": "seen",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-15",
+      "feature": "بازگردانی تنظیمات",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-16",
+      "feature": "حالت Bridge",
+      "visibility": "uncertain",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-17",
+      "feature": "VLAN",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-18",
+      "feature": "IPv6",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-19",
+      "feature": "WPS",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-20",
+      "feature": "دیوار آتش SPI",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-21",
+      "feature": "DMZ",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-22",
+      "feature": "UPnP",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-23",
+      "feature": "هدایت پورت",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-24",
+      "feature": "DDNS",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-25",
+      "feature": "عبور VPN",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-26",
+      "feature": "تلفن اینترنتی",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-27",
+      "feature": "ساعت شبکه",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-28",
+      "feature": "پیامک",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-29",
+      "feature": "رومینگ",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-30",
+      "feature": "به‌روزرسانی",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-31",
+      "feature": "اختصاص WAN سیمی",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-32",
+      "feature": "تجمیع تک‌جریان",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    },
+    {
+      "id": "UI-33",
+      "feature": "بازیابی مستقل از پنل",
+      "visibility": "unreviewed",
+      "effective": "UNKNOWN"
+    }
+  ]
+}

@@ -1,0 +1,745 @@
+<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>HomeNet OS | طرح روتر سه‌اینترنتی</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#193044;font:16px/2 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}
+main,header>div,nav>div{max-width:1120px;margin:auto;padding:0 24px}header{background:#102839;color:white;border-bottom:4px solid #21b699}header>div{padding-block:26px}header small{color:#86e6cf;letter-spacing:1px}h1{font-size:clamp(23px,3vw,34px);line-height:1.55;margin:.6em 0}header p{color:#d5e6ed;margin:0}nav{background:#fff;border-bottom:1px solid #d5dfe6}nav>div{display:flex;gap:4px;overflow:auto}button,select,input{font:inherit;color:inherit;background:#fff;border:1px solid #c9d6db;border-radius:9px;padding:7px 12px;max-width:100%;min-width:0}button,select{cursor:pointer}button{white-space:nowrap}nav button{padding:14px 13px;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:15px}button:hover,button[aria-pressed=true]{color:#026859;background:#ecfaf7;border-color:#049b86}main{padding-block:22px 65px}section{background:white;border:1px solid #dfe7ea;border-radius:16px;padding:clamp(14px,3vw,34px)}section>h1:first-child{display:none}section>p:first-of-type,small{font-size:14px;color:#465f74}h2{font-size:22px;color:#075c58;margin:32px 0 12px;border-top:1px solid #dde7eb;padding-top:23px}h2:first-child{margin:0;padding:0;border:none}h3{font-size:18px}li{margin-block:9px}ul,ol{padding-right:23px}a{color:#006e87;text-underline-offset:4px}.table{overflow:auto}table{border-collapse:collapse;width:100%;min-width:690px;font-size:14px;line-height:1.9}td,th{padding:11px;text-align:right;border-bottom:1px solid #dfe7ea;vertical-align:top}th{background:#173647;color:white}tr:nth-child(even){background:#f4f9fa}td:first-child{width:15%;font-weight:bold}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}.grid label{display:flex;flex-direction:column;font-size:14px}article{padding:15px 0;border-top:1px solid #dae5e7}article p{margin:6px 0}article b{margin-left:10px;color:#086b60}output{display:block;color:#07695e;font-size:20px;font-weight:bold;margin:10px 0}.bar{height:13px;border-radius:8px;background:#d8e6e9;overflow:hidden}.bar div{height:100%;background:#009c86}summary{cursor:pointer;color:#01676a}#contents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:5px;font-size:14px}strong{color:#0e405b}@media(max-width:600px){main,nav>div,header>div{padding-inline:11px}body{font-size:15px}h2{font-size:19px}nav button{font-size:14px;padding:10px 8px}nav>div{flex-wrap:wrap}}@media print{header,nav,#contents{display:none}section>h1:first-child{display:block}.table{overflow:visible}table{min-width:0}tr{break-inside:avoid}a{text-decoration:none}section{padding:0;border:none}}
+</style>
+<header><div><small dir="ltr">HOMENET OS　 /　 D5H-EA62　 /　 03</small><h1>یک شبکه، سه اینترنت و سیاست جدا برای هر دستگاه</h1><p>طرح مهندسی و معیارهای پذیرش • بررسی آفلاین • بدون اتصال به مودم</p></div></header>
+<nav><div><button aria-pressed="true">پژوهش</button><button>۲۳۲ نیاز</button><button>محاسبه سرعت</button><button>۲۰ پروفایل VPN</button><button>دستور Codex</button></div></nav>
+<main><section><details open><summary>فهرست گزارش</summary><div id="contents"></div></details><div id="paper"><h1 id="homenet-os--طرح-روتر-سهاینترنتی">HomeNet OS | طرح روتر سه‌اینترنتی</h1>
+<p>نسخهٔ پژوهشی ۳٫۰ • ۱۳ دسامبر ۲۰۲۶ • مبنا D5H-EA62 Etisalat • وضعیت LAB_ONLY</p>
+<h2 id="۱-تصمیم-اصلی">۱. تصمیم اصلی</h2>
+<p>هدف یک شبکهٔ خانگی است که در آن گوشی، لپ‌تاپ و کنسول با همان اتصال LAN یا Wi-Fi، سیاست اختصاصی خود را دریافت کنند. پنل باید جواب سه سؤال را فوری نشان دهد. «این دستگاه اکنون از کدام اینترنت می‌رود؟ چرا؟ اگر قطع شود چه خواهد شد؟» تغییر حالت از عادی به بازی یا دانلود نباید به تعویض Wi-Fi نیاز داشته باشد.</p>
+<p><strong>انتخاب پیشنهادی</strong> هستهٔ سیاست مستقل از سخت‌افزار، با اولویت بررسی نصب‌پذیری روی D5H و امکان اجرای همان هسته روی یک روتر مجزا. توسعهٔ تک‌جعبه‌ای مشروط به شواهد پورت، کنترل رادیو، توان پردازش و بازیابی است. فعلاً خرید، نصب و فلش توصیه نمی‌شود. به PC روشن دائمی نیاز نداریم. گره مسیریاب باید همیشه در مدار باشد. برای نمونهٔ تجمیع واقعی، همتای راه دور هم در هزینه و پایداری دخیل است.</p>
+<h3 id="شواهد-موجود">شواهد موجود</h3>
+<ul>
+<li>آرشیو مبنا D5H_Before_Gemini.zip و گزارش 20261213T092329Z-wifi-6ce9 است. ۱۱۴ نیاز قبلی، ۸۵ ردیف شکاف محصول و ۹ مدخل ضمیمه با کارکردهای متفاوت داریم. از ۸۵ ردیف، ۲۴ مورد پوشش آزمایشگاهی جزئی و ۶۱ مورد بدون اجرای مربوطه‌اند. آزمون محصول برای هر ۸۵ مورد اجرا نشده است. ۱۱۸ ریزنیاز جدید پیشنهاد می‌شوند. ۲۳۲ ردیف مجموعاً به معنی ۲۳۲ قابلیت مستقل یا پیاده‌سازی‌شده نیست.</li>
+<li>هیچ‌یک از ۴۵ فیلد فعلی دستگاه در فاز دوم از مشاهدهٔ زنده پر نشد. نسخهٔ 130.4249.401.051 تاریخی است. مشاهده پنل TARGET_UNVERIFIED و ۱۱ موضوع پشتیبان و بازیابی مسدود ماند. شواهد قدیمی Bridge، VLAN و Backup Configuration به عملکرد فعلی ارتقا پیدا نمی‌کنند.</li>
+<li>ICASA نام D5H-EA62 و D5H-EA62-1 را جدا در یک ردیف فهرست می‌کند. مستندات Green Packet برای خانواده از T750، Wi-Fi 6، اتصال سیمی و سلولی، پشتیبان دو مسیر، 2NR CA، گزینه‌های اترنت و MIMO حرف می‌زنند. حتی فهرست باندهای دو صفحه یکسان نیست. شماره برد، نرخ تک‌تک پورت‌ها، دسترسی به دو WAN سیمی و تجمیع تک‌دانلود این واحد از آنها نتیجه نمی‌شود. در جست‌وجوی این نوبت برای EA62 هدف رسمی قابل اتکای OpenWrt یا سند کامل بازیابی همین برد پیدا نشد. این فقدان شاهد، عدم امکان فنی را ثابت نمی‌کند. [S01–S05]</li>
+<li>منابع خارجی دربارهٔ محصولات خودشان مدرک هستند. هر نتیجه دربارهٔ طراحی HomeNet یک پیشنهاد مهندسی است. دسترسی سوپرادمین پنل به تنهایی مدرک کنترل سیستم‌عامل، مجوز اپراتور یا پشتیبانی سخت‌افزار نیست. این پژوهش شامل دسترسی به دستگاه یا آزمایش با ترافیک واقعی نیست.</li>
+</ul>
+<h2 id="۲-سیمکشی-و-معماری-قابل-اجرا">۲. سیم‌کشی و معماری قابل اجرا</h2>
+<p>فیبر در ONT موجود و خط تلفن در مودم DSL مثل TD-W9960 خاتمه پیدا می‌کند. خروجی اترنت هر کدام به یک WAN مجزا می‌رسد. سیم‌کارت در D5H می‌ماند. اگر سرویس Bridge یا Passthrough به صورت رسمی و سازگار موجود نباشد می‌توان مسیر مسیریابی‌شده پشت مودم را در نظر گرفت و محدودیت NAT بالادستی، بازی و ورودی از اینترنت را ثبت کرد. دو مودم با شبکه محلی یکسان مشکل ابهام مسیر ایجاد می‌کنند.</p>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>طرح</th>
+<th>ورودی و خروجی</th>
+<th>مزیت</th>
+<th>شرط تصمیم</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A، انتخاب نخست مالک</td>
+<td>دو WAN اترنت و رادیوی داخلی D5H، خروج Wi-Fi و یک LAN</td>
+<td>یک دستگاه مرکزی و پنل یکپارچه</td>
+<td>دو WAN واقعاً مستقل، درایور سلولی و Wi-Fi، خروج مناسب و بازیابی معتبر</td>
+</tr>
+<tr class="even">
+<td>A۲، همان D5H با سوئیچ</td>
+<td>یک trunk دارای VLAN برای جداسازی ورودی‌ها و شبکه محلی، به همراه سوئیچ مدیریتی</td>
+<td>جبران محدودیت تعداد جک‌ها</td>
+<td>D5H هم باید VLAN و مسیر مستقل را پشتیبانی کند. سرعت trunk و توان هر جهت بررسی شود. سوئیچ ساده کافی نیست</td>
+</tr>
+<tr class="odd">
+<td>B، جایگزین عملی</td>
+<td>D5H حامل سیم‌کارت، ONT و مودم DSL هر سه به روتر کم‌مصرف مستقل، Wi-Fi آن یا AP جدا</td>
+<td>جدا کردن بار VPN و صف از مودم داغ و نگه داشتن فریمور کارخانه</td>
+<td>سه WAN و یک LAN روی روتر یا طراحی VLAN معادل. برای همه کاربران یک دروازه واحد لازم است</td>
+</tr>
+<tr class="even">
+<td>C، نمایش و پژوهش</td>
+<td>دستگاه کارخانه دست‌نخورده، داشبورد و مدل تصمیم روی میزبان آزمایش</td>
+<td>امکان توسعه پیش از شناخت برد</td>
+<td>بدون قرار گرفتن در مسیر ترافیک امکان اعمال واقعی سیاست نیست</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>حساب پورت‌ها.</strong> در A برای دو ورودی سیمی و خروجی کابلی مجزا سه نقش اترنت داریم. دو جک مستقل، اگر هر دو به WAN تبدیل شوند، ممکن است فقط Wi-Fi برای کاربران باقی بگذارند. تقسیم با VLAN وابسته به تراشه، درایور، تنظیمات و ظرفیت مسیر مشترک است. در B یک مودم سلولی اترنت هم جزو ورودی‌هاست. اتصال کاربر به Wi-Fi خود D5H در B ممکن است سیاست‌های روتر مرکزی را دور بزند. دروازه، DHCP و نقاط دسترسی باید در طراحی هم‌راستا باشند. [S10، S28]</p>
+<p><strong>شرط پنل یکپارچه.</strong> پنل واحد در طرح B می‌تواند شبکه و مسیرها را کنترل کند. کنترل کامل باند، سلول، پیامک و APN مودم خارجی تنها با رابط رسمیِ دارای مجوز قابل وعده است. بدون آن، اطلاعات نامعلوم یا پیوند مدیریت رسمی می‌ماند. تعویض سفت‌افزار هم می‌تواند امکانات اختصاصی رادیو را از بین ببرد. پیش از هر تصمیم فهرست قابلیت‌های ضروری کارخانه باید محفوظ بماند.</p>
+<h2 id="۳-چهار-حالت-مستقل-اینترنت">۳. چهار حالت مستقل اینترنت</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>انتخاب در پنل</th>
+<th>رفتار قابل سنجش</th>
+<th>مرز وعده</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>انتخاب مسیر</td>
+<td>برای هر دستگاه یا سرویس، مجموعه لینک مجاز و ترتیب انتخاب می‌شود</td>
+<td>فقط DSL با اول DSL تفاوت دارد</td>
+</tr>
+<tr class="even">
+<td>پشتیبان</td>
+<td>با خرابی یا افت تأییدشده، جریان‌های جدید به جایگزین مجاز می‌روند</td>
+<td>با تغییر IP خروجی امکان قطع نشست قبلی هست</td>
+</tr>
+<tr class="odd">
+<td>توزیع بار</td>
+<td>جریان‌های تازه به نسبت وزن بین اعضای یک سطح پخش و تثبیت می‌شوند</td>
+<td>نسبت جریان‌ها برابر نسبت بایت‌ها نیست. یک اتصال معمولی یک مسیر دارد</td>
+</tr>
+<tr class="even">
+<td>تجمیع واقعی</td>
+<td>یک جریان برنامه به کمک دو یا چند مسیر و همتای سازگار داده مفید می‌برد</td>
+<td>سرعت تابع گلوگاه و سربار است. UDP، QUIC و TCP شواهد جدا می‌خواهند</td>
+</tr>
+</tbody>
+</table></div>
+<p>این چهار انتخاب در سطح سیاست تعریف می‌شوند. مثلاً دانلود لپ‌تاپ می‌تواند عضو گروه تجمیع باشد، کنسول تنها روی کم‌تأخیرترین لینک مجاز بماند، تلویزیون از VPN خاص و گوشی فقط از ADSL استفاده کند. در همان لحظه جریان‌های عادی میان چند WAN توزیع شوند. هر بسته باید یک مسیر پردازش نهایی مشخص داشته باشد. [S10–S19]</p>
+<h3 id="سه-اصطلاحی-که-نباید-در-داشبورد-با-هم-اشتباه-شوند">سه اصطلاحی که نباید در داشبورد با هم اشتباه شوند</h3>
+<ul>
+<li>CA رادیویی چند حامل شبکه موبایل را در لایه رادیو ترکیب می‌کند. LACP مربوط به لینک محلی میان دو تجهیز سازگار است. هیچ‌یک به‌تنهایی دانلود فیبر و سیم‌کارت را به یک اتصال اینترنتی مشترک تبدیل نمی‌کنند.</li>
+<li>یک برنامه دانلود چندبخشی یا Speedtest چنداتصالی ممکن است با توزیع بار هم عدد بالایی نشان دهد. اثبات Bonding به آزمایش تک‌جریان و شمارندهٔ دادهٔ مفید غیرتکراری هر دو مسیر نیاز دارد.</li>
+<li>Duplicate یا Smoothing برای کاهش اثر اتلاف می‌تواند دادهٔ مشابه را روی چند مسیر بفرستد. این حالت هزینه حجم دارد. چند کپی به‌عنوان افزایش سرعت شمرده نمی‌شوند. FEC نیز سربار مستقل دارد. [S04، S15–S19]</li>
+</ul>
+<h3 id="معماری-تجمیع">معماری تجمیع</h3>
+<p>برای مقصد عادی که MPTCP را نمی‌پذیرد، گزینهٔ پژوهشی اول یک گره خانگی و یک همتای تجمیع در مرکز داده با IP خروجی ثابت، شبیه الگوی OpenMPTCProuter است. مرورگر کاربر لازم نیست خودش MPTCP داشته باشد اگر معماری واسط ترافیک مورد نظر را پشتیبانی کند. MPTCP بومی پشتیبانی دو سر اتصال مربوط را می‌خواهد و ممکن است به TCP معمولی برگردد. برای UDP و QUIC باید روش انتقال متفاوتِ پشتیبانی‌شده در نسخهٔ منتخب و اثر بسته‌بندی، افت و بازچینی آزمون شود. وجود Xray یا WireGuard به‌تنهایی دلیل Bonding نیست. [S15–S19، S31، S36]</p>
+<p>پروفایل پایه سرعت باید اول فیبر تنها، سپس فیبر به همراه 5G، سپس هر سه مسیر را مقایسه کند. در شبکهٔ نامتقارن، ترکیب بهینهٔ آپلود می‌تواند متفاوت باشد. اگر DSL کند صف بازچینی بسازد، بهتر است برای بازی یا پشتیبان بماند. برای تماس حساس، مسیر جایگزین گرم یا افزونگی گزینشی آزمایش شود. برای دانلود تجمعی، سقف مصرف سیم‌کارت و هزینه VPS باید قبل از سرعت ارزیابی شود.</p>
+<h3 id="بودجه-سرعت-برای-خانه-تو">بودجه سرعت برای خانه تو</h3>
+<p>فیبر ۱۰۰۰ و سلولی ۳۰۰ مگابیت بر ثانیه طبق اعداد اعلامی، و ADSL برابر D. جمع اسمی دریافت ۱۳۰۰ + D است. برای مثال فرضی D برابر ۱۶، جمع ۱۳۱۶ می‌شود. بدون 5G، جمع تنها ۱۰۱۶ است. حتی با سربار صفر، پورت خروجی مشترک ۱ گیگابیتی به یک کلاینت بیش از ۱۰۰۰ نمی‌رساند. اگر کاربران روی خروجی‌های فیزیکی جدا باشند باید بودجه مسیر مشترک داخلی و هر خروجی جدا سنجیده شود.</p>
+<p><strong>سقف خام هر جهت</strong> کمینهٔ مجموع مسیرهای فعال، ظرفیت داخلی روتر با پردازش واقعی، ظرفیت مسیر تا کاربر، ورودی و خروجی همتا و ظرفیت مقصد است. بعد باید افت ناشی از کپسوله‌سازی، RTT، اتلاف، رمزنگاری و رقابت را سنجید. برای هدف بیش از گیگابیت، خروجی 2.5GbE انتها به انتها یا Wi-Fi با توان مفید اندازه‌گیری‌شده بالای هدف و همتای دارای ظرفیت کافی لازم است. اسم Wi-Fi 6 یا عدد لینک PHY تضمین سرعت واقعی نیست.</p>
+<p>برای نمونه ۱۰ دقیقه انتقال با نرخ مفید ثابت ۱۳۰۰ مگابیت، نزدیک ۹۷٫۵ گیگابایت ده‌دهی داده است. سهم ۳۰۰ مگابیتی 5G به تنهایی در ۱۰ دقیقه ۲۲٫۵ گیگابایت مصرف می‌کند. در همتای سرور، اگر حسابداری هر دو جهت باشد، همان ۹۷٫۵ گیگابایت ممکن است تقریباً ۱۹۵ گیگابایت عبور مجموع ایجاد کند، پیش از سربار. سیاست صورتحساب سرویس‌دهنده تعیین‌کننده است.</p>
+<h2 id="۴-موتور-سیاست-واحد">۴. موتور سیاست واحد</h2>
+<p>ترتیب زیر یک پیشنهاد طراحی برای اجرای قابل پیش‌بینی است. هر سرویس حق تغییر مستقل قواعد دیگران را ندارد.</p>
+<ol type="1">
+<li>شناسایی شبکه، هویت، گروه دستگاه و ترافیک محلی مجاز. برای دستگاه ناشناس، نقش محدود. رزرو DHCP مفید است اما MAC خصوصی هویت قابل اتکای امنیتی نیست.</li>
+<li>تقاطع قیود سخت کاربر، دستگاه، شبکه و مقصد. منع صریح، قطع امن VPN، مجوز سیم‌کارت، هزینه، زمان و خانواده IP قبل از هر ترجیح اعمال شوند. اگر اشتراک تهی باشد، نتیجه قطع با دلیل است.</li>
+<li>اختلاف دو الزام متضاد پیش از ذخیره رد شود. برای ترجیحات سازگار، اولویت عددی کمتر، سپس تطابق دقیق‌تر تعیین‌کننده است. شناسه فقط ترتیب قواعد هم‌معنی را پایدار می‌کند.</li>
+<li>دستگاه، گروه، VLAN، SSID، مقصد، پورت، پروتکل، ساعت و برچسب برنامه می‌توانند شرط باشند. نام دامنه برای IP مشترک یا DNS و ClientHello رمز‌شده همیشه روشن نیست. برای بازی و دانلود روی یک PC، پروفایل دستی یا نشانه معتبر سمت کلاینت بهتر از حدس بر اساس پورت ۴۴۳ است. [S25، S30]</li>
+<li>وضعیت کابل و ثبت شبکه، PPP، سلامت مسیر، افت کیفیت، تونل، DNS، خانواده IP و سهمیه جدا محاسبه شوند. ترافیک خود روتر و دسترسی لازم به همتا مسیر پایه مستقل داشته باشند.</li>
+<li>اگر نشست قبلی همچنان مجاز و سالم است، در حد امکان حفظ شود. در غیر این صورت بین اعضای بالاترین اولویت مجاز، انتخاب مبتنی بر کیفیت، وزن یا گروه تجمیع انجام شود. تغییر نسل سیاست باید قیود سخت را فوراً بازبینی کند.</li>
+<li>در خروج، سقف کلی دستگاه، سقف گروه و صف هر WAN با هم کنترل شوند. توزیع یک دستگاه بین دو WAN نباید سهمیه یا سقف سرعتش را دو برابر کند. برای دانلود و آپلود کنترل و ثبت جدا لازم است.</li>
+<li>پنل علت را بنویسد. نمونهٔ مناسب «گوشی • درخواست اینترنت • فقط DSL • نشست PPP آماده نیست • فیبر و 5G در فهرست مجاز نیستند • قطع تا بازگشت DSL». گزارش کامل فاقد اطلاعات ورود و محتوای شخصی باشد.</li>
+</ol>
+<h3 id="پایداری-و-سرعت-جابهجایی">پایداری و سرعت جابه‌جایی</h3>
+<p>پروفایل آزمایش اولیه می‌تواند سه مقصد مستقل، رأی دو از سه، فاصله یک ثانیه، سه دور شکست و پنج دور موفقیت با بازگشت پس از ۳۰ ثانیه پایداری داشته باشد. این اعداد قابل تنظیم و صرفاً فرض آزمایش‌اند. قطع فیزیکی حامل می‌تواند سریع‌تر اعلام شود. وضعیت «کیفیت پایین» به معنی «قطع» نیست. افت کیفیت باید با چند نمونه و تفاوت محسوس باعث تغییر مسیر بازی شود. برگشت مسیر قبلی نباید همه اتصال‌ها را بی‌دلیل بشکند. سابقهٔ پروژه برای DSL فاصلهٔ حدود هشت ثانیه بین Sync و PPP را مدل کرده و این زمان ثابت همه اتصال‌ها نیست. [S10–S14]</p>
+<p>برای هر شکست، زمان آخرین بسته سالم، زمان تشخیص، اولین اتصال جدید موفق، مکث نشست جاری و تغییر IP خروجی جدا ثبت شود. اگر پشتیبان 5G باید گرم بماند، مصرف آزمون‌های سلامت و هزینه نگهداری اتصال هم صریح انتخاب شوند. وقتی کاربر سیم‌کارت را کاملاً ممنوع کرده است نباید از آن برای آزمون فعال هم استفاده کرد.</p>
+<h2 id="۵-مدیریت-حرفهای-مودم-و-شبکه-محلی">۵. مدیریت حرفه‌ای مودم و شبکه محلی</h2>
+<p>هر کنترل چهار وضعیت پایه دارد. «نامعلوم»، «پشتیبانی‌نشده با مدرک»، «فقط نمایش» و «قابل تنظیم تأییدشده». سطح شواهد و نسخه جدا ذخیره شوند. قابلیت‌های نیازمند سخت‌افزار به صورت دکمهٔ ظاهراً فعال ارائه نشوند. وجود عنوان یک منو اثر یا پایداری تنظیم پس از راه‌اندازی مجدد را اثبات نمی‌کند.</p>
+<ul>
+<li><strong>رادیو</strong> شامل فناوری و حالت شبکه، اپراتور، PLMN، APN و نوع IP، سیم و رومینگ، باندهای مجاز و فعال، CA، سلول اصلی و همسایه، PCI و فرکانس، RSRP، RSRQ، SINR، RSSI و در صورت وجود CQI و وضعیت آنتن است. باند و قفل سلول فقط در دامنه مستند مودم. دو جایگاه سیم لزوماً به دو مسیر همزمان تبدیل نمی‌شوند. [S06–S09]</li>
+<li><strong>اترنت</strong> شامل نقش پورت، وضعیت لینک، خطا، MTU، DHCP، PPPoE، آدرس ثابت، VLAN، Bridge و Passthrough، توزیع IPv6 و سازگاری مبدأ با پیشوند هر WAN است. مهمان، IoT و مدیریت با جداسازی واقعی لایه دو و سه بررسی شوند. [S28–S29، S44]</li>
+<li><strong>بی‌سیم</strong> شامل SSID چندگانه، تنظیم مستقل باندها، WPA3، PMF، دسترسی مهمان زمان‌دار، PPSK، RADIUS، پرسه‌زنی، Mesh و وضعیت backhaul با توجه به پشتیبانی واقعی AP و مشتری است. شبکهٔ واحد الزاماً یک SSID برای تمام سطح‌های اعتماد نیست. [S03، S43–S45]</li>
+<li><strong>صف و خانواده</strong> شامل سقف دانلود و ارسال جدا برای هر دستگاه، سقف اشتراکی گروه، سهم حجمی، بودجه زمان، اولویت تماس و بازی، و صف منصفانه به ازای WAN است. اگر خط گلوگاه بیرون از کنترل ما باشد یا ظرفیت کاهش یابد، هیچ اولویتی حداقل نرخ غیرممکن را تضمین نمی‌کند. [S20–S24، S45]</li>
+<li><strong>مدیریت</strong> شامل نقش‌ها، تأیید دومرحله‌ای، تاریخچه تغییر، پیش‌نمایش، بازگشت خودکار تنظیمات تأییدنشده، هشدار و خروجی پاک‌سازی‌شده است. مدیریت از اینترنت پیش‌فرض خاموش باشد. قابلیت‌های سرویس‌دهنده و نگهداری اختصاصی سازنده فقط از مسیر رسمی و در محدوده مجاز قابل پیشنهاد هستند. [S47–S49]</li>
+</ul>
+<h2 id="۶-طراحی-vpn-پراکسی-و-تونلهای-همزمان">۶. طراحی VPN، پراکسی و تونل‌های همزمان</h2>
+<p>کاربر باید دو پرسش مستقل را پاسخ دهد. «از کدام اینترنت؟» و «با کدام خروجی منطقی؟». گزینه‌های خروجی شامل مستقیم، تونل مشخص، گروه جانشین مجاز، مسیر خصوصی و قطع هستند. سپس تنظیم DNS، رفتار IPv6، سقف مصرف و واکنش به خرابی مشخص می‌شود. VPN روی گروه تجمیع نیازمند آزمون جداگانه هزینه، MTU و تداخل دو لایه است. [S31–S42]</p>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>گروه</th>
+<th>دامنه پیشنهادی</th>
+<th>شرط پذیرش</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Xray-core، اولویت اول</td>
+<td>VLESS، RAW، XHTTP، REALITY، TLS و flow سازگار</td>
+<td>هر ترکیب و نسخه جدا، بدون تبدیل خودکار نوع انتقال یا امنیت</td>
+</tr>
+<tr class="even">
+<td>سایر گزینه‌های هسته</td>
+<td>VMess در صورت نیاز، Trojan، Shadowsocks، WebSocket، gRPC، HTTPUpgrade</td>
+<td>فقط در ترکیب معتبر نسخه مشخص و با آزمون TCP، UDP و DNS</td>
+</tr>
+<tr class="odd">
+<td>VPN سطح IP</td>
+<td>WireGuard، OpenVPN، IKEv2/IPsec</td>
+<td>کلاینت خروجی، دسترسی شخصی و سایت‌به‌سایت پروفایل متفاوت دارند</td>
+</tr>
+<tr class="even">
+<td>شبکه خصوصی</td>
+<td>Tailscale، در صورت نیاز ZeroTier</td>
+<td>subnet و exit node جدا باشند و دسترسی پنل عمومی نشود</td>
+</tr>
+<tr class="odd">
+<td>افزونه‌های مشروط</td>
+<td>sing-box، Hysteria 2، TUIC، پراکسی SOCKS5 یا HTTP</td>
+<td>وجود در فهرست پیشنهادی مدرک سازگاری نیست. قابلیت UDP و هزینه پردازشی مستند شود</td>
+</tr>
+</tbody>
+</table></div>
+<p>VLESS پروتکل، XHTTP روش انتقال و REALITY سازوکار امنیت انتقال است. هر پروفایل باید نام و نسخه هسته و همتا، پروتکل، انتقال، امنیت، flow، شیوه پوشش UDP، DNS، IPv6 و نتیجه آزمون را داشته باشد. پشتیبانی جداگانه از دو نام به معنی پشتیبانی از هر ترکیب آنها نیست. برای XHTTP پروفایل مستقل بسازیم و تنظیمات RAW یا Vision را خودکار به آن منتقل نکنیم. ماتریس داخل بسته فقط نامزدها را مشخص می‌کند. [S31–S35]</p>
+<ul>
+<li>برای دستگاه نیازمند VPN، راه‌اندازی اولیه، قطع فرآیند، بازخوانی تنظیمات، تغییر WAN، ناموفق بودن DNS و IPv6 بدون تونل باید در آزمون قطع امن پوشش داده شوند. خروج مستقیم فقط در یک سیاست جدا با انتخاب روشن مالک مجاز باشد.</li>
+<li>تنظیم خرابی تونل می‌تواند «فقط همان تونل»، «تونل دومِ مجاز» یا «مستقیم با اجازه صریح» باشد. دستگاه دیگری که مستقیم است از خرابی تونل نباید آسیب ببیند.</li>
+<li>فایل اشتراک ناقص نباید آخرین نسخه سالم را جایگزین کند. داده‌های خصوصی، شناسه‌های کاربر و کلیدها در گزارش، کنترل نسخه یا پیام به ایجنت ثبت نشوند. روش‌های قدیمی فاقد حفاظت کافی صرفاً برای طولانی‌تر شدن فهرست فعال نشوند.</li>
+</ul>
+<h2 id="۷-انتخاب-فناوری-و-هزینه-فنی">۷. انتخاب فناوری و هزینه فنی</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>بخش</th>
+<th>گزینهٔ ارجح برای بررسی</th>
+<th>دلیل و احتیاط</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>هسته و پنل</td>
+<td>مدل سیاست مستقل و رابط فارسی موجود، ارزیابی OpenWrt و LuCI</td>
+<td>پنل شبیه‌ساز فعلی می‌تواند مرجع رفتار بماند. پشتیبانی برد باید مستقل ثابت شود</td>
+</tr>
+<tr class="even">
+<td>قواعد و مسیر</td>
+<td>یک مالکِ قواعد، جداول سیاست، فایروال و وضعیت اتصال</td>
+<td>pbr و mwan3 منبع مطالعه‌اند. نسخه مشاهده‌شده mwan3 وابستگی iptables و ipset دارد و firewall4 بر nftables است. هم‌نصب بی‌آزمون پذیرفته نیست</td>
+</tr>
+<tr class="odd">
+<td>تجمیع</td>
+<td>OpenMPTCProuter به عنوان خط مبنای مقایسه</td>
+<td>وضعیت مسیر، هزینه سرور، افت UDP و throughput با VPS و بدون آن اندازه‌گیری شوند</td>
+</tr>
+<tr class="even">
+<td>صف</td>
+<td>CAKE برای مدیریت صف گلوگاه و طرح جدا برای سقف کل دستگاه</td>
+<td>عدالت میزبان با سقف سخت یکسان نیست. شتاب‌دهی و شمارنده‌ها در بار واقعی ارزیابی شوند</td>
+</tr>
+<tr class="odd">
+<td>تونل‌ها</td>
+<td>Xray-core و WireGuard در اولویت، سایرین افزونه</td>
+<td>یک مدیر چرخه عمر و سیاست، بدون چند مدیر متعارض DNS یا مسیر</td>
+</tr>
+<tr class="even">
+<td>پایش</td>
+<td>سنجه‌های سبک محلی، تاریخچه با نگهداری محدود</td>
+<td>ترافیک خصوصی و داده خام ذخیره نشود. بودجه نوشتن روی فلش مهم است</td>
+</tr>
+<tr class="odd">
+<td>به‌روزرسانی</td>
+<td>بازگشت تنظیمات مستقل از بازگشت سیستم</td>
+<td>RAUC نمونه مفهومی است. وجود اسلات A/B یا روش احیای OEM فرض نمی‌شود</td>
+</tr>
+</tbody>
+</table></div>
+<p>مبنای مقایسه [S15–S28، S31–S42، S47–S49] است. هیچ کد سازنده یا پروژهٔ مرجع در این بسته ادغام نشده. پیش از انتخاب پیاده‌سازی، نسخه، مجوز، تعهد انتشار و وابستگی‌های هر بسته جدا کنترل شوند. امکانات تجاری در اینجا الگوی رفتار هستند.</p>
+<h2 id="۸-برنامه-اندازهگیری-و-تصمیم">۸. برنامه اندازه‌گیری و تصمیم</h2>
+<ol type="1">
+<li><strong>مدارک مدل</strong>. برچسب عمومی مدل و نسخه، نسخه نرم‌افزار و رادیو، تعداد و نام پورت‌ها، صفحه وضعیت اترنت و انتخاب رسمی WAN، وضعیت همزمان سیمی و سلولی. اگر PCB از رابط یا مدارک رسمی قابل تعیین نیست، نامعلوم بماند. هیچ شناسه خصوصی یا رمز لازم نیست.</li>
+<li><strong>استعلام هدفمند</strong>. از سازنده دربارهٔ SKU، نگاشت پورت‌ها، دو WAN همزمان با رادیو، پشتیبانی VLAN و Bridge، دامنه بکاپ، فایل کامل کارخانه هم‌نسخه و احیای مستقل با حفظ کالیبراسیون سؤال شود. قالب قبلی پروژه مبناست. هیچ استعلامی ارسال نشده است. [S05]</li>
+<li><strong>آزمایش نرم‌افزار مستقل</strong>. تکمیل سناریوهای زیر، مدل سهمیه و توزیع تأخیر، اعتبارسنجی ورودی شبیه‌ساز، R103 و R104 با داده کاملاً ساختگی. سپس در محیط مجازی جداگانه و با اجازه لازم، مسیر واقعی بین کلاینت و سرور آزمایشی سنجیده شود.</li>
+<li><strong>معیار عبور سخت‌افزار</strong>. نرخ خام، سپس با NAT و فایروال، سپس صف، سپس تونل و در آخر تجمیع اندازه‌گیری شوند. برای هر حالت CPU هر هسته، RAM، دما در صورت سنسور، نرخ مفید، p50/p95/p99 تأخیر، افت، خطا و بازراه‌اندازی ثبت شود. در شرایط ناپایدار حرارتی آزمون متوقف شود. هیچ آزمون فشار روی مودم کاربر در این مرحله پیشنهاد اجرایی نیست.</li>
+<li><strong>تصمیم A یا B</strong>. تنها در صورت احراز تمام پیش‌شرط‌ها، D5H نامزد ارزیابی اجرای یکپارچه می‌شود. اگر نقش پورت، درایور یا بازگشت مسدود بماند، توسعه عمومی روی هدف آزمایشگاهی ادامه می‌یابد. نبود سند دلیل اعلام ناتوانی قطعی برد نیست. هیچ نتیجه آزمایشگاهی مجوز فلش نیست.</li>
+</ol>
+<h3 id="معیارهای-پیشنهادی-برای-پذیرش-آزمایشگاهی">معیارهای پیشنهادی برای پذیرش آزمایشگاهی</h3>
+<ul>
+<li>مقایسه سرعت برای هر جهت جدا، با یک مقصد کنترل‌شده، بازه‌های یکسان، حداقل پنج تکرار یک‌دقیقه‌ای پس از گرم شدن. جریان واحد و چندجریان جدا باشند. برای گروه فیبر و 5G، هدف اولیه ارزش عملی، میانه حداقل ۱۰ درصد بالاتر از بهترین تک‌مسیر هم‌زمان با اثبات سهم هر دو لینک است. افزایش کمتر می‌تواند تجمیع واقعی ولی کم‌ارزش باشد. برای افزودن DSL معیار هزینه و افت کیفیت را جدا بسنجیم.</li>
+<li>پشتیبان گرم در مدل با سه شکست پیاپی یک‌ثانیه‌ای، هدف اولیه p95 زیر پنج ثانیه برای برقراری اتصال تازه طی ۳۰ رخداد است. صحت نشست جاری معیار جداست. خاموش بودن سیم‌کارت یا آماده نبودن PPP این هدف را تغییر می‌دهد.</li>
+<li>نمونه سقف دستگاه ۲۰ مگابیت دانلود و ۵ آپلود، پس از پایان burst، در بازه پایدار ۶۰ ثانیه با تلرانس ۵ درصد و ظرفیت مبنای بالاتر از سقف. آزمون هم‌زمان چهار اتصال روی حداقل دو WAN. معیار دریافت در نقطه LAN و حسابداری WAN با سربار جدا هستند.</li>
+<li>برای بازی، افزایش p95 تأخیر زیر بار نسبت به حالت بیکار همان مسیر، همراه نرخ افت و jitter گزارش شود. هدف آزمایشی روی مسیر ثابت حداکثر ۲۰ میلی‌ثانیه افزایش و حفظ حداقل ۸۵ درصد ظرفیت مبنا است. با رادیوی متغیر، ابتدا توزیع پایه واقعی لازم است.</li>
+<li>برای قیود سخت، حتی یک خروج غیرمجاز در نمونه آزمون موجب رد است. سلامت IPv4، IPv6، DNS و قطع و وصل تونل جدا بررسی شوند. در حالت بلااستفاده بودن IPv6، نبود پشتیبانی شفاف گزارش شود.</li>
+</ul>
+<h2 id="۹-حدود-کار-و-تحویل">۹. حدود کار و تحویل</h2>
+<p>این سند به همراه ماتریس، سناریوها، فهرست منابع و دستور جلسه بعد، ورودی تصمیم‌گیری برای پروژه قبلی است. شماره‌های S داخل سند به کتاب‌نامه همین بسته ارجاع دارند. صفحات پویا و شاخه main ممکن است تغییر کنند. ارزیابی عملکرد و مقایسه بنچمارک محصولات انجام نشده است. تمام زمان‌ها و آستانه‌های پیشنهادی برای بررسی اولیه‌اند. در این نوبت هیچ اقدام روی مودم، تغییر فایل مبنا، دستکاری مجوز، ارسال مکاتبه یا نصب نرم‌افزار انجام نشده است.</p>
+<h2 id="۱۰-سناریوهای-پیشنهادی">۱۰. سناریوهای پیشنهادی</h2>
+<div class="table"><table>
+<thead>
+<tr class="header">
+<th>شناسه</th>
+<th>سناریو</th>
+<th>شرایط</th>
+<th>انتظار</th>
+<th>معیار</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>C01</td>
+<td>گوشی فقط DSL</td>
+<td>DSL سالم، هر سه اینترنت متصل</td>
+<td>DSL و تنها DSL</td>
+<td>مسیر IPv4 و IPv6 سازگار</td>
+</tr>
+<tr class="even">
+<td>C02</td>
+<td>قطع اینترنت گوشی</td>
+<td>گوشی فقط DSL، نشست PPP قطع، فیبر سالم</td>
+<td>قطع اینترنت گوشی، دسترسی محلی مجاز برقرار</td>
+<td>صفر بایت کاربر روی فیبر و سلولی</td>
+</tr>
+<tr class="odd">
+<td>C03</td>
+<td>اولویت گوشی</td>
+<td>DSL ترجیحی، فقط فیبر جایگزین، DSL قطع</td>
+<td>فیبر</td>
+<td>بازگشت طبق زمان پایداری</td>
+</tr>
+<tr class="even">
+<td>C04</td>
+<td>کنسول</td>
+<td>DSL پینگ متغیر و اتلاف زیاد، فیبر سالم</td>
+<td>فیبر در پروفایل بهترین کیفیت</td>
+<td>ثبت علت با نمونه‌های زمان‌دار</td>
+</tr>
+<tr class="odd">
+<td>C05</td>
+<td>دانلود بازی همزمان با بازی</td>
+<td>رایانه واحد، دو برچسب معتبر از سمت کلاینت</td>
+<td>بازی به لینک کم‌نوسان و دانلود به فیبر</td>
+<td>تصمیم جدا برای دو جریان</td>
+</tr>
+<tr class="even">
+<td>C06</td>
+<td>تشخیص مبهم</td>
+<td>دو سرویس با IP مشترک و ترافیک رمزگذاری‌شده</td>
+<td>unknown و سیاست محافظه‌کار، بدون حدس برنامه</td>
+<td>عدم دور زدن قید سخت</td>
+</tr>
+<tr class="odd">
+<td>C07</td>
+<td>فیبر و DSL وزنی</td>
+<td>۱۰ هزار جریان با نسبت ۳ به ۱</td>
+<td>نسبت تقریبی جریان‌ها نزدیک ۷۵ و ۲۵ درصد</td>
+<td>حدود از قبل تعیین شود، حجم جدا ثبت شود</td>
+</tr>
+<tr class="even">
+<td>C08</td>
+<td>توزیع ساده</td>
+<td>فقط یک اتصال TCP در حالت وزنی</td>
+<td>یک WAN در هر جریان</td>
+<td>عدم نمایش نشان تجمیع</td>
+</tr>
+<tr class="odd">
+<td>C09</td>
+<td>تجمیع</td>
+<td>دانلود تکی با فیبر و 5G مجاز و همتای سازگار</td>
+<td>مقایسه با بهترین تک‌مسیر</td>
+<td>نرخ مفید و سهم غیرتکراری هر دو</td>
+</tr>
+<tr class="even">
+<td>C10</td>
+<td>سه لینک</td>
+<td>اضافه کردن DSL کند به ترکیب دو لینک</td>
+<td>افت بازچینی گزارش شود و حالت سریع‌تر انتخاب‌پذیر باشد</td>
+<td>مقایسه پنج تکرار</td>
+</tr>
+<tr class="odd">
+<td>C11</td>
+<td>خرابی همتا</td>
+<td>هر سه خط سالم، همتای تجمیع قطع، خروج مستقیم ممنوع</td>
+<td>قطع یا همتای مجاز دوم</td>
+<td>عدم اعلام خرابی تمام WANها</td>
+</tr>
+<tr class="even">
+<td>C12</td>
+<td>حفظ جلسه</td>
+<td>اتصال طولانی از همتای ثابت، قطع WAN اول</td>
+<td>مکث، بقای جلسه و خروجی جدا اندازه‌گیری شوند</td>
+<td>ثبت reconnect و زمان مکث</td>
+</tr>
+<tr class="odd">
+<td>C13</td>
+<td>جابه‌جایی ساده</td>
+<td>فیبر قطع و DSL آماده</td>
+<td>اتصال جدید روی DSL، امکان قطع جلسه قبلی ثبت شود</td>
+<td>تغییر IP و زمان بازیابی</td>
+</tr>
+<tr class="even">
+<td>C14</td>
+<td>تاخیر PPP</td>
+<td>کابل وصل شده اما PPP تا ثانیه هشت آماده نیست</td>
+<td>عدم برگشت قبل از سلامت قطعی</td>
+<td>ثبت زمان اولین اتصال موفق</td>
+</tr>
+<tr class="odd">
+<td>C15</td>
+<td>نوسان خط</td>
+<td>قطع و وصل کوتاه متوالی فیبر</td>
+<td>بازگشت پس از پایداری</td>
+<td>شمارش تغییرات مسیر</td>
+</tr>
+<tr class="even">
+<td>C16</td>
+<td>سقف گوشی</td>
+<td>۲۰ دریافت و ۵ ارسال، چند اتصال و دو WAN</td>
+<td>حد مجموع روی کل دستگاه</td>
+<td>نرخ ۶۰ ثانیه و انحراف</td>
+</tr>
+<tr class="odd">
+<td>C17</td>
+<td>سقف مشترک</td>
+<td>دو مهمان هر کدام درخواست ۲۰، سقف گروه ۲۰</td>
+<td>جمع حدود ۲۰ هنگام اشباع</td>
+<td>دو شمارنده و کل گروه</td>
+</tr>
+<tr class="even">
+<td>C18</td>
+<td>سقف فردی</td>
+<td>دو مهمان هرکدام سقف ۲۰، ظرفیت کافی</td>
+<td>هر کدام تا ۲۰</td>
+<td>رفتار متمایز از سقف گروه</td>
+</tr>
+<tr class="odd">
+<td>C19</td>
+<td>تونل اجباری</td>
+<td>تلویزیون روی VPN و گوشی مستقیم، قطع تونل</td>
+<td>اینترنت تلویزیون قطع، گوشی برقرار</td>
+<td>عدم نشت IPv4 و IPv6 و DNS</td>
+</tr>
+<tr class="even">
+<td>C20</td>
+<td>دو تونل</td>
+<td>دو خروجی مستقل برای دو گروه، خرابی یکی</td>
+<td>دومی فعال بماند</td>
+<td>آزمون DNS و مسیر هر گروه</td>
+</tr>
+<tr class="odd">
+<td>C21</td>
+<td>تونل محدود به فیبر</td>
+<td>فیبر قطع، 5G مجاز برای سایر کاربران</td>
+<td>تونل بدون مجوز صریح روی 5G فعال نشود</td>
+<td>شمارنده و مسیر اتصال تونل</td>
+</tr>
+<tr class="even">
+<td>C22</td>
+<td>VPN و مقصد محلی</td>
+<td>چاپگر مجاز داخل LAN، تونل اجباری خراب</td>
+<td>فقط چاپگر مجاز در دسترس بماند</td>
+<td>مهمان و مدیریت جدا باشند</td>
+</tr>
+<tr class="odd">
+<td>C23</td>
+<td>سیم‌کارت ممنوع</td>
+<td>فیبر و DSL قطع، 5G سالم ولی فعال‌سازی هزینه رد شده</td>
+<td>قطع</td>
+<td>هیچ داده یا آزمون فعال روی سیم ممنوع</td>
+</tr>
+<tr class="even">
+<td>C24</td>
+<td>پایان سهمیه سلولی</td>
+<td>سقف طی دانلود برقرار تمام می‌شود</td>
+<td>خروج از 5G حتی برای نشست قبلی طبق سیاست سخت</td>
+<td>زمان اعمال و اضافه‌مصرف</td>
+</tr>
+<tr class="odd">
+<td>C25</td>
+<td>ساعت نامعتبر</td>
+<td>دوره سهمیه و بودجه شبانه نامعلوم</td>
+<td>عدم اعطای خودکار بودجه تازه</td>
+<td>ثبت هشدار بدون دوباره‌شماری</td>
+</tr>
+<tr class="even">
+<td>C26</td>
+<td>اختلاف دو الزام</td>
+<td>هم دستگاه مستقیم اجباری و هم گروه VPN اجباری</td>
+<td>رد پیکربندی قبل از انتشار</td>
+<td>نسخه سالم قبلی حفظ شود</td>
+</tr>
+<tr class="odd">
+<td>C27</td>
+<td>IPv6 بدون مسیر</td>
+<td>VPN اجباری فقط IPv4 و WAN دارای IPv6</td>
+<td>بستن خروج غیرمجاز IPv6</td>
+<td>آزمون دو خانواده و نام دامنه</td>
+</tr>
+<tr class="even">
+<td>C28</td>
+<td>تعویض MAC</td>
+<td>دستگاه با MAC خصوصی تازه</td>
+<td>گروه محدود تا احراز هویت</td>
+<td>عدم ارث مجوز مدیریت</td>
+</tr>
+<tr class="odd">
+<td>C29</td>
+<td>صحت ورودی</td>
+<td>تابع run با null، false و آرایه خالی</td>
+<td>رد سه مقدار و حفظ رفتار فراخوانی بدون ورودی</td>
+<td>نسخه مبنا در این سه مورد ایراد دارد</td>
+</tr>
+<tr class="even">
+<td>C30</td>
+<td>نسخه ساختگی</td>
+<td>R103 و R104 با مدل یا نسخه ناهماهنگ یا سلامت نامعلوم</td>
+<td>رد آزمایشگاهی بدون عملیات واقعی</td>
+<td>applied همیشه false</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="۱۱-فهرست-منابع">۱۱. فهرست منابع</h2>
+<p>پیوندها برای مراجعه‌اند. ارجاع یک گروه در ماتریس برای شناخت ایده‌هاست و به معنی پشتیبانی هر جزئیات توسط تک‌تک منابع نیست.</p>
+<ul>
+<li><strong>S01</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.icasa.org.za/uploads/files/List-of-Type-Approved-Equipment-2023-update.pdf#page=81">ICASA • 2023 p.81</a> — نام دقیق EA62 و گونه‌های نزدیک جدا ثبت شده‌اند. این سند هویت تجاری است.</li>
+<li><strong>S02</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.greenpacket.com/smart-devices/5g">Green Packet • D5H series</a> — اینترنت سیمی و سلولی، پشتیبان دو مسیر، Wi-Fi 6 و T750 در سطح خانواده.</li>
+<li><strong>S03</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.greenpacket.com/smart-devices/gp-classic">Green Packet • GP Classic</a> — گزینه‌های اترنت، MIMO، 2NR CA و EasyMesh خانواده. تعداد WAN مستقل این واحد معلوم نیست.</li>
+<li><strong>S04</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.greenpacket.com/our-news/green-packets-5g-cpe-devices-now-supports-2nr-carrier-aggregation-extending-sub6-ghz-spectrum-coverage">Green Packet • 2NR CA</a> — تجمیع حامل‌های رادیویی و جایگاه T750 در D5H.</li>
+<li><strong>S05</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.greenpacket.com/contact-us">Green Packet • Contact</a> — مسیر استعلام سازنده برای SKU و بازیابی. مکاتبه‌ای انجام نشده.</li>
+<li><strong>S06</strong> <a rel="noopener noreferrer" target="_blank" href="https://wiki.teltonika-networks.com/view/RUTX50_Mobile">Teltonika • RUTX50</a> — مرجع انتخاب باند، پروفایل سلولی، محدودیت مصرف و تعویض سیم.</li>
+<li><strong>S07</strong> <a rel="noopener noreferrer" target="_blank" href="https://wiki.teltonika-networks.com/view/Dual-SIM_Support">Teltonika • Dual-SIM</a> — تمایز دو سیم آماده‌به‌کار با دو نشست دیتای هم‌زمان.</li>
+<li><strong>S08</strong> <a rel="noopener noreferrer" target="_blank" href="https://spdl.zyxel.com/NR7302/user_guide/NR7302_NR%20Outdoor%20OPAL-Series_UG_V1.00_Ed5_2023-09-25.pdf#page=90">Zyxel • NR Outdoor</a> — نمونهٔ کنترل سلول LTE و 5G، وابسته به مدل و نرم‌افزار.</li>
+<li><strong>S09</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.mikrotik.com/docs/spaces/ROS/pages/30146563/LTE%205G">MikroTik • LTE/5G</a> — تفاوت امکانات کنترل باند بین مودم‌ها.</li>
+<li><strong>S10</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.ui.com/hc/en-us/articles/360052548713-WAN-Failover-Load-Balancing-and-Port-Remapping-on-UniFi-Gateways">UniFi • WAN</a> — توزیع اتصالات جدید با وزن، تغییر نقش پورت و پشتیبان.</li>
+<li><strong>S11</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.ui.com/hc/en-us/articles/12566175125783-UniFi-Gateway-Policy-Based-Routing">UniFi • Policy Routing</a> — سیاست مسیریابی و گزینه قطع ترافیک در شکست.</li>
+<li><strong>S12</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.netgate.com/pfsense/en/latest/multiwan/load-balance-and-failover.html">pfSense • Gateway Groups</a> — گروه‌های اولویت‌دار، توزیع بار و هزینهٔ چسبندگی اتصال.</li>
+<li><strong>S13</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.opnsense.org/manual/multiwan.html">OPNsense • Multi WAN</a> — اولویت‌ چندسطحی و تفکیک مسیرهای جایگزین.</li>
+<li><strong>S14</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.fortinet.com/document/fortigate/latest/administration-guide/943037/monitoring-performance-sla">FortiOS • Performance SLA</a> — سنجش تأخیر، نوسان و اتلاف برای هر لینک.</li>
+<li><strong>S15</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.kernel.org/networking/mptcp.html">Linux • Multipath TCP</a> — نیاز به پشتیبانی دو سر ارتباط و امکان بازگشت به TCP عادی.</li>
+<li><strong>S16</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.openmptcprouter.com/">OpenMPTCProuter</a> — الگوی تجمیع دسترسی‌های ناهمگون روی بستر OpenWrt.</li>
+<li><strong>S17</strong> <a rel="noopener noreferrer" target="_blank" href="https://github.com/Ysurac/openmptcprouter/wiki">OpenMPTCProuter Wiki</a> — در معماری مستند این پروژه، VPS هم لازم است.</li>
+<li><strong>S18</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.peplink.com/technology/speedfusion-bonding-technology">Peplink • SpeedFusion</a> — تفکیک تجمیع، تداوم نشست و ارسال افزونه برای کاهش اثر اتلاف.</li>
+<li><strong>S19</strong> <a rel="noopener noreferrer" target="_blank" href="https://support.speedify.com/article/310-session-settings">Speedify • Session Settings</a> — نمونهٔ جداسازی حالت سرعت، افزونگی و توزیع محلی.</li>
+<li><strong>S20</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.mikrotik.com/docs/spaces/ROS/pages/328088/Queues">MikroTik • Queues</a> — تفکیک زیرجریان و محدودیت هر زیرصف با PCQ.</li>
+<li><strong>S21</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.firewalla.com/hc/en-us/articles/360056976594-Firewalla-Feature-Smart-Queue">Firewalla • Smart Queue</a> — محدودیت در دو جهت و تفاوت سقف مشترک گروه با سقف فردی.</li>
+<li><strong>S22</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.man7.org/linux/man-pages/man8/tc-cake.8.html">Linux tc • CAKE</a> — عدالت میزبان، هزینهٔ سربار لینک و صف‌بندی.</li>
+<li><strong>S23</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.ui.com/hc/en-us/articles/204911354-UniFi-QoS-and-Traffic-Shaping">UniFi • QoS</a> — نمونهٔ اثر فعال کردن QoS بر شتاب‌دهی و توان عبور همان پلتفرم.</li>
+<li><strong>S24</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.kernel.org/5.10/networking/nf_flowtable.html">Linux • Flowtable</a> — مسیر سریع می‌تواند بخشی از پردازش معمول را رد کند. سنجش شمارنده و قواعد لازم است.</li>
+<li><strong>S25</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.mossdef.org/pbr/1.2.4/">OpenWrt • pbr</a> — قواعد آدرس، دامنه، درگاه، پروتکل و مقصد VPN.</li>
+<li><strong>S26</strong> <a rel="noopener noreferrer" target="_blank" href="https://github.com/openwrt/packages/blob/master/net/mwan3/Makefile">OpenWrt • mwan3 Makefile</a> — وابستگی‌های نسخهٔ مشاهده‌شده به ipset و iptables. سازگاری با نسخهٔ هدف باید بررسی شود.</li>
+<li><strong>S27</strong> <a rel="noopener noreferrer" target="_blank" href="https://git.openwrt.org/openwrt/openwrt/tree/?path=package%2Fnetwork%2Fconfig%2Ffirewall4%2FMakefile">OpenWrt • firewall4</a> — پیاده‌سازی فایروال مبتنی بر nftables.</li>
+<li><strong>S28</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.kernel.org/networking/dsa/configuration.html">Linux • DSA</a> — نمونهٔ مدل‌سازی پورت، پل و VLAN روی تجهیزات دارای درایور سازگار.</li>
+<li><strong>S29</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.rfc-editor.org/info/rfc8678/">IETF • RFC 8678</a> — پیچیدگی آدرس مبدأ در چند اتصال IPv6 و پیشوندهای مجزای اپراتور.</li>
+<li><strong>S30</strong> <a rel="noopener noreferrer" target="_blank" href="https://datatracker.ietf.org/doc/html/rfc9849">IETF • RFC 9849</a> — حفاظت از اطلاعات ClientHello و محدودیت شناسایی مقصد رمزگذاری‌شده.</li>
+<li><strong>S31</strong> <a rel="noopener noreferrer" target="_blank" href="https://github.com/XTLS/Xray-core">XTLS • Xray-core</a> — مرجع هسته و تعهدات مجوز. برای نسخهٔ انتخابی بازبینی شود.</li>
+<li><strong>S32</strong> <a rel="noopener noreferrer" target="_blank" href="https://raw.githubusercontent.com/XTLS/Xray-docs-next/main/docs/en/config/outbounds/vless.md">XTLS • VLESS</a> — مدل خروجی و گزینه‌های پروتکل.</li>
+<li><strong>S33</strong> <a rel="noopener noreferrer" target="_blank" href="https://raw.githubusercontent.com/XTLS/Xray-docs-next/main/docs/en/config/transport.md">XTLS • Transport</a> — تفکیک روش انتقال از امنیت آن، از جمله XHTTP و REALITY.</li>
+<li><strong>S34</strong> <a rel="noopener noreferrer" target="_blank" href="https://github.com/XTLS/Xray-core/discussions/4113">XTLS • Discussion 4113</a> — اطلاعات تکمیلی توسعه‌دهندگان XHTTP، جایگزین تست نسخه نیست.</li>
+<li><strong>S35</strong> <a rel="noopener noreferrer" target="_blank" href="https://sing-box.sagernet.org/configuration/shared/v2ray-transport/">sing-box • V2Ray transports</a> — فهرست پیاده‌سازی مستقل. انتقال کامل پروفایل بین هسته‌ها تضمین نمی‌شود.</li>
+<li><strong>S36</strong> <a rel="noopener noreferrer" target="_blank" href="https://www.wireguard.com/">WireGuard</a> — تونل لایه IP روی UDP.</li>
+<li><strong>S37</strong> <a rel="noopener noreferrer" target="_blank" href="https://openvpn.net/community-docs/community-articles/openvpn-2-6-manual.html">OpenVPN • Manual</a> — تونل و انتقال TCP یا UDP.</li>
+<li><strong>S38</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.strongswan.org/docs/latest/howtos/introduction.html">strongSwan</a> — مرجع راهکار IPsec.</li>
+<li><strong>S39</strong> <a rel="noopener noreferrer" target="_blank" href="https://tailscale.com/docs/features/subnet-routers">Tailscale • Subnet routers</a> — دسترسی انتخابی به زیرشبکه.</li>
+<li><strong>S40</strong> <a rel="noopener noreferrer" target="_blank" href="https://tailscale.com/docs/features/exit-nodes">Tailscale • Exit nodes</a> — خروج اینترنت از یک گره مستقل.</li>
+<li><strong>S41</strong> <a rel="noopener noreferrer" target="_blank" href="https://rog.asus.com/support/faq/1048506/">ASUS • VPN Fusion</a> — تخصیص هم‌زمان دستگاه‌های مختلف به تونل‌های مختلف.</li>
+<li><strong>S42</strong> <a rel="noopener noreferrer" target="_blank" href="https://docs.gl-inet.com/router/en/4/interface_guide/vpn_dashboard_v4.9/">GL.iNet • VPN Dashboard</a> — انتخاب کلاینت مبدأ و مدیریت تونل‌ها در پنل.</li>
+<li><strong>S43</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.ui.com/hc/en-us/articles/29887064407319-Using-PPSK-RADIUS-for-Multiple-VLANs-On-an-SSID-in-UniFi-Network">UniFi • PPSK / RADIUS</a> — انتساب شبکه مجازی به گروه‌های مختلف روی یک SSID.</li>
+<li><strong>S44</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.ui.com/hc/en-us/articles/18965560820247-Implementing-Network-and-Client-Isolation-in-UniFi">UniFi • Isolation</a> — تفکیک کاربر و شبکه و تفاوت سطح اعمال جداسازی.</li>
+<li><strong>S45</strong> <a rel="noopener noreferrer" target="_blank" href="https://fritz.com/en/apps/knowledge-base/FRITZ-Box-7490/8_Restricting-internet-use-with-the-FRITZ-Box-parental-controls/">FRITZ!Box • Profiles</a> — زمان‌بندی و بودجهٔ دسترسی برای گروه دستگاه‌ها.</li>
+<li><strong>S46</strong> <a rel="noopener noreferrer" target="_blank" href="https://help.mikrotik.com/docs/spaces/ROS/pages/19136707/Software%20Specifications">RouterOS • Specifications</a> — الگوهای امکانات پیشرفته مانند VRF و مسیریابی پویا.</li>
+<li><strong>S47</strong> <a rel="noopener noreferrer" target="_blank" href="https://github.com/openwrt/luci">OpenWrt • LuCI</a> — الگوی تفکیک پنل مدیریت و خدمات سیستم.</li>
+<li><strong>S48</strong> <a rel="noopener noreferrer" target="_blank" href="https://usp.technology/">Broadband Forum • TR-369</a> — چارچوب مدیریت استاندارد تجهیزات در صورت پشتیبانی رسمی.</li>
+<li><strong>S49</strong> <a rel="noopener noreferrer" target="_blank" href="https://rauc.readthedocs.io/en/latest/basic.html">RAUC • Basics</a> — مرجع مفهومی چرخهٔ به‌روزرسانی و بازیابی تعبیه‌شده، بدون ادعای پشتیبانی این برد.</li>
+</ul>
+</div></section>
+<section hidden><h2>دفتر نیازها و آزمون‌ها</h2><p>۱۱۴ ردیف اصلی و ۱۱۸ جزئیات پیشنهادی. P0 حیاتی، P1 مهم، P2 اختیاری، GATE پیش‌شرط و OPEN تصمیم باز است. هیچ‌یک آزمون محصول محسوب نمی‌شود.</p>
+<div class="grid"><input id="q" type="search" placeholder="جست‌وجو، مثلاً XHTTP" aria-label="جست‌وجو"><select id="family" aria-label="حوزه"><option value="">همه حوزه‌ها</option></select><select id="prio" aria-label="اولویت"><option value="">همه اولویت‌ها</option></select><select id="type" aria-label="مرحله"><option value="">تمام نیازها</option><option value="old">نیازهای اصلی</option><option value="new">پیشنهادهای جدید</option><option value="part">آزمون جزئی فاز دوم</option></select></div>
+<output id="count"></output><div id="results"></div></section>
+<section hidden><h2>کدام قسمت سقف سرعت را تعیین می‌کند؟</h2><p>اعداد زیر نمونهٔ فرضی برای دریافت به یک دستگاه‌اند. مقادیر را با اندازه‌گیری خودت تغییر بده. برای ارسال، همه نرخ‌ها را با مقادیر جهت ارسال جایگزین کن. واحد همه ورودی‌ها مگابیت بر ثانیه است. نرخ مسیر بلااستفاده را صفر بگذار.</p>
+<div class="grid" id="rates"></div><button id="reset">بازگشت به مثال</button>
+<output id="out"></output><div class="bar"><div id="fill"></div></div><p id="desc"></p><p id="single"></p><p id="cost"></p>
+<small>مدل ساده است و فرض می‌کند همه مسیرها مستقل‌اند. جمع نرخ اسمی پیش‌بینی سرعت نیست. برای همتا، کوچک‌ترین نرخ ورودی و خروجی قابل دستیابی را وارد کن. سقف بدون تجمیع یک اتصال، بهترین لینک مستقیم با همان محدودیت روتر، مقصد و خروجی است. ظرفیت واقعی با شلوغی، سربار، وقفه و تفاوت تأخیر تغییر می‌کند.</small></section>
+<section hidden><h2>فهرست نامزدهای تونل و پراکسی</h2><p>تمام ردیف‌ها در انتظار تعیین نسخه و آزمایش هستند. این جدول ادعای پشتیبانی EA62 ندارد. فهرست را در موبایل افقی پیمایش کن.</p><div class="table"><table>
+<thead>
+<tr class="header">
+<th>شناسه</th>
+<th>هسته</th>
+<th>نوع</th>
+<th>انتقال</th>
+<th>امنیت</th>
+<th>اولویت</th>
+<th>بررسی موردنیاز</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V01</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>XHTTP</td>
+<td>REALITY</td>
+<td>اول</td>
+<td>نسخهٔ دو سر، حالت و flow و پوشش UDP جدا بررسی شوند</td>
+</tr>
+<tr class="even">
+<td>V02</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>RAW</td>
+<td>REALITY</td>
+<td>اول</td>
+<td>flow مستقل از XHTTP، مذاکره و قطع امن</td>
+</tr>
+<tr class="odd">
+<td>V03</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>XHTTP</td>
+<td>TLS</td>
+<td>اول</td>
+<td>تطبیق نسخه‌ها، نام سرویس و رفتار DNS</td>
+</tr>
+<tr class="even">
+<td>V04</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>WebSocket</td>
+<td>TLS</td>
+<td>دوم</td>
+<td>سازگاری و هزینه زیر بار</td>
+</tr>
+<tr class="odd">
+<td>V05</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>gRPC</td>
+<td>TLS</td>
+<td>دوم</td>
+<td>وضعیت پشتیبانی نسخه و جریان‌های هم‌زمان</td>
+</tr>
+<tr class="even">
+<td>V06</td>
+<td>Xray-core</td>
+<td>VLESS</td>
+<td>HTTPUpgrade</td>
+<td>TLS</td>
+<td>دوم</td>
+<td>انتقال دقیق بدون تبدیل به WS</td>
+</tr>
+<tr class="odd">
+<td>V07</td>
+<td>Xray-core</td>
+<td>Trojan</td>
+<td>وابسته به نسخه</td>
+<td>TLS</td>
+<td>دوم</td>
+<td>پشتیبانی UDP مستقل</td>
+</tr>
+<tr class="even">
+<td>V08</td>
+<td>Xray-core</td>
+<td>VMess</td>
+<td>وابسته به نسخه</td>
+<td>وابسته به نسخه</td>
+<td>سازگاری قدیمی</td>
+<td>بررسی نیاز و محدودیت</td>
+</tr>
+<tr class="odd">
+<td>V09</td>
+<td>Xray-core</td>
+<td>Shadowsocks</td>
+<td>وابسته به نسخه</td>
+<td>درون پروتکل</td>
+<td>دوم</td>
+<td>روش رمز و قابلیت UDP</td>
+</tr>
+<tr class="even">
+<td>V10</td>
+<td>WireGuard</td>
+<td>تونل IP</td>
+<td>UDP</td>
+<td>درون پروتکل</td>
+<td>اول</td>
+<td>انتخاب WAN و مسیرهای مجاز</td>
+</tr>
+<tr class="odd">
+<td>V11</td>
+<td>OpenVPN</td>
+<td>تونل IP</td>
+<td>UDP</td>
+<td>پروفایل امن</td>
+<td>دوم</td>
+<td>مسیر پیش‌فرض و DNS</td>
+</tr>
+<tr class="even">
+<td>V12</td>
+<td>OpenVPN</td>
+<td>تونل IP</td>
+<td>TCP</td>
+<td>پروفایل امن</td>
+<td>دوم</td>
+<td>اثر سربار TCP روی TCP</td>
+</tr>
+<tr class="odd">
+<td>V13</td>
+<td>strongSwan</td>
+<td>IKEv2/IPsec</td>
+<td>وابسته به محیط</td>
+<td>IPsec</td>
+<td>دوم</td>
+<td>دسترسی کاربر یا سایت‌به‌سایت</td>
+</tr>
+<tr class="even">
+<td>V14</td>
+<td>Tailscale</td>
+<td>شبکه خصوصی</td>
+<td>وابسته به محیط</td>
+<td>درون سامانه</td>
+<td>اختیاری</td>
+<td>تفاوت exit و subnet</td>
+</tr>
+<tr class="odd">
+<td>V15</td>
+<td>ZeroTier</td>
+<td>شبکه مجازی</td>
+<td>وابسته به محیط</td>
+<td>وابسته به نسخه</td>
+<td>پژوهش</td>
+<td>نیاز به مرجع نسخه و نقش رابط</td>
+</tr>
+<tr class="even">
+<td>V16</td>
+<td>sing-box</td>
+<td>VLESS</td>
+<td>طبق ماتریس هسته</td>
+<td>طبق ماتریس هسته</td>
+<td>پژوهش</td>
+<td>تبدیل پروفایل Xray فرض نشود</td>
+</tr>
+<tr class="odd">
+<td>V17</td>
+<td>افزونه</td>
+<td>Hysteria 2</td>
+<td>بررسی شود</td>
+<td>بررسی شود</td>
+<td>پژوهش</td>
+<td>سازگاری همتا و UDP</td>
+</tr>
+<tr class="even">
+<td>V18</td>
+<td>افزونه</td>
+<td>TUIC</td>
+<td>بررسی شود</td>
+<td>بررسی شود</td>
+<td>پژوهش</td>
+<td>هزینه CPU و UDP</td>
+</tr>
+<tr class="odd">
+<td>V19</td>
+<td>افزونه</td>
+<td>SOCKS5</td>
+<td>طبق هسته</td>
+<td>پوشش مستقل</td>
+<td>اختیاری</td>
+<td>دامنه پوشش و UDP</td>
+</tr>
+<tr class="even">
+<td>V20</td>
+<td>افزونه</td>
+<td>HTTP CONNECT</td>
+<td>طبق هسته</td>
+<td>پوشش مستقل</td>
+<td>اختیاری</td>
+<td>پوشش TCP و حریم خصوصی</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section hidden><h2>ادامه از پوشهٔ اصلی</h2><p>پوشهٔ پژوهش داخل ZIP را در مسیر تازه زیر docs قرار بده. سپس در Codex پروژه اصلی را باز کن و بخواه فایل docs/D5H_Research_03/NEXT_CODEX_FA.md را بخواند و اجرا کند.</p><h1 id="دستور-پیشنهادی-جلسه-بعد-codex">دستور پیشنهادی جلسه بعد Codex</h1>
+<p>از ریشه اصلی D:\HomeNet OS و نسخه فاز دوم ادامه بده. از هیچ بسته تیمی استفاده نکن. این نوبت فقط LAB_ONLY، با ورودی مصنوعی است. بدون تغییر فایل‌های قدیمی، بدون اتصال به مودم، شبکه، مرورگر شخصی، تجهیزات، حساب و بدون نصب، ارسال، تغییر سیاست، اجرای WIFI-01 یا دستکاری فریمور کار کن. این سند هیچ مجوز سخت‌افزاری جدیدی نمی‌دهد.</p>
+<p>۱. AGENTS.md، docs/ai-engineering/PROJECT_STATE.md و گزارش‌های PHASE2_FINAL_FA.md، PHASE2_RESUME_FA.md و SHA256SUMS.csv در reports/d5h/20261213T092329Z-wifi-6ce9 را بخوان. از پوشهٔ همین دستور، RESEARCH_FA.md، FEATURES.csv، CASES.csv و VPN.csv را بخوان. اسناد قبلی داده تاریخی‌اند. وضعیت Git، اختلاف‌های مبنا و وجود کار جاری کاربر را ثبت کن. از اعمال دوباره وصله‌ها یا بازنویسی گزارش‌ها خودداری کن. اگر Git وجود ندارد، تغییر تولیدی یا git init نکن. فقط در محدوده مجاز نمونه آزمایشی مستقل و خروجی تاریخ‌دار بساز. اگر قواعد مانع تغییر هستند، طرح و تست پیشنهادی را بدون دستکاری مبنا تحویل بده.</p>
+<p>۲. خروجی این جلسه یک توسعه آزمایشگاهی کوچک، قابل مشاهده و قابل سنجش باشد. ابتدا engine.js و simulation.js و تست‌های نسخه lab/d5h-ui-6ce9 را مرور کن. قبل از افزودن منطق، موارد موجود را دوباره‌سازی نکن. رفتار run(null)، run(false) و run([]) را بازتولید کن. در نسخه آزمایشگاهی جدا اعتبارسنجی آن‌ها را اصلاح کن و run() و run({}) را سازگار نگه دار. تست قرمز قبل و سبز بعد ثبت شود.</p>
+<p>۳. یک مدل واحد سیاست و نمای فارسی آفلاین برای سه لینک بساز. اولویت با CASES.csv شناسه‌های C01، C02، C03، C16، C17، C18، C19، C21، C23، C24، C26، C27 و C29 است. هر شناسه را با دست‌کم یک تست نام‌دار پوشش بده. شناسه‌های N را از خود CSV بخوان. تفاوت فقط DSL و ترجیح DSL، محدودیت مصرف 5G، VPN اجباری، IPv6 و DNS، سقف مجموع دستگاه و سقف گروه را با مثال‌های قابل تکرار نمایش بده. مقادیر سرعت فقط تخصیص در مدل هستند. در هر خروجی مسیر، تونل، دلیل، لینک‌های حذف‌شده و سقف مؤثر را ثبت کن. اعمال واقعی شبکه همواره false باشد. اگر ظرفیت پیاده‌سازی موجود نیست آن مورد صریحاً باز بماند. هیچ تست سخت‌افزاری یا پذیرش محصول را با این خروجی موفق اعلام نکن.</p>
+<p>۴. اولویت قبلی R103 و R104 را حفظ کن. در صورت اتمام بخش اصلی، C30 را با فراداده کاملاً مصنوعی و رد ورودی نامعتبر مدل کن. هیچ فایل واقعی تنظیمات یا باینری استفاده نشود. برای XHTTP و REALITY فقط سازگاری نسخه‌ها را به شکل وضعیت نامعلوم یا نامزد نمایش بده. هیچ کلید یا لینک واقعی وارد نکن.</p>
+<p>۵. اجرای مجدد تست‌های مبنا و تست‌های جدید با ابزارهای موجود، کنترل عدم تغییر فایل‌های قدیمی، هش خروجی‌ها و بازبینی مستقل مطابق قواعد پروژه را ثبت کن. اگر بازبینی مستقل یا آزمون رندر موجود نبود صریح گزارش بده. هیچ ادغام یا انتشار انجام نده. یک گزارش فارسی کوتاه و مسیر فایل قابل بازکردن تحویل بده. موارد باز سخت‌افزاری را فقط در صورت مدرک جدید به‌روزرسانی کن. در پایان کار متوقف شو. تلاش برای پر کردن زمان یا سهمیه توکن لازم نیست.</p>
+</section></main>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],data=[["R001", "رادیو", "APN Management", "P1", "Adapter و پاسخ نسخه‌دار", "APN معتبر با خواندن مجدد یکسان و مقدار نامعتبر مردود", "F002#442", "", "PASS_PARTIAL", "NOT RUN"], ["R002", "رادیو", "Multi-APN در صورت پشتیبانی", "P2", "Adapter و پاسخ نسخه‌دار", "دو context با مسیر مجزا یا اعلام unavailable", "F002#443", "", "NOT RUN", "NOT RUN"], ["R003", "رادیو", "Operator Selection", "P1", "Adapter و پاسخ نسخه‌دار", "کد اپراتور منتخب با وضعیت ثبت شبکه اشتباه نشود", "F002#444", "", "PASS_PARTIAL", "NOT RUN"], ["R004", "رادیو", "Automatic/Manual Network Selection", "P1", "Adapter و پاسخ نسخه‌دار", "بازگشت خودکار از انتخاب دستی در مدل داده", "F002#445", "", "NOT RUN", "NOT RUN"], ["R005", "رادیو", "LTE/5G SA/NSA", "P1", "Adapter و پاسخ نسخه‌دار", "تفکیک mode درخواستی از RAT فعال", "F002#446", "", "PASS_PARTIAL", "NOT RUN"], ["R006", "رادیو", "Band Lock", "P1", "Adapter و پاسخ نسخه‌دار", "ماسک باند مجاز حفظ و باند خارج پروفایل رد شود", "F002#447", "", "PASS_PARTIAL", "NOT RUN"], ["R007", "رادیو", "Cell Lock", "P1", "Adapter و پاسخ نسخه‌دار", "شاهد سلول سرویس‌دهنده پس از انتخاب یا قابلیت قفل غیرفعال", "F002#448", "", "PASS_PARTIAL", "NOT RUN"], ["R008", "رادیو", "PCI Selection", "P2", "Adapter و پاسخ نسخه‌دار", "PCI بدون فرکانس و RAT برای انتخاب کافی نباشد", "F002#449", "", "NOT RUN", "NOT RUN"], ["R009", "رادیو", "Carrier Aggregation Status", "P1", "Adapter و پاسخ نسخه‌دار", "نمایش PCell و SCC فعال جدا از همسایه", "F002#450", "", "NOT RUN", "NOT RUN"], ["R010", "رادیو", "RSRP / RSRQ / SINR / RSSI", "P1", "Adapter و پاسخ نسخه‌دار", "واحد، زمان و مقدار ناموجود هر چهار شاخص درست", "F002#451", "", "PASS_PARTIAL", "NOT RUN"], ["R011", "رادیو", "SIM Status", "P1", "Adapter و پاسخ نسخه‌دار", "غایب، قفل و آماده سه حالت جدا", "F002#452", "", "NOT RUN", "NOT RUN"], ["R012", "رادیو", "SIM PIN", "P2", "Adapter و پاسخ نسخه‌دار", "بدون تکرار خودکار و ذخیره PIN در لاگ", "F002#453", "", "NOT RUN", "NOT RUN"], ["R013", "رادیو", "SMS", "P1", "Adapter و پاسخ نسخه‌دار", "ورود و خروج پیام ساختگی فارسی با ACL", "F002#454", "", "PASS_PARTIAL", "NOT RUN"], ["R014", "رادیو", "USSD", "P2", "Adapter و پاسخ نسخه‌دار", "پایان یا timeout نشست ساختگی", "F002#455", "", "NOT RUN", "NOT RUN"], ["R015", "رادیو", "Roaming", "P1", "Adapter و پاسخ نسخه‌دار", "پیش‌فرض عدم مصرف لینک رومینگ بدون اجازه", "F002#456", "", "PASS_PARTIAL", "NOT RUN"], ["R016", "رادیو", "Modem Diagnostics", "P1", "Adapter و پاسخ نسخه‌دار", "خطای ثبت و نبود داده با دو علت مجزا", "F002#457", "", "NOT RUN", "NOT RUN"], ["R017", "WAN", "DHCP WAN", "P1", "netifd و نگاشت پورت", "تمدید lease بدون دو default ناخواسته", "F002#461", "", "NOT RUN", "NOT RUN"], ["R018", "WAN", "Static WAN", "P1", "netifd و نگاشت پورت", "همپوشانی subnet رد شود", "F002#462", "", "NOT RUN", "NOT RUN"], ["R019", "WAN", "PPPoE", "P1", "netifd و نگاشت پورت", "قطع و اتصال مجدد سرویس آزمایشگاهی بدون افشای رمز", "F002#463", "", "NOT RUN", "NOT RUN"], ["R020", "WAN", "VLAN", "P1", "netifd و نگاشت پورت", "tag مورد انتظار روی WAN مجازی درست", "F002#464", "", "PASS_PARTIAL", "NOT RUN"], ["R021", "WAN", "MTU", "P1", "netifd و نگاشت پورت", "ترافیک بزرگ و PMTU بدون blackhole", "F002#465", "", "NOT RUN", "NOT RUN"], ["R022", "WAN", "MAC Clone", "P2", "netifd و نگاشت پورت", "MAC تکراری رد و مقدار قبلی قابل برگشت", "F002#466", "", "NOT RUN", "NOT RUN"], ["R023", "WAN", "WAN Port Reassignment", "P1", "netifd و نگاشت پورت", "از دست رفتن آخرین پورت مدیریت رد شود", "F002#467", "", "PASS_PARTIAL", "NOT RUN"], ["R024", "WAN", "Port Status", "P1", "netifd و نگاشت پورت", "carrier و سلامت اینترنت مستقل باشند", "F002#468", "", "NOT RUN", "NOT RUN"], ["R025", "WAN", "Link Speed", "P1", "netifd و نگاشت پورت", "سرعت مذاکره‌شده جدا از throughput", "F002#469", "", "NOT RUN", "NOT RUN"], ["R026", "WAN", "LAN/WAN Segmentation", "P1", "netifd و نگاشت پورت", "ورودی WAN به مدیریت LAN مسدود", "F002#470", "", "NOT RUN", "NOT RUN"], ["R027", "WAN", "IPv4/IPv6", "P1", "netifd و نگاشت پورت", "سناریوی dual stack و انقضای prefix", "F002#471", "", "PASS_PARTIAL", "NOT RUN"], ["R028", "مسیر", "چند WAN فعال", "P0", "policy و conntrack", "سه جدول مستقل شامل فیبر DSL و سلولی", "F002#475", "", "OUTSIDE_85", "NOT RUN"], ["R029", "مسیر", "Health Monitoring", "P0", "policy و conntrack", "پاسخ از WAN دیگر پذیرفته نشود", "F002#476", "", "OUTSIDE_85", "NOT RUN"], ["R030", "مسیر", "Load Balancing", "P0", "policy و conntrack", "هر flow فقط یک خروجی فعال", "F002#477", "", "OUTSIDE_85", "NOT RUN"], ["R031", "مسیر", "Weighted Load Balancing", "P0", "policy و conntrack", "در ۱۰هزار کلید مستقل با نسبت ۳ به ۱ سهم ۷۵±۳ درصد", "F002#478", "", "OUTSIDE_85", "NOT RUN"], ["R032", "مسیر", "Policy-Based Routing", "P0", "policy و conntrack", "همان ورودی و نسل سیاست همان تصمیم", "F002#479", "", "OUTSIDE_85", "NOT RUN"], ["R033", "مسیر", "Per-Device Routing", "P0", "policy و conntrack", "کلاینت منتخب به مسیر اختصاصی برسد", "F002#480", "", "OUTSIDE_85", "NOT RUN"], ["R034", "مسیر", "Per-IP Routing", "P0", "policy و conntrack", "قانون subnet خاص مقدم بر عام", "F002#481", "", "OUTSIDE_85", "NOT RUN"], ["R035", "مسیر", "Per-Domain Routing", "P1", "policy و conntrack", "انقضای A و AAAA طبق TTL، برخورد IP اعلام شود", "F002#482", "", "NOT RUN", "NOT RUN"], ["R036", "مسیر", "Per-Port/Protocol Routing", "P0", "policy و conntrack", "UDP و TCP هم‌پورت مستقل", "F002#483", "", "OUTSIDE_85", "NOT RUN"], ["R037", "مسیر", "Sticky Sessions", "P0", "policy و conntrack", "جریان و وابستگی تا TTL روی مسیر سالم بماند", "F002#484", "", "OUTSIDE_85", "NOT RUN"], ["R038", "مسیر", "Failover", "P0", "policy و conntrack", "فقط جریان جدید بعد از قطع مسیر جایگزین بگیرد", "F002#485", "", "OUTSIDE_85", "NOT RUN"], ["R039", "مسیر", "Failback", "P0", "policy و conntrack", "بازگشت بعد از پنجره پایداری", "F002#486", "", "OUTSIDE_85", "NOT RUN"], ["R040", "مسیر", "Health Check Hysteresis", "P0", "policy و conntrack", "نوسان کوتاه سوییچ ایجاد نکند", "F002#487", "", "OUTSIDE_85", "NOT RUN"], ["R041", "مسیر", "WAN Priority", "P0", "policy و conntrack", "اولویت قبل از وزن اعمال شود", "F002#488", "", "OUTSIDE_85", "NOT RUN"], ["R042", "مسیر", "Traffic Accounting", "P1", "policy و conntrack", "رشد شمارنده با ترافیک معلوم و بدون دوباره‌شماری", "F002#489", "", "NOT RUN", "NOT RUN"], ["R043", "مسیر", "Connection Tracking", "P0", "policy و conntrack", "بسته برگشتی به همان مسیر منطقی متصل شود", "F002#490", "", "OUTSIDE_85", "NOT RUN"], ["R044", "مسیر", "Routing Diagnostics", "P0", "policy و conntrack", "نمایش شناسه قانون، مسیر و دلیل حذف", "F002#491", "", "OUTSIDE_85", "NOT RUN"], ["R045", "VPN", "Xray", "P1", "engine، RAM و ACL", "پردازش نمونه مجاز و خطای روشن نسخه ناسازگار", "F002#495", "", "NOT RUN", "NOT RUN"], ["R046", "VPN", "VLESS", "P1", "engine، RAM و ACL", "نشست کنترل‌شده داخلی یا رد پیکربندی ناقص", "F002#496", "", "NOT RUN", "NOT RUN"], ["R047", "VPN", "Reality", "P1", "engine، RAM و ACL", "اعتبارسنجی گزینه‌های الزامی و حذف راز از خروجی", "F002#497", "", "NOT RUN", "NOT RUN"], ["R048", "VPN", "VMess در صورت نیاز", "P2", "engine، RAM و ACL", "فقط در صورت درخواست و پشتیبانی نسخه", "F002#498", "", "NOT RUN", "NOT RUN"], ["R049", "VPN", "Trojan", "P2", "engine، RAM و ACL", "تست اتصال آزمایشگاهی مثبت و منفی", "F002#499", "", "NOT RUN", "NOT RUN"], ["R050", "VPN", "Shadowsocks", "P2", "engine، RAM و ACL", "روش رمز ناسازگار خطای روشن", "F002#500", "", "NOT RUN", "NOT RUN"], ["R051", "VPN", "WireGuard", "P1", "engine، RAM و ACL", "handshake آزمایشگاهی و مسیر برگشت درست", "F002#501", "", "NOT RUN", "NOT RUN"], ["R052", "VPN", "OpenVPN", "P2", "engine، RAM و ACL", "بازگشت تونل آزمایشگاهی بعد از قطع", "F002#502", "", "NOT RUN", "NOT RUN"], ["R053", "VPN", "Subscription Import", "P1", "engine، RAM و ACL", "ورودی بزرگ یا مقصد داخلی رد شود", "F002#503", "", "NOT RUN", "NOT RUN"], ["R054", "VPN", "Subscription Update", "P1", "engine، RAM و ACL", "خطای دریافت نسل سالم را حفظ کند", "F002#504", "", "NOT RUN", "NOT RUN"], ["R055", "VPN", "Node Management", "P1", "engine، RAM و ACL", "شناسه تکراری رد و حذف نود مورد استفاده مسدود", "F002#505", "", "NOT RUN", "NOT RUN"], ["R056", "VPN", "Automatic Node Selection", "P2", "engine، RAM و ACL", "نوسان کوتاه موجب تعویض مکرر نشود", "F002#506", "", "NOT RUN", "NOT RUN"], ["R057", "VPN", "Per-Device VPN", "P0", "engine، RAM و ACL", "کلاینت اجبارشده هیچ خروج مستقیم نداشته باشد", "F002#507", "", "OUTSIDE_85", "NOT RUN"], ["R058", "VPN", "Per-Domain VPN", "P1", "engine، RAM و ACL", "دامنه آزمایشی به مسیر انتخابی برای هر دو خانواده برسد", "F002#508", "", "NOT RUN", "NOT RUN"], ["R059", "VPN", "VPN Kill Switch", "P0", "engine، RAM و ACL", "قطع تونل با صفر بسته خروجی غیرمجاز", "F002#509", "", "OUTSIDE_85", "NOT RUN"], ["R060", "VPN", "DNS Leak Prevention", "P0", "engine، RAM و ACL", "resolver ناخواسته صفر درخواست ببیند", "F002#510", "", "OUTSIDE_85", "NOT RUN"], ["R061", "VPN", "IPv6 Leak Prevention", "P0", "engine، RAM و ACL", "پیشوند جدید مسیر محافظت‌نشده نسازد", "F002#511", "", "OUTSIDE_85", "NOT RUN"], ["R062", "VPN", "Direct/VPN Policy", "P0", "engine، RAM و ACL", "سیاست مستقیم با اجبار VPN اشتباه نشود", "F002#512", "", "OUTSIDE_85", "NOT RUN"], ["R063", "حفاظت", "Firewall Zones", "P1", "firewall و DNS", "ماتریس zone به zone با پیش‌فرض منع", "F002#518", "", "NOT RUN", "NOT RUN"], ["R064", "حفاظت", "NAT", "P1", "firewall و DNS", "ترجمه مسیر برگشت IPv4 درست", "F002#519", "", "NOT RUN", "NOT RUN"], ["R065", "حفاظت", "Port Forwarding", "P1", "firewall و DNS", "فقط مقصد و پورت تعریف‌شده به سرویس آزمایشی برسد", "F002#520", "", "PASS_PARTIAL", "NOT RUN"], ["R066", "حفاظت", "DHCP", "P1", "firewall و DNS", "lease درست در subnet درست", "F002#521", "", "PASS_PARTIAL", "NOT RUN"], ["R067", "حفاظت", "Static Leases", "P1", "firewall و DNS", "رزرو تکراری رد شود", "F002#522", "", "NOT RUN", "NOT RUN"], ["R068", "حفاظت", "DNS Cache", "P1", "firewall و DNS", "انقضا و پاسخ منفی تست شود", "F002#523", "", "NOT RUN", "NOT RUN"], ["R069", "حفاظت", "DNS-over-HTTPS", "P1", "firewall و DNS", "گواهی نامعتبر موجب fallback ناخواسته نشود", "F002#524", "", "NOT RUN", "NOT RUN"], ["R070", "حفاظت", "DNS-over-TLS", "P1", "firewall و DNS", "خطای نام سرور موجب رد شود", "F002#525", "", "NOT RUN", "NOT RUN"], ["R071", "حفاظت", "Ad Blocking", "P2", "firewall و DNS", "لیست معتبر و استثنای محلی با محدودیت RAM", "F002#526", "", "NOT RUN", "NOT RUN"], ["R072", "حفاظت", "Device Isolation", "P1", "firewall و DNS", "دو کلاینت جدا به یکدیگر نرسند", "F002#527", "", "NOT RUN", "NOT RUN"], ["R073", "حفاظت", "Guest Network", "P1", "firewall و DNS", "مهمان به مدیریت دسترسی نداشته باشد", "F002#528", "", "NOT RUN", "NOT RUN"], ["R074", "حفاظت", "IoT Network", "P1", "firewall و DNS", "فقط سرویس محلی مجاز برای IoT", "F002#529", "", "NOT RUN", "NOT RUN"], ["R075", "حفاظت", "VLAN", "P1", "firewall و DNS", "نشت بین VLANهای داخلی صفر", "F002#530", "", "NOT RUN", "NOT RUN"], ["R076", "حفاظت", "Access Control", "P1", "firewall و DNS", "نقش مشاهده‌گر نتواند اعمال کند", "F002#531", "", "NOT RUN", "NOT RUN"], ["R077", "حفاظت", "IPv6 Policy", "P0", "firewall و DNS", "قوانین v6 هم‌ارز با حفظ پیام‌های ضروری ICMPv6", "F002#532", "", "OUTSIDE_85", "NOT RUN"], ["R078", "پایش", "مصرف هر دستگاه", "P1", "counter، ساعت و سقف دیسک", "شمارش کلاینت با داده معلوم و چرخه DHCP", "F002#536", "", "NOT RUN", "NOT RUN"], ["R079", "پایش", "مصرف هر WAN", "P1", "counter، ساعت و سقف دیسک", "تفکیک WAN با صفرشدن شمارنده بعد از راه‌اندازی", "F002#537", "", "NOT RUN", "NOT RUN"], ["R080", "پایش", "سرعت لحظه‌ای", "P1", "counter، ساعت و سقف دیسک", "مشتق بایت بر زمان واقعی", "F002#538", "", "NOT RUN", "NOT RUN"], ["R081", "پایش", "تاریخچه مصرف", "P1", "counter، ساعت و سقف دیسک", "انقضای داده و سقف ذخیره رعایت شود", "F002#539", "", "NOT RUN", "NOT RUN"], ["R082", "پایش", "Uptime", "P1", "counter، ساعت و سقف دیسک", "زمان سیستم از uptime مستقل", "F002#540", "", "NOT RUN", "NOT RUN"], ["R083", "پایش", "Latency", "P1", "counter، ساعت و سقف دیسک", "میانه و p95 هر WAN جدا", "F002#541", "", "PASS_PARTIAL", "NOT RUN"], ["R084", "پایش", "Packet Loss", "P1", "counter، ساعت و سقف دیسک", "تعداد از دست رفته بر کل با پنجره مشخص", "F002#542", "", "PASS_PARTIAL", "NOT RUN"], ["R085", "پایش", "Jitter", "P1", "counter، ساعت و سقف دیسک", "تعریف تغییر RTT متوالی و واحد ms", "F002#543", "", "PASS_PARTIAL", "NOT RUN"], ["R086", "پایش", "Failover Events", "P0", "counter، ساعت و سقف دیسک", "رویداد شامل حالت پیشین و بعدی و علت", "F002#544", "", "OUTSIDE_85", "NOT RUN"], ["R087", "پایش", "CPU", "P1", "counter، ساعت و سقف دیسک", "اوج هر هسته ثبت شود", "F002#545", "", "PASS_PARTIAL", "NOT RUN"], ["R088", "پایش", "RAM", "P1", "counter، ساعت و سقف دیسک", "MemAvailable و RSS مستقل", "F002#546", "", "PASS_PARTIAL", "NOT RUN"], ["R089", "پایش", "Temperature", "P1", "counter، ساعت و سقف دیسک", "سنسور ناموجود صفر نشود", "F002#547", "", "PASS_PARTIAL", "NOT RUN"], ["R090", "پایش", "Logs", "P1", "counter، ساعت و سقف دیسک", "چرخش لاگ با حذف کلید و توکن", "F002#548", "", "NOT RUN", "NOT RUN"], ["R091", "پایش", "Alerts", "P1", "counter، ساعت و سقف دیسک", "یک هشدار و یک رفع برای هر رخداد", "F002#549", "", "NOT RUN", "NOT RUN"], ["R092", "رابط", "Persian/English", "P1", "API مجاز و i18n", "تعویض زبان با حفظ فرم", "F002#553", "", "NOT RUN", "NOT RUN"], ["R093", "رابط", "RTL/LTR", "P1", "API مجاز و i18n", "IP و نسخه در RTL به ترتیب صحیح", "F002#554", "", "NOT RUN", "NOT RUN"], ["R094", "رابط", "Responsive Design", "P1", "API مجاز و i18n", "بدون بریدگی در عرض ۳۶۰ و ۱۲۸۰", "F002#555", "", "PASS_PARTIAL", "NOT RUN"], ["R095", "رابط", "Dashboard حرفه‌ای", "P1", "API مجاز و i18n", "نمایش سلامت و زمان آخرین نمونه", "F002#556", "", "NOT RUN", "NOT RUN"], ["R096", "رابط", "مدیریت دستگاه‌ها", "P1", "API مجاز و i18n", "هویت مستعار و مسیر واقعی کلاینت", "F002#557", "", "NOT RUN", "NOT RUN"], ["R097", "رابط", "مدیریت WAN", "P1", "API مجاز و i18n", "ذخیره آزمایشی و برگشت تغییر غلط", "F002#558", "", "NOT RUN", "NOT RUN"], ["R098", "رابط", "مدیریت Cellular", "P1", "API مجاز و i18n", "نمایش کنترل فقط با capability معتبر", "F002#559", "", "NOT RUN", "NOT RUN"], ["R099", "رابط", "Rule Editor", "P1", "API مجاز و i18n", "پیش‌نمایش تعارض و علت برنده", "F002#560", "", "NOT RUN", "NOT RUN"], ["R100", "رابط", "VPN Dashboard", "P1", "API مجاز و i18n", "وضعیت نود و حالت بسته بدون راز", "F002#561", "", "NOT RUN", "NOT RUN"], ["R101", "رابط", "Traffic Dashboard", "P1", "API مجاز و i18n", "بازه و واحد قابل تشخیص", "F002#562", "", "NOT RUN", "NOT RUN"], ["R102", "رابط", "Diagnostics", "P1", "API مجاز و i18n", "خروجی پاک‌سازی‌شده و بدون عملیات خودکار", "F002#563", "", "NOT RUN", "NOT RUN"], ["R103", "رابط", "Backup/Restore", "P1", "API مجاز و i18n", "نسخه ناسازگار رد و بازیابی ساختگی معتبر", "F002#564", "", "PASS_PARTIAL", "NOT RUN"], ["R104", "رابط", "Update Management", "P1", "API مجاز و i18n", "امضای نامعتبر یا target غلط رد شود", "F002#565", "", "PASS_PARTIAL", "NOT RUN"], ["B01", "تکمیلی", "Bonding تک‌جریان", "OPEN", "همتای سازگار و شمارنده subflow", "افزایش goodput تک اتصال با دو مسیر حامل payload", "F002 §۸", "", "OUTSIDE_85", "NOT RUN"], ["B02", "تکمیلی", "دو سیم فعال", "OPEN", "دو مسیر داده مستقل", "ترافیک هم‌زمان دو مسیر با تفکیک از تعویض سیم", "C05", "", "OUTSIDE_85", "NOT RUN"], ["B03", "تکمیلی", "تشخیص برنامه", "OPEN", "سیگنال معتبر سمت کلاینت", "اعلام unknown برای ترافیک رمز‌شده مبهم", "F033 §۳۵", "", "OUTSIDE_85", "NOT RUN"], ["B04", "تکمیلی", "QoS/SQM", "P1", "qdisc و CPU", "بهبود p95 زیر بار و گزارش افت throughput نسبت به baseline", "F033 §۳۰", "", "NOT RUN", "NOT RUN"], ["B05", "تکمیلی", "Wi-Fi و Mesh", "P2", "درایور و محدودیت هر رادیو", "تست تفکیک باند و association، منع Mesh فاقد شاهد", "F033 §۸", "", "PASS_PARTIAL", "NOT RUN"], ["B06", "تکمیلی", "حفظ تنظیم سالم", "P0", "schema و commit تاییدشده", "timeout قبل از تأیید نسل قبلی را نگه دارد", "F034", "", "OUTSIDE_85", "NOT RUN"], ["B07", "تکمیلی", "بازیابی برد", "GATE", "تصویر هم‌نسخه و سازوکار مستقل", "شاهد بازگشت کامل روی برد همسان تحت مجوز مستقل", "F013", "", "OUTSIDE_85", "NOT RUN"], ["B08", "تکمیلی", "حفظ پنل کارخانه", "GATE", "گزینه Overlay", "تعارض سرویس، حذف‌پذیری و حفظ مدیریت بررسی شود", "F034", "", "OUTSIDE_85", "NOT RUN"], ["B09", "تکمیلی", "مدیریت سهمیه", "P1", "شمارنده و بازه صورتحساب", "اتمام بودجه 5G به deny یا مسیر مجاز منجر شود", "C08", "", "PASS_PARTIAL", "NOT RUN"], ["B10", "تکمیلی", "حفظ منابع", "GATE", "سقف برای هر target", "بودجه حافظه و دیسک قبل build و عدم رشد پایدار بعد آزمون", "F033 §۳۰", "", "OUTSIDE_85", "NOT RUN"], ["N001", "مودم و سیم‌کارت", "جدول قابلیت هر مدل و نسخه", "P0", "شرح تکمیلی R016", "هر ویژگی یکی از نامعلوم، فاقد پشتیبانی مستند، فقط نمایش یا تنظیم تأییدشده باشد. با تغییر نسخه تأیید قبلی منقضی شود.", "S02 S03 S06 S07 S08 S09", "R016", "PROPOSED", "NOT RUN"], ["N002", "مودم و سیم‌کارت", "هویت نرم‌افزاری و برد", "P0", "شرح تکمیلی R016", "نسخه پنل، سیستم، رادیو و PCB جدا باشند. نام مدل جای شماره بازبینی برد ننشیند.", "S02 S03 S06 S07 S08 S09", "R016", "PROPOSED", "NOT RUN"], ["N003", "مودم و سیم‌کارت", "وضعیت حامل اصلی و ثانویه", "P1", "شرح تکمیلی R009", "سلول سرویس، LTE anchor، NR، پهنای باند و جهت UL/DL فقط با شاهد تفکیک شوند.", "S02 S03 S06 S07 S08 S09", "R009", "PROPOSED", "NOT RUN"], ["N004", "مودم و سیم‌کارت", "تفکیک باند مجاز و باند فعال", "P1", "شرح تکمیلی R006", "انتخاب پنج باند به معنی استفاده همزمان از هر پنج باند نمایش داده نشود.", "S02 S03 S06 S07 S08 S09", "R006", "PROPOSED", "NOT RUN"], ["N005", "مودم و سیم‌کارت", "سلول خدمت‌دهنده و همسایه‌ها", "P1", "شرح تکمیلی R007", "تکرار PCI در دو فرکانس، دو سلول مجزا بماند. نبود داده به صفر تبدیل نشود.", "S02 S03 S06 S07 S08 S09", "R007", "PROPOSED", "NOT RUN"], ["N006", "مودم و سیم‌کارت", "سیاست محدودسازی سلول", "P2", "شرح تکمیلی R007", "در مدل آزمایشگاهی فقط ترکیب مستند فرکانس و سلول معتبر باشد. بازیابی Auto پس از انقضای آزمایش بررسی شود.", "S02 S03 S06 S07 S08 S09", "R007", "PROPOSED", "NOT RUN"], ["N007", "مودم و سیم‌کارت", "روند کیفیت رادیو", "P1", "شرح تکمیلی R010", "نمودارها برحسب فناوری، باند، زمان و واحد تفکیک شوند. داده کهنه هشدار داشته باشد.", "S02 S03 S06 S07 S08 S09", "R010", "PROPOSED", "NOT RUN"], ["N008", "مودم و سیم‌کارت", "آنتن، MIMO، CQI و توان ارسال", "P2", "شرح تکمیلی R010", "فقط داده‌ای که رابط رسمی می‌دهد با واحد نمایش یابد. وضعیت آنتن از سرعت حدس زده نشود.", "S02 S03 S06 S07 S08 S09", "R010", "PROPOSED", "NOT RUN"], ["N009", "مودم و سیم‌کارت", "پروفایل APN وابسته به سیم", "P1", "شرح تکمیلی R001", "APN و نوع نشست IPv4، IPv6 یا دوگانه برای هر سیم مستقل باشند. اطلاعات احراز در گزارش نباشد.", "S02 S03 S06 S07 S08 S09", "R001", "PROPOSED", "NOT RUN"], ["N010", "مودم و سیم‌کارت", "تعویض سیم با دوره انتظار", "P2", "شرح تکمیلی B02", "شرط مصرف یا قطع، زمان بازگشت و حداکثر دفعات سوییچ در مدل بررسی شود.", "S02 S03 S06 S07 S08 S09", "B02", "PROPOSED", "NOT RUN"], ["N011", "مودم و سیم‌کارت", "پروفایل eSIM", "P2", "شرح تکمیلی B02", "فقط در صورت پشتیبانی رسمی فعال شود. کد فعال‌سازی در خروجی نباشد.", "S02 S03 S06 S07 S08 S09", "B02", "PROPOSED", "NOT RUN"], ["N012", "مودم و سیم‌کارت", "سقف مستقل رومینگ", "P1", "شرح تکمیلی R015", "تعویض اپراتور مجوز هزینه رومینگ را به ارث نبرد.", "S02 S03 S06 S07 S08 S09", "R015", "PROPOSED", "NOT RUN"], ["N013", "مودم و سیم‌کارت", "حریم خصوصی SMS و USSD", "P1", "شرح تکمیلی R013", "نقش مشاهده وضعیت نتواند متن یا کد شخصی بخواند. گزارش صرفاً وضعیت سرویس را نگه دارد.", "S02 S03 S06 S07 S08 S09", "R013", "PROPOSED", "NOT RUN"], ["N014", "مودم و سیم‌کارت", "قابلیت‌های تلفن و VoLTE و IMS", "P2", "شرح تکمیلی R016", "وجود صفحه VoIP به پشتیبانی تماس تعبیر نشود. وابستگی سرویس به اپراتور ثبت شود.", "S02 S03 S06 S07 S08 S09", "R016", "PROPOSED", "NOT RUN"], ["N015", "مودم و سیم‌کارت", "افت کیفیت در گرما", "P0", "شرح تکمیلی R089", "روند دما، بار، زمان روشن بودن و افت سرعت جدا ثبت شوند. بدون حسگر معتبر تشخیص قطعی صادر نشود.", "S02 S03 S06 S07 S08 S09", "R089", "PROPOSED", "NOT RUN"], ["N016", "درگاه و شبکه محلی", "نقشه پورت و مسیر داخلی", "P0", "شرح تکمیلی R023", "دو ورودی اترنت مجزا و یک مسیر خروج همزمان مدل شوند. اگر فقط دو پورت بدون VLAN وجود دارد، خروجی سیمی سوم رد شود.", "S10 S27 S28 S29 S44 S46", "R023", "PROPOSED", "NOT RUN"], ["N017", "درگاه و شبکه محلی", "Trunk با سوئیچ مدیریتی", "P0", "شرح تکمیلی R020", "عبور دو WAN و یک LAN فقط با پشتیبانی دو سمت و بودجه ظرفیت هر جهت پذیرفته شود. هیچ فریم مشترک ناخواسته عبور نکند.", "S10 S27 S28 S29 S44 S46", "R020", "PROPOSED", "NOT RUN"], ["N018", "درگاه و شبکه محلی", "Bridge و IP Passthrough", "P0", "شرح تکمیلی R026", "وجود Bridge به معنی تخصیص IP عمومی یا حذف CGNAT نباشد. اثر بر مدیریت و VoIP ثبت شود.", "S10 S27 S28 S29 S44 S46", "R026", "PROPOSED", "NOT RUN"], ["N019", "درگاه و شبکه محلی", "تشخیص شبکه‌های هم‌پوشان", "P1", "شرح تکمیلی R018", "دو مودم با IP و subnet پیش‌فرض یکسان در طرح عادی هشدار و نیاز به جداسازی داشته باشند.", "S10 S27 S28 S29 S44 S46", "R018", "PROPOSED", "NOT RUN"], ["N020", "درگاه و شبکه محلی", "آمادگی واقعی PPPoE", "P1", "شرح تکمیلی R019", "سالم بودن کابل یا DSL Sync پیش از احراز نشست به آماده بودن مسیر منجر نشود.", "S10 S27 S28 S29 S44 S46", "R019", "PROPOSED", "NOT RUN"], ["N021", "درگاه و شبکه محلی", "PMTU و MSS برای هر مسیر", "P1", "شرح تکمیلی R021", "با کپسوله‌سازی تو در تو، بسته بزرگ بی‌صدا گم نشود. خطا به مسیر مربوط نسبت داده شود.", "S10 S27 S28 S29 S44 S46", "R021", "PROPOSED", "NOT RUN"], ["N022", "درگاه و شبکه محلی", "IPv6 PD و انتخاب مبدأ", "P0", "شرح تکمیلی R027", "ترافیک یک پیشوند به uplink ناسازگار نرود. هنگام قطع، پیشوند قدیمی و نشست جدید جدا ارزیابی شوند.", "S10 S27 S28 S29 S44 S46", "R027", "PROPOSED", "NOT RUN"], ["N023", "درگاه و شبکه محلی", "شمارنده خطای پورت", "P1", "شرح تکمیلی R024", "سرعت مذاکره‌شده، duplex، افت فریم و خطاهای CRC مستقل باشند. شمارنده ناموجود خالی بماند.", "S10 S27 S28 S29 S44 S46", "R024", "PROPOSED", "NOT RUN"], ["N024", "درگاه و شبکه محلی", "IGMP و MLD برای IPTV", "P2", "شرح تکمیلی R026", "گروه چندپخشی مجاز به مهمان یا WAN دیگر نشت نکند.", "S10 S27 S28 S29 S44 S46", "R026", "PROPOSED", "NOT RUN"], ["N025", "درگاه و شبکه محلی", "mDNS انتخابی", "P2", "شرح تکمیلی R026", "امکان کشف چاپگر فقط برای گروه مجاز آزمایش شود. عبور کل ترافیک IoT باز نشود.", "S10 S27 S28 S29 S44 S46", "R026", "PROPOSED", "NOT RUN"], ["N026", "درگاه و شبکه محلی", "LACP و جلوگیری از حلقه", "P2", "شرح تکمیلی R026", "توان چند جریان و تک‌جریان در شبکه محلی جدا سنجیده شود. LACP عنوان Bonding اینترنت نگیرد.", "S10 S27 S28 S29 S44 S46", "R026", "PROPOSED", "NOT RUN"], ["N027", "درگاه و شبکه محلی", "آدرس ورودی و NAT بالادستی", "P2", "شرح تکمیلی R064", "اگر WAN عمومی احراز نشد، فعال شدن Port Forward موفقیت دسترسی از بیرون اعلام نشود.", "S10 S27 S28 S29 S44 S46", "R064", "PROPOSED", "NOT RUN"], ["N028", "درگاه و شبکه محلی", "Hairpin NAT و Split DNS", "P2", "شرح تکمیلی R064", "دسترسی محلی به نام سرویس داخلی در زمان قطع WAN بررسی شود.", "S10 S27 S28 S29 S44 S46", "R064", "PROPOSED", "NOT RUN"], ["N029", "درگاه و شبکه محلی", "VRF و مسیریابی پویا", "P2", "شرح تکمیلی R026", "در افزونه آزمایشگاهی OSPF یا BGP فقط مسیرهای آزمایش مجاز وارد جدول شوند. پیش‌فرض خاموش باشد.", "S10 S27 S28 S29 S44 S46", "R026", "PROPOSED", "NOT RUN"], ["N030", "قوانین مسیر", "فقط یک مسیر برای دستگاه", "P0", "شرح تکمیلی R033", "گوشی DSL_ONLY با قطع DSL روی IPv4 و IPv6 به اینترنت نرود و مدیریت محلی مجاز قطع نشود.", "S10 S11 S12 S13 S14 S25 S29 S30", "R033", "PROPOSED", "NOT RUN"], ["N031", "قوانین مسیر", "ترجیح مسیر با جانشین محدود", "P0", "شرح تکمیلی R041", "برای DSL سپس فیبر، خرابی هر دو هرگز اجازه مصرف سیم‌کارت نسازد.", "S10 S11 S12 S13 S14 S25 S29 S30", "R041", "PROPOSED", "NOT RUN"], ["N032", "قوانین مسیر", "ترکیب قیود سخت دستگاه و شبکه", "P0", "شرح تکمیلی R032", "گروه VPN اجباری با دستگاه Direct-only تعارض بدهد. ترتیب ذخیره قوانین نتیجه را تغییر ندهد.", "S10 S11 S12 S13 S14 S25 S29 S30", "R032", "PROPOSED", "NOT RUN"], ["N033", "قوانین مسیر", "پیش‌نمایش علت انتخاب مسیر", "P0", "شرح تکمیلی R099", "نتیجه، قانون مؤثر، مسیرهای حذف‌شده و علت حذف با همان ورودی تکرارپذیر باشد.", "S10 S11 S12 S13 S14 S25 S29 S30", "R099", "PROPOSED", "NOT RUN"], ["N034", "قوانین مسیر", "زمان‌بندی و استثنای موقت", "P1", "شرح تکمیلی R032", "پایان بازه شبانه، نیمه‌شب، ساعت نامعتبر و انقضای استثنا در منطقه زمانی تعریف شده آزموده شوند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R032", "PROPOSED", "NOT RUN"], ["N035", "قوانین مسیر", "هویت دستگاه در برابر تغییر IP", "P0", "شرح تکمیلی R033", "تغییر DHCP یا MAC خصوصی، دستگاه ناشناس را وارد گروه پرامتیاز نکند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R033", "PROPOSED", "NOT RUN"], ["N036", "قوانین مسیر", "مقصد با شواهد مبهم", "P1", "شرح تکمیلی R035", "وقتی دو سرویس IP مشترک دارند، سیاست سخت با حدس دامنه به خروج مستقیم تبدیل نشود.", "S10 S11 S12 S13 S14 S25 S29 S30", "R035", "PROPOSED", "NOT RUN"], ["N037", "قوانین مسیر", "برنامه در برابر مقصد", "P1", "شرح تکمیلی B03", "فقط با برچسب معتبر سمت کلاینت نتیجه قطعی برنامه صادر شود. QUIC یا پورت مشترک به تنهایی کافی نیست.", "S10 S11 S12 S13 S14 S25 S29 S30", "B03", "PROPOSED", "NOT RUN"], ["N038", "قوانین مسیر", "سلامت تفکیکی", "P1", "شرح تکمیلی R029", "خرابی DNS، دسترسی اینترنت، تونل و captive portal به عنوان خطاهای جدا تفسیر شوند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R029", "PROPOSED", "NOT RUN"], ["N039", "قوانین مسیر", "سنجش چند مقصد مستقل", "P1", "شرح تکمیلی R029", "خرابی یک مقصد از سه مقصد به تنهایی سبب جابه‌جایی کل خانه نشود. خود آزمون از WAN دیگری خارج نشود.", "S10 S11 S12 S13 S14 S25 S29 S30", "R029", "PROPOSED", "NOT RUN"], ["N040", "قوانین مسیر", "حالت کیفیت پایین", "P1", "شرح تکمیلی R040", "افت کیفیت قبل از قطع کامل در انتخاب جریان جدید بازی اثر بگذارد. برای دانلود اولویت جدا باشد.", "S10 S11 S12 S13 S14 S25 S29 S30", "R040", "PROPOSED", "NOT RUN"], ["N041", "قوانین مسیر", "پایداری خروج برای گروه مقصد", "P1", "شرح تکمیلی R037", "ورود به یک سرویس چنداتصالی تا انقضای TTL یا خرابی مسیر خروج ثابت بماند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R037", "PROPOSED", "NOT RUN"], ["N042", "قوانین مسیر", "تخلیه تدریجی نشست", "P1", "شرح تکمیلی R038", "با برگشت فیبر، جریان تازه جابه‌جا شود و نشست سالم موجود در صورت مجاز بودن حفظ شود.", "S10 S11 S12 S13 S14 S25 S29 S30", "R038", "PROPOSED", "NOT RUN"], ["N043", "قوانین مسیر", "مسیر پاسخ متقارن", "P0", "شرح تکمیلی R043", "پاسخ یک اتصال ورودی از WAN مرتبط خارج شود. تداخل NAT یا تعویض ناخواسته ثبت شود.", "S10 S11 S12 S13 S14 S25 S29 S30", "R043", "PROPOSED", "NOT RUN"], ["N044", "قوانین مسیر", "وزن‌دهی متناسب با ظرفیت آزاد", "P1", "شرح تکمیلی R031", "در مدل نوسان 5G، وزن‌ها نرم تغییر کنند. هم تعداد جریان و هم بایت سنجیده شوند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R031", "PROPOSED", "NOT RUN"], ["N045", "قوانین مسیر", "ترافیک خود روتر", "P1", "شرح تکمیلی R032", "حل نام اولیه، ساعت، سلامت و مقصد تونل وارد همان تونل وابسته به خود نشوند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R032", "PROPOSED", "NOT RUN"], ["N046", "قوانین مسیر", "سهمیه هزینه‌ای سیم‌کارت", "P0", "شرح تکمیلی B09", "در وضعیت شمارنده خراب، سقف تمام‌شده یا مجوز غیرفعال، مصرف کاربر از 5G صفر باشد.", "S10 S11 S12 S13 S14 S25 S29 S30", "B09", "PROPOSED", "NOT RUN"], ["N047", "قوانین مسیر", "مرز دوره و هزینه", "P1", "شرح تکمیلی R042", "شروع چرخه ارائه‌دهنده، هزینه هر گیگابایت، ارسال و دریافت، و هشدار نزدیک سقف تفکیک شوند.", "S10 S11 S12 S13 S14 S25 S29 S30", "R042", "PROPOSED", "NOT RUN"], ["N048", "تجمیع و تداوم", "اثبات تجمیع یک جریان", "P0", "شرح تکمیلی B01", "یک جریان برنامه از بهترین تک‌مسیر بهتر شود و هر دو WAN همزمان داده مفید غیرتکراری حمل کنند.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N049", "تجمیع و تداوم", "تشخیص بازگشت به TCP عادی", "P0", "شرح تکمیلی B01", "اگر همتا قابلیت را نپذیرد یا فقط یک زیرجریان فعال بماند، وضعیت تجمیع موفق نمایش داده نشود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N050", "تجمیع و تداوم", "جلسه پایدار هنگام قطع", "P1", "شرح تکمیلی B01", "قطع یک مسیر در نشست TCP طولانی با خروج ثابت آزمایش شود. بقای نشست و زمان مکث جدا گزارش شوند.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N051", "تجمیع و تداوم", "UDP و QUIC مستقل از TCP", "P1", "شرح تکمیلی B01", "جریان UDP شماره‌دار و QUIC جدا از آزمون TCP سنجیده شوند. نبود پشتیبانی صریح به UNKNOWN منجر شود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N052", "تجمیع و تداوم", "بهینه‌سازی برای اختلاف RTT", "P1", "شرح تکمیلی B01", "افزودن DSL کند به فیبر با دو و سه مسیر مقایسه شود. در افت عملکرد خروج DSL از گروه مجاز باشد.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N053", "تجمیع و تداوم", "حذف تکرار در مسیر افزونه", "P1", "شرح تکمیلی B01", "برای تماس حساس، هزینه کپی دوگانه در مصرف ثبت و داده تکراری سمت مقصد یک بار تحویل شود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N054", "تجمیع و تداوم", "تصحیح خطای پیشرو FEC", "P2", "شرح تکمیلی B01", "با الگوی اتلاف یکسان، بهبود و سربار با حالت بدون FEC گزارش شود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N055", "تجمیع و تداوم", "خرابی سرور تجمیع", "P0", "شرح تکمیلی B01", "با سالم بودن هر سه WAN و خرابی همتا، فقط مسیر جایگزین صراحتاً مجاز استفاده شود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N056", "تجمیع و تداوم", "بودجه ترافیک سرور", "P1", "شرح تکمیلی B01", "هزینه ورود، خروج، تکرار، کپسوله‌سازی و محدودیت هر جهت VPS مجزا دیده شود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N057", "تجمیع و تداوم", "تجمیع انتخابی", "P1", "شرح تکمیلی B01", "دانلود از گروه تجمیع و بازی از یک WAN با تأخیر کم همزمان اجرا شوند.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N058", "تجمیع و تداوم", "مسیرهای وابسته به هم", "P1", "شرح تکمیلی B01", "اگر دو WAN گلوگاه مشترک دارند جمع ظرفیت اسمی به‌عنوان ظرفیت واقعی نشان داده نشود.", "S15 S16 S17 S18 S19", "B01", "PROPOSED", "NOT RUN"], ["N059", "صف، سرعت و سهمیه", "سقف دانلود مستقل هر دستگاه", "P0", "شرح تکمیلی B04", "با ۴ اتصال همزمان در دو مسیر مجموع دریافت پایدار کاربر از سقف توافق‌شده با تلرانس فراتر نرود.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N060", "صف، سرعت و سهمیه", "سقف آپلود مستقل هر دستگاه", "P0", "شرح تکمیلی B04", "مجموع ارسال روی همه WANها در پنجره ثابت با دانلود همزمان اندازه‌گیری شود.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N061", "صف، سرعت و سهمیه", "سقف مشترک گروه یا سقف هر عضو", "P0", "شرح تکمیلی B04", "دو کاربر با سقف مشترک ۲۰ جمعاً ۲۰ و با سقف فردی ۲۰ هرکدام تا ۲۰ مگابیت دریافت کنند.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N062", "صف، سرعت و سهمیه", "عدالت میزبان", "P1", "شرح تکمیلی B04", "یک دانلود با ۴۰ اتصال دسترسی میزبان تک‌اتصال را در صف هم‌رده نبلعد.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N063", "صف، سرعت و سهمیه", "حداقل خدمت و اولویت", "P1", "شرح تکمیلی B04", "اگر مجموع نرخ‌های تضمینی از ظرفیت لینک سالم بیشتر باشد، پیش از ذخیره هشدار و برنامه افت خدمت داده شود.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N064", "صف، سرعت و سهمیه", "Burst محدود", "P1", "شرح تکمیلی B04", "پس از burst کوتاه، متوسط بلندمدت به سقف مصوب برگردد.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N065", "صف، سرعت و سهمیه", "صف جدا برحسب لینک", "P1", "شرح تکمیلی B04", "برای DSL، فیبر و سلولی هزینه سربار و نرخ شکل‌دهی مستقل تعریف شود.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N066", "صف، سرعت و سهمیه", "تنظیم نرخ تطبیقی 5G", "P1", "شرح تکمیلی B04", "در تغییر ظرفیت، تأخیر زیر بار و افت سرعت با سیاست سقف ثابت مقایسه شوند.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N067", "صف، سرعت و سهمیه", "کنترل شتاب‌دهی", "P1", "شرح تکمیلی B04", "نتیجه اعمال سقف و حسابداری همراه با مصرف CPU با شتاب‌دهی روشن و خاموش در محیط سازگار سنجیده شود.", "S20 S21 S22 S23 S24", "B04", "PROPOSED", "NOT RUN"], ["N068", "صف، سرعت و سهمیه", "بودجه حجم دستگاه", "P1", "شرح تکمیلی B09", "پس از پایان حجم روزانه، حالت توقف یا کاهش سرعت طبق انتخاب همان دستگاه اجرا شود.", "S20 S21 S22 S23 S24", "B09", "PROPOSED", "NOT RUN"], ["N069", "صف، سرعت و سهمیه", "بودجه زمانی خانواده", "P1", "شرح تکمیلی B09", "دوره دسترسی کودکان با بودجه حجمی تداخل نکند. قطع اینترنت مانع دسترسی محلی مجاز نشود.", "S20 S21 S22 S23 S24", "B09", "PROPOSED", "NOT RUN"], ["N070", "تونل و پراکسی", "پروفایل چندلایه Xray", "P0", "شرح تکمیلی R045", "نسخه هسته، پروتکل، انتقال، امنیت و flow در رکوردهای جدا اعتبارسنجی شوند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R045", "PROPOSED", "NOT RUN"], ["N071", "تونل و پراکسی", "VLESS با انتقال XHTTP و امنیت REALITY", "P0", "شرح تکمیلی R046", "ترکیب دقیق با نسخه مشخص کلاینت و همتا ردیف جدا داشته باشد. بدون شاهد دوطرفه فقط CANDIDATE باشد.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R046", "PROPOSED", "NOT RUN"], ["N072", "تونل و پراکسی", "VLESS با RAW و REALITY", "P0", "شرح تکمیلی R047", "نوع flow و سازگاری آن مستقل از پروفایل XHTTP سنجیده شود. تغییر انتقال تنظیمات قبلی را کورکورانه کپی نکند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R047", "PROPOSED", "NOT RUN"], ["N073", "تونل و پراکسی", "XHTTP و TLS، WebSocket، gRPC و HTTPUpgrade", "P1", "شرح تکمیلی R045", "هر ترکیب فقط طبق ماتریس هسته و نسخه قابل انتخاب باشد. انتقال ناشناخته بی‌صدا تغییر نکند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R045", "PROPOSED", "NOT RUN"], ["N074", "تونل و پراکسی", "سازگاری sing-box و Xray", "P1", "شرح تکمیلی R045", "برای هر فیلد تبدیل‌شده نتیجهٔ حفظ، فقدان یا تفاوت معنا ثبت شود. پروفایل ناسازگار خودکار فعال نشود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R045", "PROPOSED", "NOT RUN"], ["N075", "تونل و پراکسی", "IPsec و IKEv2", "P1", "شرح تکمیلی R052", "ارتباط سایت‌به‌سایت از کلاینت اینترنت جدا باشد. هم‌پوشانی شبکه‌ها گزارش شود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R052", "PROPOSED", "NOT RUN"], ["N076", "تونل و پراکسی", "افزونه‌های Hysteria 2 و TUIC", "P2", "شرح تکمیلی R055", "پشتیبانی با هسته دارای نسخه مشخص و سنجش مستقل UDP بررسی شود. پیش‌فرض خاموش باشد.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R055", "PROPOSED", "NOT RUN"], ["N077", "تونل و پراکسی", "شبکه خصوصی Tailscale یا ZeroTier", "P2", "شرح تکمیلی R055", "مسیر زیرشبکه با خروج کل اینترنت اشتباه نشود. انتشار مسیر مدیریت نیازمند انتخاب صریح باشد.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R055", "PROPOSED", "NOT RUN"], ["N078", "تونل و پراکسی", "HTTP CONNECT و SOCKS5", "P2", "شرح تکمیلی R055", "سطح پوشش برنامه‌ها، احراز و پشتیبانی UDP مستقل گزارش شوند. پراکسی به عنوان تونل سراسری نمایش داده نشود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R055", "PROPOSED", "NOT RUN"], ["N079", "تونل و پراکسی", "چند تونل فعال هم‌زمان", "P0", "شرح تکمیلی R057", "تلویزیون روی تونل A، لپ‌تاپ روی B و گوشی مستقیم همزمان کار کنند. قطع A بر B اثر نگذارد.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R057", "PROPOSED", "NOT RUN"], ["N080", "تونل و پراکسی", "اتصال تونل به WAN خاص", "P0", "شرح تکمیلی R057", "تونل فیبر با قطع فیبر بدون اجازه روی 5G برقرار نشود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R057", "PROPOSED", "NOT RUN"], ["N081", "تونل و پراکسی", "قطع امن هنگام شروع و خرابی", "P0", "شرح تکمیلی R059", "پیش از آماده شدن هسته، حین تعویض و بعد از خرابی، هیچ خروجی مستقیم غیرمجاز در IPv4 و IPv6 رخ ندهد.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R059", "PROPOSED", "NOT RUN"], ["N082", "تونل و پراکسی", "DNS با خروجی متناظر", "P0", "شرح تکمیلی R060", "خرابی حل‌کننده تونل به استفاده خودکار از DNS اپراتور منجر نشود. دامنه داخلی جدا بماند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R060", "PROPOSED", "NOT RUN"], ["N083", "تونل و پراکسی", "سنجش کیفیت مقصد واقعی", "P1", "شرح تکمیلی R056", "وجود اتصال به سرور برای سلامت سرویس کافی نباشد. تأخیر، خطا، زمان آخرین نمونه و مسیر مبنا گزارش شوند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R056", "PROPOSED", "NOT RUN"], ["N084", "تونل و پراکسی", "اعتبارسنجی اشتراک و بازگشت", "P1", "شرح تکمیلی R054", "ورودی خالی، خراب یا ناقص هیچ‌گاه مجموعه سالم را پاک نکند. تغییر node بر قوانین جاری پیش‌نمایش شود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R054", "PROPOSED", "NOT RUN"], ["N085", "تونل و پراکسی", "حفاظت از اطلاعات پروفایل", "P0", "شرح تکمیلی R053", "گزارش و خروجی تشخیصی فاقد توکن، کلید، UUID کاربر و لینک خصوصی باشند.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R053", "PROPOSED", "NOT RUN"], ["N086", "تونل و پراکسی", "دسترسی محلی در قطع تونل", "P1", "شرح تکمیلی R062", "چاپگر و NAS مجاز بدون اینترنت قابل دسترس بمانند و هیچ استثنای کلی برای شبکه مهمان ایجاد نشود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R062", "PROPOSED", "NOT RUN"], ["N087", "تونل و پراکسی", "تغییر نود بدون پرش مکرر", "P1", "شرح تکمیلی R055", "نوسان جزئی RTT نود فعلی را تغییر ندهد. نود ناسالم تنها به جایگزین مجاز منتقل شود.", "S11 S30 S31 S32 S33 S34 S35 S36 S37 S38 S39 S40 S41 S42", "R055", "PROPOSED", "NOT RUN"], ["N088", "وای‌فای و دسترسی", "تنظیم مستقل رادیوها", "P1", "شرح تکمیلی B05", "باند، پهنای کانال، توان مجاز منطقه و کانال خودکار به ازای هر رادیو با محدودیت درایور اعمال شوند.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N089", "وای‌فای و دسترسی", "چند SSID و نگاشت به VLAN", "P1", "شرح تکمیلی B05", "شبکه خانه، مهمان و IoT همزمان، با سیاست و سطح دسترسی جدا تعریف شوند.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N090", "وای‌فای و دسترسی", "WPA2 و WPA3 و PMF", "P1", "شرح تکمیلی B05", "حالت انتخابی با کلاینت قدیمی بررسی شود. شبکه اصلی به دلیل ناسازگاری یک مهمان به سطح ضعیف تغییر نکند.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N091", "وای‌فای و دسترسی", "PPSK یا RADIUS و 802.1X", "P2", "شرح تکمیلی B05", "دو اعتبار مستقل روی یک SSID به دو VLAN مورد انتظار نگاشت شوند. در حالت ناسازگار گزینه غیرفعال بماند.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N092", "وای‌فای و دسترسی", "رومینگ 802.11k/v/r و هدایت باند", "P2", "شرح تکمیلی B05", "با دو AP سازگار زمان انتقال و افت تماس ثبت و نقش تصمیم کلاینت اعلام شود.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N093", "وای‌فای و دسترسی", "Mesh و مسیر ارتباط APها", "P2", "شرح تکمیلی B05", "ارتباط سیمی و بی‌سیم، ظرفیت و خرابی backhaul سنجیده و تفاوت اکوسیستم‌ها گزارش شود.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N094", "وای‌فای و دسترسی", "کیفیت وای‌فای هر دستگاه", "P1", "شرح تکمیلی B05", "RSSI، نرخ PHY، retry و اشغال کانال از توان عبور اینترنت و داده سلولی جدا باشند.", "S03 S28 S43 S44 S45", "B05", "PROPOSED", "NOT RUN"], ["N095", "وای‌فای و دسترسی", "میهمان زمان‌دار", "P1", "شرح تکمیلی R073", "دعوت منقضی شود و مهمان به مدیریت، همسایه‌ها و IoT دسترسی نداشته باشد.", "S03 S28 S43 S44 S45", "R073", "PROPOSED", "NOT RUN"], ["N096", "وای‌فای و دسترسی", "تفکیک واقعی IoT", "P1", "شرح تکمیلی R074", "ارتباط IPv4، IPv6 و لایه دو برای هر جفت شبکه آزموده شود. فقط خدمات مجاز مشترک باشند.", "S03 S28 S43 S44 S45", "R074", "PROPOSED", "NOT RUN"], ["N097", "وای‌فای و دسترسی", "پرتال و سهمیه میهمان", "P1", "شرح تکمیلی R073", "اتمام دوره دسترسی، تغییر MAC و سقف گروه با حالت بدون پرتال مقایسه شوند.", "S03 S28 S43 S44 S45", "R073", "PROPOSED", "NOT RUN"], ["N098", "امنیت، مدیریت و پایش", "نقش‌های مدیریتی", "P0", "شرح تکمیلی R076", "مالک، پشتیبان، کاربر محدود و مشاهده‌گر با حداقل مجوز جدا باشند. مشاهده آمار مجوز خواندن راز ندهد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R076", "PROPOSED", "NOT RUN"], ["N099", "امنیت، مدیریت و پایش", "مدیریت محلی و MFA", "P0", "شرح تکمیلی R076", "نشست منقضی نیاز به احراز تازه داشته باشد. مدیریت WAN پیش‌فرض خاموش و شبکه مدیریت مستقل بماند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R076", "PROPOSED", "NOT RUN"], ["N100", "امنیت، مدیریت و پایش", "کنترل دسترسی خدمات", "P0", "شرح تکمیلی R063", "پنل محلی، API، SSH مجاز و سرویس‌های دیگر فقط در ناحیه تعیین‌شده در مدل فعال باشند. Telnet پیش‌فرض خاموش بماند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R063", "PROPOSED", "NOT RUN"], ["N101", "امنیت، مدیریت و پایش", "UPnP، PCP و NAT-PMP انتخابی", "P1", "شرح تکمیلی R065", "نگاشت پویا فقط در گروه مجاز و با انقضا فعال باشد. دسترسی مدیریت مبنای نگاشت خودکار نشود.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R065", "PROPOSED", "NOT RUN"], ["N102", "امنیت، مدیریت و پایش", "اعتبارسنجی DNSSEC و Split DNS", "P1", "شرح تکمیلی R068", "پاسخ نامعتبر وضعیت مشخص داشته باشد. شکست DNSSEC سرویس نام داخلی را به بیرون منتقل نکند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R068", "PROPOSED", "NOT RUN"], ["N103", "امنیت، مدیریت و پایش", "سیاست مسدودسازی و استثناها", "P1", "شرح تکمیلی R071", "تغییر فهرست قبل از اعمال خلاصه شود و خطای مسدودسازی برای یک گروه قابل اصلاح باشد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R071", "PROPOSED", "NOT RUN"], ["N104", "امنیت، مدیریت و پایش", "پایش امنیتی اختیاری", "P2", "شرح تکمیلی R063", "اثر هزینه پایش روی سرعت، حافظه و حریم خصوصی سنجیده شود. ثبت محتوای کاربران پیش‌فرض خاموش بماند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R063", "PROPOSED", "NOT RUN"], ["N105", "امنیت، مدیریت و پایش", "ثبت تغییر و بازگشت", "P0", "شرح تکمیلی R090", "چه کسی چه سیاستی را چه زمانی عوض کرد، بدون اطلاعات محرمانه قابل مشاهده باشد. بازگشت قابل آزمون باشد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R090", "PROPOSED", "NOT RUN"], ["N106", "امنیت، مدیریت و پایش", "پیش‌نمایش و تأیید تغییر حساس", "P0", "شرح تکمیلی B06", "تغییری که راه مدیریت را می‌بندد در آزمایش بدون تأیید محلی، پس از مهلت به نسل سالم بازگردد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "B06", "PROPOSED", "NOT RUN"], ["N107", "امنیت، مدیریت و پایش", "سازگاری نسخه تنظیمات", "P0", "شرح تکمیلی R103", "فایل ساختگی با مدل اشتباه، نسخه ناسازگار یا سلامت نامعلوم رد شود. بازیابی واقعی اجرا نشود.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R103", "PROPOSED", "NOT RUN"], ["N108", "امنیت، مدیریت و پایش", "اعتبار به‌روزرسانی و بازیابی", "P0", "شرح تکمیلی R104", "تصویر نامعتبر یا ناشناخته در شبیه‌ساز رد شود. A/B تنها با شاهد سخت‌افزاری قابل نمایش باشد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R104", "PROPOSED", "NOT RUN"], ["N109", "امنیت، مدیریت و پایش", "مدرک بازیابی کامل کارخانه", "P0", "شرح تکمیلی B07", "بدون سند دقیق SKU، روش مستقل، نسخه سازگار و حفظ کالیبراسیون، نصب همچنان مسدود باشد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "B07", "PROPOSED", "NOT RUN"], ["N110", "امنیت، مدیریت و پایش", "تاریخچه پایدار و محدود", "P1", "شرح تکمیلی R081", "خاموشی یا تغییر ساعت، مصرف را دوبار نشمارد. سقف ذخیره و دفعات نوشتن رعایت شود.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R081", "PROPOSED", "NOT RUN"], ["N111", "امنیت، مدیریت و پایش", "هشدارهای قابل تنظیم", "P1", "شرح تکمیلی R091", "خرابی اینترنت، سهمیه، افت سیگنال و دما تجمیع شوند. ارسال بیرونی فقط با انتخاب کاربر انجام شود.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R091", "PROPOSED", "NOT RUN"], ["N112", "امنیت، مدیریت و پایش", "خط زمانی علت قطع", "P1", "شرح تکمیلی R102", "قطع برق، نبود حامل، اختلال PPP، DNS، VPN و کیفیت بد به یک خطای مبهم تبدیل نشوند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R102", "PROPOSED", "NOT RUN"], ["N113", "امنیت، مدیریت و پایش", "نقشه زنده جریان", "P1", "شرح تکمیلی R095", "برای هر دستگاه، لینک، تونل، قانون، مصرف و زمان آخرین مشاهده در یک نما قابل پیگیری باشند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R095", "PROPOSED", "NOT RUN"], ["N114", "امنیت، مدیریت و پایش", "دسترس‌پذیری و جست‌وجو", "P1", "شرح تکمیلی R092", "فارسی و انگلیسی، جهت اعداد، ناوبری صفحه‌کلید، حالت تیره و جست‌وجوی تنظیمات در موبایل آزمایش شوند.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R092", "PROPOSED", "NOT RUN"], ["N115", "امنیت، مدیریت و پایش", "API نسخه‌دار و خروجی سنجه", "P2", "شرح تکمیلی R102", "خروجی JSON، Prometheus یا syslog در شبکه مجاز داده ناشناس بدهد و سطح مشاهده از کنترل جدا باشد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R102", "PROPOSED", "NOT RUN"], ["N116", "امنیت، مدیریت و پایش", "مدیریت چند سازنده", "P2", "شرح تکمیلی R016", "برای هر دستگاه فقط رابط مدیریت رسمی پشتیبانی‌شده در نظر گرفته شود. USP/TR-369 به خودی خود نشانه دسترسی نیست.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R016", "PROPOSED", "NOT RUN"], ["N117", "امنیت، مدیریت و پایش", "خدمات جانبی ماژولار", "P2", "شرح تکمیلی R095", "NAS، چاپگر، Wake-on-LAN و خودکارسازی فقط در بودجه منابع فعال شوند. خرابی افزونه مسیر اصلی را از کار نیندازد.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "R095", "PROPOSED", "NOT RUN"], ["N118", "امنیت، مدیریت و پایش", "افزونگی روتر اصلی", "P2", "شرح تکمیلی B10", "در طرح دو روتر، خرابی خود گره و خرابی یک WAN جدا سنجیده شوند. وضعیت نشست‌های همگام‌نشده اعلام شود.", "S23 S24 S27 S29 S30 S44 S47 S48 S49", "B10", "PROPOSED", "NOT RUN"]];
+function add(el,tag,t){let u=document.createElement(tag);u.textContent=t;el.append(u);return u}
+all('nav button').forEach((b,i)=>b.onclick=()=>{all('section').forEach((s,j)=>s.hidden=i!==j);all('nav button').forEach((v,j)=>v.setAttribute('aria-pressed',String(i===j)))});
+all('#paper h2').forEach((h,i)=>{h.id='sec'+i;add($('#contents'),'a',h.textContent).href='#'+h.id});
+for(const [id,n] of [['#family',1],['#prio',3]])for(let text of [...new Set(data.map(r=>r[n]))].sort())add($(id),'option',text);
+const norm=s=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]/g,'');
+function draw(){let rows=data.filter(r=>(!$('#family').value||r[1]===$('#family').value)&&(!$('#prio').value||r[3]===$('#prio').value)&&norm(r.join(' ')).includes(norm($('#q').value))&&({'':true,old:!r[7],new:!!r[7],part:r[8]==='PASS_PARTIAL'})[$('#type').value]);
+$('#count').textContent=rows.length.toLocaleString('fa-IR')+' ردیف';$('#results').replaceChildren();for(const r of rows){let a=add($('#results'),'article','');add(a,'b',r[0]+' • '+r[3]);add(a,'strong',r[2]);add(a,'p',r[5]);add(a,'small',[r[1],r[4],r[6],r[8]].join('  /  '))}}
+all('select,#q').forEach(v=>v.oninput=draw);draw();
+const names=['فیبر','سلولی','DSL','خروجی تا کاربر','توان پردازش روتر','ظرفیت همتا','ظرفیت مقصد'],defaults=[1000,300,16,1000,1600,2000,2000],fmt=n=>n.toLocaleString('fa-IR',{maximumFractionDigits:2});
+function calc(){let a=all('#rates input').map(x=>x.valueAsNumber),m=['مجموع خط‌ها',...names.slice(3)];for(let id of ['#out','#desc','#cost','#single'])$(id).textContent='';$('#fill').style.width='0%';
+if(a.some(n=>!Number.isFinite(n)||n<0||n>1000000)){$('#out').textContent='برای هر خانه عددی بین صفر و یک میلیون وارد کن.';return}
+let sum=a[0]+a[1]+a[2],limits=[sum,...a.slice(3)],cap=Math.min(...limits),single=Math.min(Math.max(...a.slice(0,3)),a[3],a[4],a[6]);$('#out').textContent='سقف خام با همتا '+fmt(cap)+' مگابیت بر ثانیه';$('#fill').style.width=(sum?100*cap/sum:0)+'%';$('#desc').textContent='جمع ورودی‌ها '+fmt(sum)+' مگابیت بر ثانیه. محدودکننده‌ها '+m.filter((v,i)=>limits[i]===cap).join('، ')+' هستند.';$('#single').textContent='حد بالای یک اتصال مستقیم بدون تجمیع '+fmt(single)+' مگابیت بر ثانیه است.';$('#cost').textContent='در صورت استفاده کامل از ظرفیت سیم‌کارت به‌تنهایی، در ده دقیقه حدود '+fmt(a[1]*.075)+' گیگابایت داده عبور می‌کند.'}
+names.forEach((v,i)=>{let x=add(add($('#rates'),'label',v),'input','');x.type='number';x.min=0;x.max=1000000;x.step='any';x.dir='ltr';x.oninput=calc});
+$('#reset').onclick=()=>{all('#rates input').forEach((v,i)=>v.value=defaults[i]);calc()};$('#reset').click()
+</script></html>

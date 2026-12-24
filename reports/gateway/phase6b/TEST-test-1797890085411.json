@@ -1,0 +1,108 @@
+{
+  "source": "isolated-linux-namespaces",
+  "results": [
+    {
+      "name": "auth",
+      "status": "PASS",
+      "evidence": "unauthenticated rejected"
+    },
+    {
+      "name": "service",
+      "status": "PASS",
+      "evidence": "f7120beb-81e2-4279-996b-5cac91a0cc42"
+    },
+    {
+      "name": "config_commit",
+      "status": "PASS",
+      "evidence": 1
+    },
+    {
+      "name": "primary",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "d5h 10.101.1.1"
+      }
+    },
+    {
+      "name": "validation_conflict",
+      "status": "PASS",
+      "evidence": {
+        "error": "INVALID_WEIGHTS"
+      }
+    },
+    {
+      "name": "failover",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "fiber 10.102.1.1"
+      }
+    },
+    {
+      "name": "failback",
+      "status": "PASS",
+      "evidence": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "qos",
+      "status": "PASS",
+      "evidence": {
+        "baseline": {
+          "bytes": 1310720,
+          "bps": 5240042.516977057,
+          "scope": "isolated LAN download"
+        },
+        "capped": {
+          "bytes": 131072,
+          "bps": 523968.6411132415,
+          "scope": "isolated LAN download"
+        }
+      }
+    },
+    {
+      "name": "wireguard",
+      "status": "PASS",
+      "evidence": {
+        "status": "PASS",
+        "rxEncryptedBytes": 188,
+        "txEncryptedBytes": 228,
+        "handshake": true,
+        "underlayUdpObserved": true,
+        "clientTunnelReply": true,
+        "killSwitch": true,
+        "dnsLeakBlocked": true,
+        "ipv6LeakBlocked": true
+      }
+    },
+    {
+      "name": "xray",
+      "status": "FAIL",
+      "evidence": {
+        "status": "FAIL",
+        "error": "AssertionError"
+      }
+    },
+    {
+      "name": "quota",
+      "status": "PASS",
+      "evidence": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "quota_reset",
+      "status": "PASS",
+      "evidence": 7
+    }
+  ],
+  "log": "D:\\HomeNet OS\\reports\\gateway\\phase6b\\operational-1797890045152.serial.log"
+}

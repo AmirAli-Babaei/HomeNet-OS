@@ -1,0 +1,286 @@
+✔ ten synthetic flow records, not an actual network test (3.3741ms)
+✔ one unauthorized received packet fails (0.3369ms)
+✔ unauthorized egress fails even if the sink lost it (0.2291ms)
+✔ missing ingress count is not proof of denial (0.1905ms)
+✔ unchanged count across C01 and C02 is not proof (0.2348ms)
+✔ no positive post-cutoff control invalidates C02 (1.6648ms)
+✔ duplicated packet is not counted twice (0.1795ms)
+✔ missing family, bad route, absent counters or cleanup rejected (8.9182ms)
+✔ extra unmount, missing power down and panic are not accepted (1.0794ms)
+✔ historical R2 shutdown failure is retained, no automatic approval (9.9817ms)
+✔ checksum and filename (2.0462ms)
+✔ network absent, no shared directory, two read-only drives (0.4367ms)
+✔ autostart medium (7.1697ms)
+✔ exit code, no stale log and no incomplete success (0.4639ms)
+✔ task separation (0.5969ms)
+✔ checksum and filename (2.4959ms)
+✔ network absent, no shared directory, two read-only drives (0.5141ms)
+✔ autostart medium (7.7091ms)
+✔ exit code, no stale log and no incomplete success (0.4458ms)
+✔ task separation (0.6317ms)
+✔ matching nft names and unchanged hook, precheck before commit and readback (0.6425ms)
+✔ clean shutdown, ANSI unmount failure and missing power-off are distinct (1.1149ms)
+✔ QEMU exit zero never rescues guest failure, duplicate or reordered markers (0.2148ms)
+✔ read-only media, copytoram, HTB adjustment and no installer (0.8606ms)
+✔ byte counters retain unsigned 64-bit precision and missing values stay unknown (3.392ms)
+✔ resets and replaced links are not interpreted as consumption (0.6543ms)
+✔ strict schema and no duplicate names (0.2859ms)
+✔ OpenWrt logical interfaces and routes, no raw addresses or guesses (0.6382ms)
+PASS capacity model, including 64 invariant cases
+✔ lab\d5h-ui-6ce9\capacity.test.js (250.0436ms)
+✔ X05 cold sync at 0 does not imply PPP readiness before 8 (5.4299ms)
+✔ X06 two consecutive losses retain DSL (0.8023ms)
+✔ X07 quorum, transitions and inclusive recovery time (0.402ms)
+✔ X08 healthy established fiber and new flow at 36 and 38 (0.3982ms)
+✔ X09 symbolic routes (0.2636ms)
+✔ X10 symbolic routes (0.1638ms)
+✔ X12 symbolic routes (0.1529ms)
+✔ X13 symbolic routes (0.1497ms)
+✔ X16 10,000 independent SHA-256 references, allocation and synthetic byte shares (171.4976ms)
+✔ UTF-8, block padding boundaries and sums exceeding Number safe integer range (2.9954ms)
+✔ weights never promote lower priority paths. Carrier and failed members filter immediately (11.4345ms)
+✔ sticky flow, exclusive expiry, generation change, lost path and fresh retry (0.6669ms)
+✔ T13 untagged sessions and affinity apply only to legacy generation 7 (0.2987ms)
+✔ weight change within a group preserves a current session but rejects stale generation (0.2357ms)
+✔ mandatory DNS and tunnel are checked before established sessions (0.2859ms)
+✔ revoked cost permission interrupts cellular session (0.2162ms)
+✔ explicit deny wins. Equal-ranked conflicts and identical actions are order independent (0.7417ms)
+✔ numeric rank, specificity, symbolic realm depth, client, transport and service (0.4714ms)
+✔ group VPN policy and global tunnel requirement override direct preference (0.2886ms)
+✔ failed recovery resets stability even after five successes (0.1802ms)
+✔ malformed paths, weights, flags, session, rule, clock, and response counts fail closed (2.0032ms)
+PASS T01–T16 16/16, sensitivity 16/16, 15 decisions changed
+PASS negative control rejected the deliberately wrong T01 expectation deny
+PASS GRID 64/64 unique rows
+PASS game 8192/8192, counts match {"fiber":1344,"dsl":384,"cell":84,"vpn@fiber":0,"vpn@dsl":0,"deny":6380}
+PASS download-A 8192/8192, counts match {"fiber":1536,"dsl":192,"cell":84,"vpn@fiber":0,"vpn@dsl":0,"deny":6380}
+PASS download-B 8192/8192, counts match {"fiber":1536,"dsl":180,"cell":96,"vpn@fiber":0,"vpn@dsl":0,"deny":6380}
+PASS vpn-required 8192/8192, counts match {"fiber":0,"dsl":0,"cell":0,"vpn@fiber":640,"vpn@dsl":80,"deny":7472}
+PASS X16 10000/10000, flows {"fiber":7493,"dsl":2507} bytes 7493000 22563000
+SIMULATED action comparisons only, firstMismatch=null, failures=0, skipped=0, hardware=NOT RUN
+✔ lab\d5h-ui-6ce9\regression.test.js (897.0794ms)
+{"rows":[["base","{}",80,100,100,25,132,13,3],["R083-high-rtt","{\"rtt\":450}",80,100,100,465,132,13,3],["R085-jitter","{\"jitter\":95}",80,100,100,115,132,13,3],["R084-loss","{\"loss\":25}",60,80,80,25,132,12,4],["rate-drop","{\"degradation\":50}",40,60,60,35,132,11,5],["queue","{\"queue\":1000}",80,100,100,115,132,13,3],["link-down","{\"up\":false}",20,20,20,null,132,0,16]],"decisions":[["cold-6","{\"cold\":true,\"second\":6}","fiber","fiber","اولین مسیر مجاز بر پایهٔ اولویت."],["cold-8","{\"cold\":true,\"second\":8}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["recover-8","{\"second\":8}","fiber","fiber","اولین مسیر مجاز بر پایهٔ اولویت."],["recover-38","{\"second\":38}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["existing-38","{\"session\":true}","fiber","fiber","مسیر نشست معتبر حفظ شد."],["new-policy","{\"session\":true,\"changed\":true}","interrupt","interrupt","نسل سیاست تغییر کرده است. اتصال تازه لازم است."],["new-user-block","{\"restricted\":true}","deny","deny","منع صریح عبور."],["vpn-drop","{\"vpn\":true,\"tunnel\":false}","deny","deny","تونل اجباری قطع است."],["dns-required","{\"dns\":true,\"resolver\":false}","deny","deny","DNS اجباری در دسترس نیست."],["dns-optional","{\"resolver\":false}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["download-A","{\"profile\":\"A\",\"fiber\":false,\"permit\":true}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["download-B","{\"profile\":\"B\",\"fiber\":false,\"permit\":true}","cell","cell","اولین مسیر مجاز بر پایهٔ اولویت."],["budget-zero","{\"profile\":\"B\",\"fiber\":false,\"permit\":true,\"quota\":false}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["bad-meter","{\"profile\":\"B\",\"fiber\":false,\"permit\":true,\"counter\":false}","dsl","dsl","اولین مسیر مجاز بر پایهٔ اولویت."],["no-consent","{\"fiber\":false,\"dsl\":false}","deny","deny","مسیر سالم و مجازی باقی نمانده است."],["total-loss","{\"fiber\":false,\"dsl\":false,\"cell\":false}","deny","deny","مسیر سالم و مجازی باقی نمانده است."]]}
+✔ lab\d5h-ui-6ce9\scenarios.test.js (233.6422ms)
+✔ X16 dashboard input, independent SHA-256 reference (211.045ms)
+✔ availability mask 0 and return (0.3551ms)
+✔ availability mask 1 and return (0.3139ms)
+✔ availability mask 2 and return (0.239ms)
+✔ availability mask 3 and return (0.1543ms)
+✔ availability mask 4 and return (0.2073ms)
+✔ availability mask 5 and return (0.2825ms)
+✔ availability mask 6 and return (0.1088ms)
+✔ availability mask 7 and return (0.1786ms)
+✔ independent priorities, consent and counter (0.4799ms)
+✔ cold sync vs recovery and surviving session (0.4689ms)
+✔ new user policy, generation, no tunnel or DNS fallback (0.3628ms)
+✔ weighted deterministic failover and bad settings (0.4535ms)
+20 timeline rows matched, including three profiles and health.
+✔ lab\d5h-ui-6ce9\timeline.test.js (229.0802ms)
+{"id":"C01","pass":true,"result":"DSL only, v4/v6","applied":false}
+{"id":"C02","pass":true,"result":{"FIBER":0,"DSL":0,"CELLULAR":0},"applied":false}
+{"id":"C03","pass":true,"result":[[0,"FIBER"],[29,"FIBER"],[30,"DSL"]],"applied":false}
+{"id":"C04","pass":true,"result":[[100,12,0,1,"DSL","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"],[101,13,0,1,"DSL","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"],[102,35,5,21,"FIBER","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"]],"applied":false}
+{"id":"C05","pass":true,"result":["DSL","FIBER"],"applied":false}
+{"id":"C06","pass":true,"result":"unknown label, hard VPN preserved","applied":false}
+{"id":"C07","pass":true,"result":{"flows":{"FIBER":7493,"DSL":2507},"bytes":{"FIBER":7493000,"DSL":22563000}},"applied":false}
+{"id":"C08","pass":true,"result":"FIBER","applied":false}
+{"id":"C09","pass":true,"result":{"single":1000,"multi":1300,"bound":1300,"estimate":1194.245,"redundancy":285,"contributions":{"FIBER":918.65,"CELLULAR":275.59499999999997},"bottleneck":"مسیرها","penalty":3.3000000000000003,"measured":null},"applied":false}
+{"id":"C10","pass":true,"result":[[120,1194.245,1125.18],[140,1194.245,1100.1760000000002],[130,1194.245,1112.678],[110,1194.245,1137.682],[180,1194.245,1050.168]],"applied":false}
+{"id":"C11","pass":true,"result":["DENY","q"],"applied":false}
+{"id":"C12","pass":true,"result":{"healthy":["DSL","CELLULAR"],"applied":false,"peer":"p","wan":"DSL","pauseMs":3040,"firstMs":4040,"survived":true,"reconnect":false,"measured":null,"decision":"PEER"},"applied":false}
+{"id":"C13","pass":true,"result":{"wan":"DSL","session":"RECONNECT","externalAddress":"UNKNOWN"},"applied":false}
+{"id":"C14","pass":true,"result":[null,null,null,null,null,null,null,null,"DSL"],"applied":false}
+{"id":"C15","pass":true,"result":[[3,"DSL"],[39,"FIBER"]],"applied":false}
+{"id":"C16","pass":true,"result":{"down":20,"up":5},"applied":false}
+{"id":"C17","pass":true,"result":[{"down":10,"up":2.5},{"down":10,"up":2.5}],"applied":false}
+{"id":"C18","pass":true,"result":[{"down":20,"up":5},{"down":20,"up":5}],"applied":false}
+{"id":"C19","pass":true,"result":"blocked T1 failure or DNS, phone unaffected","applied":false}
+{"id":"C20","pass":true,"result":"T3","applied":false}
+{"id":"C21","pass":true,"result":"no charge without explicit tunnel WAN","applied":false}
+{"id":"C22","pass":true,"result":"print exception only","applied":false}
+{"id":"C23","pass":true,"result":"no cellular allocation, no active probes","applied":false}
+{"id":"C24","pass":true,"result":[5,0],"applied":false}
+{"id":"C25","pass":true,"result":"زمان نامعتبر است. سهمیهٔ جدیدی اعطا نشد.","applied":false}
+{"id":"C26","pass":true,"result":"الزام خروج مستقیم یا تونل دستگاه با گروه سازگار نیست.","applied":false}
+{"id":"C27","pass":true,"result":"v4 tunneled, v6 blocked","applied":false}
+{"id":"C28","pass":true,"result":"unknown identity isolated","applied":false}
+{"id":"C29","pass":true,"result":"defaults preserved, invalid inputs rejected","applied":false}
+{"id":"C30","pass":true,"result":"metadata only, no installation","applied":false}
+✔ lab\d5h-ui-v3-a31f\cases.test.js (1030.2076ms)
+PASS R034 R036 prefix precedence, transport, explicit deny, mandatory VPN and untrusted labels
+✔ lab\d5h-ui-v3-a31f\classifier.test.js (230.7012ms)
+PASS C29 defaults and invalid patches
+✔ lab\d5h-ui-v3-a31f\compat.test.js (207.765ms)
+✔ shared ceiling in state survives simultaneous looser per-member overrides (8.5022ms)
+✔ N062 equal hosts despite forty flows versus one (11.4636ms)
+✔ N063 constrained minimum and graceful overload, residual priority (1.2856ms)
+✔ N064 burst exhausted across windows, no rate above maximum (1.5939ms)
+✔ N068 N069 quota constrains both directions, no reset, schedule across midnight (1.8737ms)
+✔ allocation invariants under asymmetric capacity, shared bottlenecks and quotas (10.4467ms)
+✔ C23 denied WAN cannot reappear in plan, independent check for every mode (162.7548ms)
+✔ capacity: seven unique combinations, limiting stages, no double-counting or fabricated rates (11.1133ms)
+✔ negative controls reject malformed allocation, capacity, and forged allow (9.1995ms)
+✔ N038 separate status values, PPP before Internet, tunnel independent (2.2783ms)
+✔ C14 C15 N039 quorum, interrupted recovery and inclusive 30 seconds (11.19ms)
+✔ C01 C02 C03 N042 strict vs limited backup, retained session and generation change (2.7539ms)
+✔ C04 C05 C06 label ranking, degraded path, unknown label and hard constraints (1.1955ms)
+✔ C07 C08 equal, weighted, dynamic distributions within best priority tier (438.6215ms)
+✔ Each remaining selector distinguishes its score or preference (3.377ms)
+✔ C19 C20 C21 C22 C27 tunnel outage, DNS, IPv6, permitted WAN and local isolation (2.6482ms)
+✔ N081 N082 specific, group failover, preferred direct and private destination (0.9602ms)
+✔ C23 C24 C25 quota, permission, counters and clock override previous path (5.4278ms)
+✔ C26 N032 conflict rejected, last good state preserved, successful snapshot isolated (2.7667ms)
+✔ C28 N034 unknown identity, overnight interval, explicit block and IPv6 opt-out (2.1488ms)
+✔ Invalid fields never produce a route or replace the last valid model (2.3342ms)
+✔ N040 quality deadband retains only eligible fresh-flow incumbents (0.9051ms)
+✔ Stale/future samples, full utilization and total loss recheck before retention (1.1231ms)
+✔ Accessors, undeclared data, missing fields and incompatible guarantees rejected (2.3336ms)
+✔ Group ceilings, pinned tunnel mismatch and incompatible group cross-product (1.0761ms)
+✔ C26 REQUIRED tunnel group intersects a pinned tunnel in either direction (1.7386ms)
+PASS isolated draft, expiry, stale changes, candidate schema only
+✔ lab\d5h-ui-v3-a31f\preview.test.js (202.1318ms)
+{"eventLog":[[101,"HEALTHY","DEGRADED","MISSED"],[103,"DEGRADED","DOWN","MISSED"],[104,"DOWN","RECOVERING","QUORUM"],[134,"RECOVERING","HEALTHY","QUORUM"]],"ttlSeconds":10,"applied":false}
+{"simulatedWarmFailoverMs":{"min":2084,"p95":2980,"max":3012},"applied":false}
+✔ lab\d5h-ui-v3-a31f\replay.test.js (254.9711ms)
+✔ A03 valid upper boundaries survive proposal, allocation and capacity (23.5529ms)
+✔ A03 reject malformed values before adoption and retain the good snapshot (71.0928ms)
+✔ A03 capacity options, demand, overrides and duration enforce numeric domains (9.1845ms)
+✔ A04 direct rates remain independent of peer and compatibility across all link sets (1.3031ms)
+✔ A04 destination applies to both directions and eligible paths are directional (2.0536ms)
+{"id":"C01","pass":true,"result":"DSL only, v4/v6","applied":false}
+{"id":"C02","pass":true,"result":{"FIBER":0,"DSL":0,"CELLULAR":0},"applied":false}
+{"id":"C03","pass":true,"result":[[0,"FIBER"],[29,"FIBER"],[30,"DSL"]],"applied":false}
+{"id":"C04","pass":true,"result":[[100,12,0,1,"DSL","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"],[101,13,0,1,"DSL","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"],[102,35,5,21,"FIBER","امتیاز بازی بر اساس تأخیر، نوسان و اتلاف • خروج مستقیم"]],"applied":false}
+{"id":"C05","pass":true,"result":["DSL","FIBER"],"applied":false}
+{"id":"C06","pass":true,"result":"unknown label, hard VPN preserved","applied":false}
+{"id":"C07","pass":true,"result":{"flows":{"FIBER":7493,"DSL":2507},"bytes":{"FIBER":7493000,"DSL":22563000}},"applied":false}
+{"id":"C08","pass":true,"result":"FIBER","applied":false}
+{"id":"C09","pass":true,"result":{"single":1000,"multi":1300,"viaPeerSingle":1000,"viaPeerMulti":1300,"directBottleneck":"مسیرها","bound":1300,"estimate":1194.245,"redundancy":285,"contributions":{"FIBER":918.65,"CELLULAR":275.59499999999997},"bottleneck":"مسیرها","penalty":3.3000000000000003,"measured":null},"applied":false}
+{"id":"C10","pass":true,"result":[[120,1194.245,1125.18],[140,1194.245,1100.1760000000002],[130,1194.245,1112.678],[110,1194.245,1137.682],[180,1194.245,1050.168]],"applied":false}
+{"id":"C11","pass":true,"result":["DENY","q"],"applied":false}
+{"id":"C12","pass":true,"result":{"healthy":["DSL","CELLULAR"],"applied":false,"peer":"p","wan":"DSL","pauseMs":3040,"firstMs":4040,"survived":true,"reconnect":false,"measured":null,"decision":"PEER"},"applied":false}
+{"id":"C13","pass":true,"result":{"wan":"DSL","session":"RECONNECT","externalAddress":"UNKNOWN"},"applied":false}
+{"id":"C14","pass":true,"result":[null,null,null,null,null,null,null,null,"DSL"],"applied":false}
+{"id":"C15","pass":true,"result":[[3,"DSL"],[39,"FIBER"]],"applied":false}
+{"id":"C16","pass":true,"result":{"down":20,"up":5},"applied":false}
+{"id":"C17","pass":true,"result":[{"down":10,"up":2.5},{"down":10,"up":2.5}],"applied":false}
+{"id":"C18","pass":true,"result":[{"down":20,"up":5},{"down":20,"up":5}],"applied":false}
+{"id":"C19","pass":true,"result":"blocked T1 failure or DNS, phone unaffected","applied":false}
+{"id":"C20","pass":true,"result":"T3","applied":false}
+{"id":"C21","pass":true,"result":"no charge without explicit tunnel WAN","applied":false}
+{"id":"C22","pass":true,"result":"print exception only","applied":false}
+{"id":"C23","pass":true,"result":"no cellular allocation, no active probes","applied":false}
+{"id":"C24","pass":true,"result":[5,0],"applied":false}
+{"id":"C25","pass":true,"result":"زمان نامعتبر است. سهمیهٔ جدیدی اعطا نشد.","applied":false}
+{"id":"C26","pass":true,"result":"الزام خروج مستقیم یا تونل دستگاه با گروه سازگار نیست.","applied":false}
+{"id":"C27","pass":true,"result":"v4 tunneled, v6 blocked","applied":false}
+{"id":"C28","pass":true,"result":"unknown identity isolated","applied":false}
+{"id":"C29","pass":true,"result":"defaults preserved, invalid inputs rejected","applied":false}
+{"id":"C30","pass":true,"result":"metadata only, no installation","applied":false}
+✔ lab\d5h-ui-v4-e41c\cases.test.js (1087.9467ms)
+PASS R034 R036 prefix precedence, transport, explicit deny, mandatory VPN and untrusted labels
+✔ lab\d5h-ui-v4-e41c\classifier.test.js (200.8366ms)
+✔ decimal rate cannot postpone fallback by a second, tiny debits accumulate at 1e12 MB (353.6153ms)
+✔ A05 deterministic half-open start, end, whole-hour stop, immutable preview (44.0264ms)
+✔ C25 one valid midnight and month transition, no grant on replay, rewind or clock failure (7.7613ms)
+✔ both directions, price per GB, local exception and no duplicate debit (2.9394ms)
+✔ expiry of health sample, sticky invalidation, shared rates and mandatory tunnel across fallback (44.8136ms)
+✔ malformed clocks, overflow and bad durations fail before advancing (1.2037ms)
+PASS C29 defaults and invalid patches
+✔ lab\d5h-ui-v4-e41c\compat.test.js (188.6965ms)
+✔ shared ceiling in state survives simultaneous looser per-member overrides (11.2413ms)
+✔ N062 equal hosts despite forty flows versus one (9.5749ms)
+✔ N063 constrained minimum and graceful overload, residual priority (1.3939ms)
+✔ N064 burst exhausted across windows, no rate above maximum (3.9537ms)
+✔ N068 N069 quota constrains both directions, no reset, schedule across midnight (2.7844ms)
+✔ allocation invariants under asymmetric capacity, shared bottlenecks and quotas (9.4086ms)
+✔ C23 denied WAN cannot reappear in plan, independent check for every mode (226.629ms)
+✔ capacity: seven unique combinations, limiting stages, no double-counting or fabricated rates (2.5402ms)
+✔ negative controls reject malformed allocation, capacity, and forged allow (11.5291ms)
+✔ N038 separate status values, PPP before Internet, tunnel independent (2.4527ms)
+✔ C14 C15 N039 quorum, interrupted recovery and inclusive 30 seconds (29.1215ms)
+✔ C01 C02 C03 N042 strict vs limited backup, retained session and generation change (2.8471ms)
+✔ C04 C05 C06 label ranking, degraded path, unknown label and hard constraints (1.4153ms)
+✔ C07 C08 equal, weighted, dynamic distributions within best priority tier (379.4025ms)
+✔ Each remaining selector distinguishes its score or preference (2.3629ms)
+✔ C19 C20 C21 C22 C27 tunnel outage, DNS, IPv6, permitted WAN and local isolation (2.348ms)
+✔ N081 N082 specific, group failover, preferred direct and private destination (0.9981ms)
+✔ C23 C24 C25 quota, permission, counters and clock override previous path (3.7963ms)
+✔ C26 N032 conflict rejected, last good state preserved, successful snapshot isolated (2.805ms)
+✔ C28 N034 unknown identity, overnight interval, explicit block and IPv6 opt-out (1.3052ms)
+✔ Invalid fields never produce a route or replace the last valid model (2.4323ms)
+✔ N040 quality deadband retains only eligible fresh-flow incumbents (1.247ms)
+✔ Stale/future samples, full utilization and total loss recheck before retention (1.0894ms)
+✔ Accessors, undeclared data, missing fields and incompatible guarantees rejected (2.2726ms)
+✔ Group ceilings, pinned tunnel mismatch and incompatible group cross-product (1.2846ms)
+✔ C26 REQUIRED tunnel group intersects a pinned tunnel in either direction (2.63ms)
+✔ A01 same-generation consumption rejects stale proposals, tickets and direct budget edits (38.7289ms)
+✔ A01 cap edits only restrict remaining MB, telemetry cannot edit policy (6.2902ms)
+✔ A02 both pre-begin and pending tickets fail after revocation, sticky route interrupted (5.0213ms)
+✔ one-use local confirmation, snapshot isolation, concurrent tickets and terminal expiry (6.8909ms)
+PASS isolated draft, expiry, stale changes, candidate schema only
+✔ lab\d5h-ui-v4-e41c\preview.test.js (246.243ms)
+{"eventLog":[[101,"HEALTHY","DEGRADED","MISSED"],[103,"DEGRADED","DOWN","MISSED"],[104,"DOWN","RECOVERING","QUORUM"],[134,"RECOVERING","HEALTHY","QUORUM"]],"ttlSeconds":10,"applied":false}
+{"simulatedWarmFailoverMs":{"min":2084,"p95":2980,"max":3012},"applied":false}
+✔ lab\d5h-ui-v4-e41c\replay.test.js (289.1195ms)
+✔ same data returned by browser preview compiles with verified V4 (17.4616ms)
+✔ edited decisions, unsupported targets and added settings are rejected (31.1282ms)
+✔ imported results must match both modes and their packet verdicts (10.5074ms)
+✔ authentication and discovery validate exact identity (4.3065ms)
+✔ session expiration fails closed and clears authentication (0.4327ms)
+✔ invalid envelopes and payloads rejected (0.7906ms)
+✔ timeout aborts and retries only GET (68.7665ms)
+✔ retry recovers transient connection failure (0.8139ms)
+✔ masked allowlist, network cellular and signal (3.5936ms)
+✔ catalog rejects all live calls and export actions before transport (1.238ms)
+✔ mock provenance and unsupported data remain explicit (0.8839ms)
+✔ clearing session invalidates in-flight login (0.3885ms)
+✔ real captured schemas normalize and preserve unavailable 5G readings (6.5522ms)
+✔ invalid path, response type, timestamp and identity rejected (1.0535ms)
+✔ session expiration and disconnection are distinct (1.1317ms)
+✔ capture freshness, mock separation and error (0.5382ms)
+✔ capture route rejects writes, arbitrary endpoints and destinations; sanitizer drops private values (10.627ms)
+✔ counter reset, rollover and discontinuity are distinguished (2.8229ms)
+✔ traffic rates, exact totals and missing identity (0.6174ms)
+✔ overlap, timeout and recovery (28.9289ms)
+✔ connection loss, session expiration, backoff and stale (2.5156ms)
+✔ malformed provider snapshot and source mismatch fail closed (0.6013ms)
+✔ bounded history and restart recovery preserves no private values (17.8855ms)
+✔ client data is reduced to count; missing fields remain unavailable (0.3876ms)
+✔ real DHCP display capture maps only server enable state (1.1739ms)
+✔ real capture without optional uptime retains independent radio and network values (0.7884ms)
+✔ vnStat, LuCI statistics and unqualified statistics endpoint stay blocked (2.5962ms)
+✔ generic counter validation rejects reset, ambiguous rollover, invalid and missing data (3.7111ms)
+✔ interface mismatch or delayed duplicate timestamp cannot produce a traffic rate (0.4785ms)
+✔ unverified traffic fields cannot leak from recorded device data into local history (44.4501ms)
+✔ five consecutive real schema observations contain WAN uptime metadata but no counters (2.2527ms)
+✔ schema-only evidence never keeps private scalar values or counter values (1.0774ms)
+✔ candidate statistics never becomes an approved live traffic API (0.181ms)
+✔ isolated boot has no guest network adapter or host sharing (2.758ms)
+✔ installer uses only QEMU user network and rejects unsupported modes (0.5213ms)
+✔ existing Core device strict Fiber decision maps to same lab mark (12.1975ms)
+✔ unsupported VPN and denial cannot become direct forwarding (0.2331ms)
+✔ guest plan is derived from existing V4 strict and VPN-required devices (3.3817ms)
+✔ evidence provenance and partial failures stay distinct (0.4932ms)
+✔ local bearer authorization requires the exact session token (1.1167ms)
+✔ C24 partitions 4863 complete packets using 3:1 weights (2.2326ms)
+✔ large values remain exact using integer arithmetic (0.2238ms)
+✔ reject invalid input and preserve quota over broad range (3.5422ms)
+✔ largest remainder is deterministic and favors download on ties (0.1906ms)
+✔ archived C24 witnessed acceptance ceiling only, timing invalid, V4 split differs (3.0273ms)
+✔ tampering with any archive component invalidates evidence (4.3931ms)
+✔ nonce, record cardinality, isolation and failure provenance (1.5658ms)
+✔ packet and byte invariants checked separately in all four cohorts (2.4625ms)
+✔ one packet in either direction is inclusive at an exact 3:1 target (0.2752ms)
+✔ 4863 whole packets can match V4 and timing alone cannot erase a mismatch (0.6315ms)
+✔ consistent counts cannot hide a late acceptance or leave a full packet unused (0.3061ms)
+✔ incomplete evidence is inconclusive (0.5257ms)
+✔ synthetic timing boundaries reproduce the guest assertions exactly (1.8458ms)
+ℹ tests 196
+ℹ suites 0
+ℹ pass 196
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1282.8741

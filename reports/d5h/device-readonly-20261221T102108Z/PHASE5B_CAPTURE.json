@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui",
+  "captured": {
+    "network": {
+      "method": "GET",
+      "path": "/web/v1/dashboard/internetinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:12:21.985Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Status": "Connected",
+          "WorkMode": "LTE",
+          "RSRP": "-75",
+          "RSRQ": "-10",
+          "SINR": "9"
+        }
+      }
+    },
+    "signal": {
+      "method": "GET",
+      "path": "/web/v1/startup/radiocellsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:12:22.049Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Items": [
+            {
+              "WorkMode": "5G",
+              "RSRP": "-",
+              "RSRQ": "-",
+              "RSSI": "-",
+              "SINR": "-"
+            },
+            {
+              "WorkMode": "4G",
+              "RSRP": "-75dBm",
+              "RSRQ": "-10dB",
+              "RSSI": "-65",
+              "SINR": "9dB"
+            }
+          ]
+        }
+      }
+    },
+    "identity": {
+      "method": "GET",
+      "path": "/web/v1/setting/deviceinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:12:22.751Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "RunningTime": "4:36 hour",
+          "ProductModel": "D5H-EA62",
+          "HardwareVersion": "D5H-EA62",
+          "SoftwareVersion": "130.4249.401.051"
+        }
+      }
+    },
+    "wifi": {
+      "method": "GET",
+      "path": "/web/v1/setting/wifi/wlanapstatus",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:12:23.752Z",
+      "body": {
+        "code": 200,
+        "data": {}
+      }
+    }
+  }
+}

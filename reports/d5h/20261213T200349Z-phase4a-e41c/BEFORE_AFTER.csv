@@ -1,0 +1,9 @@
+id,v3,observed_v3,v4,observed_v4
+A01-preserve-runtime,FAIL,"{""normal"":[5,0],""accepted"":true,""before"":[101,0],""after"":[100,5],""route"":""CELLULAR""}",PASS,"{""normal"":[5,0],""accepted"":false,""before"":[101,0],""after"":[101,0],""route"":null}"
+A02-stale-generation,FAIL,"{""old"":1,""current"":2,""accepted"":true,""cellAllowed"":true,""route"":""CELLULAR""}",PASS,"{""old"":1,""current"":2,""accepted"":false,""cellAllowed"":false,""route"":null}"
+A03-common-schema,FAIL,"{""proposal"":true,""alloc"":""TYPE_ERROR""}",PASS,"{""proposal"":false,""alloc"":""REJECTED_AT_PROPOSAL""}"
+A04-direct-baseline,FAIL,"{""normal"":1000,""peerZero"":0,""bound"":null}",PASS,"{""normal"":1000,""peerZero"":1000,""bound"":null}"
+A05-virtual-hour,FAIL,"{""start"":12,""after3600"":12,""MB"":[3600,3600]}",PASS,"{""start"":12,""after3600"":13,""MB"":[3600,0]}"
+K01-strict-DSL,PASS,"{""n"":64}",PASS,"{""n"":64}"
+K02-required-tunnel,PASS,"{""n"":32}",PASS,"{""n"":32}"
+K03-fresh-rename,PASS,"{""accepted"":true}",PASS,"{""accepted"":true}"

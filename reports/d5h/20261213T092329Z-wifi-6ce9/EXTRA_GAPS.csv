@@ -1,0 +1,10 @@
+id,title,acceptance_ref,gap,next_evidence,product_test
+C-SSH,SSH,UNMAPPED,علت نامعلوم,سند وجود و اثر واقعی سرویس,NOT RUN
+C-TEL,Telnet,UNMAPPED,وجود سرویس نامعلوم,مستند نسخه سرویس و نقش گزینه,NOT RUN
+C-MG,دامنه مدیریت,UNMAPPED,اثر محدودیت نامعلوم,سیاست رسمی محدوده مدیریت,NOT RUN
+C-ROLE,نقش مدیریت,UNMAPPED,سطح دسترسی سیستم نامعلوم,ماتریس مجوز نقش در نسخه,NOT RUN
+C-BR,Bridge,UNMAPPED,سرنخ محصول,نگاشت درگاه و حفظ مدیریت,NOT RUN
+C-ROUTE,خروجی اینترنت,UNMAPPED,زمان نمونه‌ها یکسان نیست,شاهد هم‌زمان خروجی مؤثر,NOT RUN
+C-SAFE,پایداری زیر بار,UNMAPPED,شرایط کنترل نشده,روند حرارت و توان و وقفه,NOT RUN
+C-FULL,نسخه کامل تأییدشده,UNMAPPED,BLOCKED,دامنه و بازخوانی B3,NOT RUN
+C-OEM,بازگشت همان نسخه بدون پنل,UNMAPPED,BLOCKED,مدرک احیای مستقل B4,NOT RUN

@@ -1,0 +1,13 @@
+{
+  "status": "TASK_EXIT_OK_REVIEW_REQUIRED",
+  "exit": 0,
+  "error": null,
+  "stderr": "",
+  "guestLogSHA256": "e37617fa0e5982dd16d969162704d7d2f592fe3e8123724d7ea0ee8a79e364ef",
+  "bootLogSHA256": "2421923088640e10abebe37d64ebc4c95c21cfd0ff5e7444cf7c28de50b44d98",
+  "shutdown": {
+    "powerDown": true,
+    "bootmntFailure": false,
+    "unitFailures": 1
+  }
+}

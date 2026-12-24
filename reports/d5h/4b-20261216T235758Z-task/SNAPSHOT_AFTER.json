@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "source": "linux-iproute2",
+  "capturedAt": "2026-12-17T00:01:15.690+00:00",
+  "captureDomain": "860026009d210f039529f5f3ca0ad90b669fa2a2ed97d146419aa01745642336",
+  "device": null,
+  "interfaces": [
+    {
+      "linkId": 1,
+      "name": "lo",
+      "device": "lo",
+      "protocol": null,
+      "kind": "loopback",
+      "state": "UNKNOWN",
+      "mtu": 65536,
+      "up": true,
+      "rxBytes": "48",
+      "txBytes": "48",
+      "defaultV4": false,
+      "defaultV6": false
+    },
+    {
+      "linkId": 2,
+      "name": "hnpeer",
+      "device": "hnpeer",
+      "protocol": null,
+      "kind": "veth",
+      "state": "DOWN",
+      "mtu": 1500,
+      "up": false,
+      "rxBytes": "0",
+      "txBytes": "0",
+      "defaultV4": false,
+      "defaultV6": false
+    },
+    {
+      "linkId": 3,
+      "name": "hnlan",
+      "device": "hnlan",
+      "protocol": null,
+      "kind": "veth",
+      "state": "LOWERLAYERDOWN",
+      "mtu": 1500,
+      "up": true,
+      "rxBytes": "0",
+      "txBytes": "0",
+      "defaultV4": false,
+      "defaultV6": false
+    }
+  ]
+}

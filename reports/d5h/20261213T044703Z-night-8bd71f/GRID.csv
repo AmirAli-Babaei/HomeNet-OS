@@ -1,0 +1,65 @@
+id,profile,fiber_up,dsl_up,cell_up,cell_permitted,action,independent_expected,model_check,reason,exclusions,status,product_test
+GRID-001,game,0,0,0,0,deny,deny,PASS,فاقد مسیر مجاز,"{""dsl"": ""ناسالم"", ""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-002,game,0,0,0,1,deny,deny,PASS,فاقد مسیر مجاز,"{""dsl"": ""ناسالم"", ""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-003,download-A,0,0,0,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-004,download-A,0,0,0,1,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-005,download-B,0,0,0,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-006,download-B,0,0,0,1,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-007,vpn-required,0,0,0,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-008,vpn-required,0,0,0,1,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-009,game,1,0,0,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-010,game,1,0,0,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-011,download-A,1,0,0,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-012,download-A,1,0,0,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-013,download-B,1,0,0,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-014,download-B,1,0,0,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-015,vpn-required,1,0,0,0,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-016,vpn-required,1,0,0,1,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-017,game,0,1,0,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-018,game,0,1,0,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-019,download-A,0,1,0,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-020,download-A,0,1,0,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-021,download-B,0,1,0,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-022,download-B,0,1,0,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-023,vpn-required,0,1,0,0,vpn@dsl,vpn@dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-024,vpn-required,0,1,0,1,vpn@dsl,vpn@dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-025,game,1,1,0,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-026,game,1,1,0,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-027,download-A,1,1,0,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-028,download-A,1,1,0,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-029,download-B,1,1,0,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-030,download-B,1,1,0,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-031,vpn-required,1,1,0,0,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-032,vpn-required,1,1,0,1,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""cell"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-033,game,0,0,1,0,deny,deny,PASS,فاقد مسیر مجاز,"{""dsl"": ""ناسالم"", ""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-034,game,0,0,1,1,cell,cell,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-035,download-A,0,0,1,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-036,download-A,0,0,1,1,cell,cell,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-037,download-B,0,0,1,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-038,download-B,0,0,1,1,cell,cell,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-039,vpn-required,0,0,1,0,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-040,vpn-required,0,0,1,1,deny,deny,PASS,فاقد مسیر مجاز,"{""fiber"": ""ناسالم"", ""dsl"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-041,game,1,0,1,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-042,game,1,0,1,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-043,download-A,1,0,1,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-044,download-A,1,0,1,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-045,download-B,1,0,1,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""بدون مجوز یا سهمیه معتبر"", ""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-046,download-B,1,0,1,1,fiber,fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-047,vpn-required,1,0,1,0,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-048,vpn-required,1,0,1,1,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""dsl"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-049,game,0,1,1,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-050,game,0,1,1,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-051,download-A,0,1,1,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-052,download-A,0,1,1,1,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-053,download-B,0,1,1,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-054,download-B,0,1,1,1,cell,cell,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم""}",SIMULATED,NOT RUN
+GRID-055,vpn-required,0,1,1,0,vpn@dsl,vpn@dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-056,vpn-required,0,1,1,1,vpn@dsl,vpn@dsl,PASS,اولین مسیر مجاز,"{""fiber"": ""ناسالم"", ""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-057,game,1,1,1,0,dsl,dsl,PASS,اولین مسیر مجاز,"{""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-058,game,1,1,1,1,dsl,dsl,PASS,اولین مسیر مجاز,{},SIMULATED,NOT RUN
+GRID-059,download-A,1,1,1,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-060,download-A,1,1,1,1,fiber,fiber,PASS,اولین مسیر مجاز,{},SIMULATED,NOT RUN
+GRID-061,download-B,1,1,1,0,fiber,fiber,PASS,اولین مسیر مجاز,"{""cell"": ""بدون مجوز یا سهمیه معتبر""}",SIMULATED,NOT RUN
+GRID-062,download-B,1,1,1,1,fiber,fiber,PASS,اولین مسیر مجاز,{},SIMULATED,NOT RUN
+GRID-063,vpn-required,1,1,1,0,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN
+GRID-064,vpn-required,1,1,1,1,vpn@fiber,vpn@fiber,PASS,اولین مسیر مجاز,"{""cell"": ""خارج از دامنه تونل""}",SIMULATED,NOT RUN

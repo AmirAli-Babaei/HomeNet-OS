@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "target": "openwrt-loopback-lab",
+  "mode": "STRICT",
+  "flows": [
+    {
+      "phase": "strict_healthy",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept"
+    },
+    {
+      "phase": "strict_healthy",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept"
+    },
+    {
+      "phase": "strict_outage",
+      "family": 4,
+      "decision": "DENY",
+      "wan": null,
+      "tunnel": null,
+      "action": "drop"
+    },
+    {
+      "phase": "strict_outage",
+      "family": 6,
+      "decision": "DENY",
+      "wan": null,
+      "tunnel": null,
+      "action": "drop"
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept"
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept"
+    }
+  ]
+}

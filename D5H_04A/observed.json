@@ -1,0 +1,87 @@
+{
+  "folder": "d5h-ui-v3-a31f",
+  "mode": "observe",
+  "checks": [
+    {
+      "id": "A01-preserve-runtime",
+      "ok": false,
+      "seen": {
+        "normal": [
+          5,
+          0
+        ],
+        "accepted": true,
+        "before": [
+          101,
+          0
+        ],
+        "after": [
+          100,
+          5
+        ],
+        "route": "CELLULAR"
+      }
+    },
+    {
+      "id": "A02-stale-generation",
+      "ok": false,
+      "seen": {
+        "old": 1,
+        "current": 2,
+        "accepted": true,
+        "cellAllowed": true,
+        "route": "CELLULAR"
+      }
+    },
+    {
+      "id": "A03-common-schema",
+      "ok": false,
+      "seen": {
+        "proposal": true,
+        "alloc": "TYPE_ERROR"
+      }
+    },
+    {
+      "id": "A04-direct-baseline",
+      "ok": false,
+      "seen": {
+        "normal": 1000,
+        "peerZero": 0,
+        "bound": null
+      }
+    },
+    {
+      "id": "A05-virtual-hour",
+      "ok": false,
+      "seen": {
+        "start": 12,
+        "after3600": 12,
+        "MB": [
+          3600,
+          3600
+        ]
+      }
+    },
+    {
+      "id": "K01-strict-DSL",
+      "ok": true,
+      "seen": {
+        "n": 64
+      }
+    },
+    {
+      "id": "K02-required-tunnel",
+      "ok": true,
+      "seen": {
+        "n": 32
+      }
+    },
+    {
+      "id": "K03-fresh-rename",
+      "ok": true,
+      "seen": {
+        "accepted": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui",
+  "captured": {
+    "network": {
+      "method": "GET",
+      "path": "/web/v1/dashboard/internetinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:17:35.165Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Status": "Connected",
+          "WorkMode": "LTE",
+          "RSRP": "-75",
+          "RSRQ": "-11",
+          "SINR": "9"
+        }
+      }
+    },
+    "signal": {
+      "method": "GET",
+      "path": "/web/v1/startup/radiocellsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:17:35.444Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Items": [
+            {
+              "WorkMode": "5G",
+              "RSRP": "-",
+              "RSRQ": "-",
+              "RSSI": "-",
+              "SINR": "-"
+            },
+            {
+              "WorkMode": "4G",
+              "RSRP": "-75dBm",
+              "RSRQ": "-11dB",
+              "RSSI": "-64",
+              "SINR": "9dB"
+            }
+          ]
+        }
+      }
+    },
+    "identity": {
+      "method": "GET",
+      "path": "/web/v1/setting/deviceinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:17:35.632Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "RunningTime": "4:41 hour",
+          "ProductModel": "D5H-EA62",
+          "HardwareVersion": "D5H-EA62",
+          "SoftwareVersion": "130.4249.401.051"
+        }
+      }
+    },
+    "wifi": {
+      "method": "GET",
+      "path": "/web/v1/setting/wifi/wlanapstatus",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:17:37.479Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "WifiApInfo": [
+            {
+              "Mode": "802.11a/n/ac/ax",
+              "Channel": "48",
+              "ChannelBandwidth": "HT80",
+              "TxPower": "20dbm",
+              "Security": "WPA2-PSK"
+            },
+            {
+              "Mode": "802.11b/g/n/ax",
+              "Channel": "11",
+              "ChannelBandwidth": "HT20",
+              "TxPower": "20dbm",
+              "Security": "WPA2-PSK"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

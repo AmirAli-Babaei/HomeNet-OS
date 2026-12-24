@@ -1,0 +1,12 @@
+﻿capability,status,evidence,limits
+identity and board revision,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+CPU RAM flash and partitions,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+LAN WAN Ethernet mapping,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+Wi-Fi and clients,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+cellular APN bands signal and aggregation,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+IPv4 IPv6 DHCP DNS NAT firewall VLAN routing,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+QoS VPN TR-069,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+backup and configuration export,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+firmware update and recovery,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+OpenWrt compatibility,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior
+HomeNet OS overlay,UNKNOWN,No authenticated live observation in this run,Historical claims do not establish current behavior

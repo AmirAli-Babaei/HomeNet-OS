@@ -1,0 +1,140 @@
+{
+  "exit": 0,
+  "status": "PASS",
+  "defaults": [],
+  "serialSHA256": "03bdfb54daf310e8f6cfaf640697dc3c1e462d02e1f0db8daaa56ab73a3275ef",
+  "flows": [
+    {
+      "phase": "strict_healthy",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "strict_healthy",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 104
+    },
+    {
+      "phase": "strict_outage",
+      "family": 4,
+      "decision": "DENY",
+      "wan": null,
+      "tunnel": null,
+      "action": "drop",
+      "pingExit": 1,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "strict_outage",
+      "family": 6,
+      "decision": "DENY",
+      "wan": null,
+      "tunnel": null,
+      "action": "drop",
+      "pingExit": 1,
+      "packets": 1,
+      "bytes": 104
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 104
+    },
+    {
+      "phase": "preferred_healthy",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "preferred_healthy",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 104
+    },
+    {
+      "phase": "preferred_outage",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "preferred_outage",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "FIBER",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 104
+    },
+    {
+      "phase": "preferred_recovery",
+      "family": 4,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 84
+    },
+    {
+      "phase": "preferred_recovery",
+      "family": 6,
+      "decision": "ALLOW",
+      "wan": "DSL",
+      "tunnel": null,
+      "action": "accept",
+      "pingExit": 0,
+      "packets": 1,
+      "bytes": 104
+    }
+  ]
+}

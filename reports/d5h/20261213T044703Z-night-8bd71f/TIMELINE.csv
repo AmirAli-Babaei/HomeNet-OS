@@ -1,0 +1,21 @@
+id,virtual_s,valid_responses,failed_rounds,good_rounds,stable_s,previous,current,transition,game,game_reason,download_A,download_reason,tunnel_up,vpn_required,vpn_reason,product_test
+V00,0,3,0,1,0,Up,Up,بدون تغییر,dsl,اولویت DSL,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V02,2,1,1,0,0,Up,Degraded,افت زیر نصاب,dsl,اولویت DSL,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V04,4,0,2,0,0,Degraded,Degraded,بدون تغییر,dsl,اولویت DSL,fiber,فیبر سالم و اولویت نخست,False,deny,تونل لازم قطع است,NOT RUN
+V06,6,1,3,0,0,Degraded,Down,سه شکست,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,False,deny,تونل لازم قطع است,NOT RUN
+V08,8,2,0,1,0,Down,Recovering,شروع ثبات,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,False,deny,تونل لازم قطع است,NOT RUN
+V10,10,2,0,2,2,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,False,deny,تونل لازم قطع است,NOT RUN
+V12,12,2,0,3,4,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V14,14,2,0,4,6,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V16,16,2,0,5,8,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V18,18,2,0,6,10,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V20,20,2,0,7,12,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V22,22,2,0,8,14,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V24,24,2,0,9,16,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V26,26,2,0,10,18,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V28,28,2,0,11,20,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V30,30,2,0,12,22,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V32,32,2,0,13,24,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V34,34,2,0,14,26,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V36,36,2,0,15,28,Recovering,Recovering,بدون تغییر,fiber,DSL هنوز مجاز نیست,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN
+V38,38,2,0,16,30,Recovering,Up,تکمیل هر دو شرط,dsl,اولویت DSL,fiber,فیبر سالم و اولویت نخست,True,vpn@fiber,اولین مسیر مجاز,NOT RUN

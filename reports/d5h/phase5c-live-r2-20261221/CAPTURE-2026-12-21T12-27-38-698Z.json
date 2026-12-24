@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui",
+  "captured": {
+    "network": {
+      "method": "GET",
+      "path": "/web/v1/dashboard/internetinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:27:38.698Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Status": "Connected",
+          "WorkMode": "LTE",
+          "RSRP": "-75",
+          "RSRQ": "-11",
+          "SINR": "10"
+        }
+      }
+    },
+    "signal": {
+      "method": "GET",
+      "path": "/web/v1/startup/radiocellsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:27:39.014Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Items": [
+            {
+              "WorkMode": "5G",
+              "RSRP": "-",
+              "RSRQ": "-",
+              "RSSI": "-",
+              "SINR": "-"
+            },
+            {
+              "WorkMode": "4G",
+              "RSRP": "-75dBm",
+              "RSRQ": "-11dB",
+              "RSSI": "-64",
+              "SINR": "10dB"
+            }
+          ]
+        }
+      }
+    },
+    "hosts": {
+      "method": "GET",
+      "path": "/web/v1/setting/host/hostsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:27:39.419Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "connectedCount": 3
+        }
+      }
+    },
+    "identity": {
+      "method": "GET",
+      "path": "/web/v1/setting/deviceinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:27:39.449Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "RunningTime": "4:51 hour",
+          "ProductModel": "D5H-EA62",
+          "HardwareVersion": "D5H-EA62",
+          "SoftwareVersion": "130.4249.401.051"
+        }
+      }
+    }
+  }
+}

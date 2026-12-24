@@ -1,0 +1,10 @@
+{
+  "limitBytes": 5000000,
+  "packetBytes": 1028,
+  "downPackets": 3647,
+  "upPackets": 1216,
+  "downBytes": 3749116,
+  "upBytes": 1250048,
+  "unusedBytes": 836,
+  "applied": false
+}

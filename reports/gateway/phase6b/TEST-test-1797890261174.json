@@ -1,0 +1,218 @@
+{
+  "source": "isolated-linux-namespaces",
+  "results": [
+    {
+      "name": "auth",
+      "status": "PASS",
+      "evidence": "unauthenticated rejected"
+    },
+    {
+      "name": "service",
+      "status": "PASS",
+      "evidence": "ea79e39b-e6df-44ad-9c43-81d7bfa2d8f3"
+    },
+    {
+      "name": "config_commit",
+      "status": "PASS",
+      "evidence": 8
+    },
+    {
+      "name": "primary",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "d5h 10.101.1.1"
+      }
+    },
+    {
+      "name": "validation_conflict",
+      "status": "PASS",
+      "evidence": {
+        "error": "INVALID_WEIGHTS"
+      }
+    },
+    {
+      "name": "failover",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "fiber 10.102.1.1"
+      }
+    },
+    {
+      "name": "failback",
+      "status": "PASS",
+      "evidence": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "automatic_peer_failure",
+      "status": "PASS",
+      "evidence": [
+        {
+          "wan": 1,
+          "healthy": false,
+          "rttMs": null,
+          "loss": 100,
+          "score": 0
+        },
+        {
+          "wan": 2,
+          "healthy": true,
+          "rttMs": 0.027,
+          "loss": 0,
+          "score": 99.973
+        },
+        {
+          "wan": 3,
+          "healthy": true,
+          "rttMs": 0.015,
+          "loss": 0,
+          "score": 99.985
+        }
+      ]
+    },
+    {
+      "name": "automatic_peer_recovery",
+      "status": "PASS",
+      "evidence": [
+        {
+          "wan": 1,
+          "healthy": true,
+          "rttMs": 0.056,
+          "loss": 0,
+          "score": 99.944
+        },
+        {
+          "wan": 2,
+          "healthy": true,
+          "rttMs": 0.039,
+          "loss": 0,
+          "score": 99.961
+        },
+        {
+          "wan": 3,
+          "healthy": true,
+          "rttMs": 0.039,
+          "loss": 0,
+          "score": 99.961
+        }
+      ]
+    },
+    {
+      "name": "weighted_runtime",
+      "status": "PASS",
+      "evidence": {
+        "dsl": 7,
+        "fiber": 4,
+        "d5h": 9
+      }
+    },
+    {
+      "name": "latency_policy",
+      "status": "PASS",
+      "evidence": {
+        "selected": [
+          2,
+          3,
+          1
+        ],
+        "health": [
+          {
+            "wan": 1,
+            "healthy": true,
+            "rttMs": 0.036,
+            "loss": 0,
+            "score": 99.964
+          },
+          {
+            "wan": 2,
+            "healthy": true,
+            "rttMs": 0.028,
+            "loss": 0,
+            "score": 99.972
+          },
+          {
+            "wan": 3,
+            "healthy": true,
+            "rttMs": 0.03,
+            "loss": 0,
+            "score": 99.97
+          }
+        ]
+      }
+    },
+    {
+      "name": "per_service_routing",
+      "status": "PASS",
+      "evidence": [
+        {
+          "ip": "10.200.0.11",
+          "mode": "forced",
+          "wan": 2,
+          "protocol": null,
+          "port": null
+        },
+        {
+          "ip": "10.200.0.10",
+          "mode": "forced",
+          "wan": 3,
+          "protocol": "udp",
+          "port": 46000
+        }
+      ]
+    },
+    {
+      "name": "qos",
+      "status": "PASS",
+      "evidence": {
+        "baseline": {
+          "bytes": 1310720,
+          "bps": 5239791.14312113,
+          "scope": "isolated LAN download"
+        },
+        "capped": {
+          "bytes": 131072,
+          "bps": 523965.49923522066,
+          "scope": "isolated LAN download"
+        }
+      }
+    },
+    {
+      "name": "wireguard",
+      "status": "FAIL",
+      "evidence": {
+        "status": "FAIL",
+        "error": "AssertionError"
+      }
+    },
+    {
+      "name": "xray",
+      "status": "FAIL",
+      "evidence": {
+        "status": "FAIL",
+        "error": "XRAY_PAYLOAD_FAILED"
+      }
+    },
+    {
+      "name": "quota",
+      "status": "PASS",
+      "evidence": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "quota_reset",
+      "status": "PASS",
+      "evidence": 18
+    }
+  ],
+  "log": "D:\\HomeNet OS\\reports\\gateway\\phase6b\\operational-1797890208313.serial.log"
+}

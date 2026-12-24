@@ -1,0 +1,56 @@
+[
+  {
+    "phase": "healthy",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept",
+    "reason": "تنها مسیر مجاز دستگاه • خروج مستقیم"
+  },
+  {
+    "phase": "healthy",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept",
+    "reason": "تنها مسیر مجاز دستگاه • خروج مستقیم"
+  },
+  {
+    "phase": "outage",
+    "family": 4,
+    "decision": "DENY",
+    "wan": null,
+    "tunnel": null,
+    "action": "drop",
+    "reason": "هیچ مسیر سالم و مجازی باقی نمانده است."
+  },
+  {
+    "phase": "outage",
+    "family": 6,
+    "decision": "DENY",
+    "wan": null,
+    "tunnel": null,
+    "action": "drop",
+    "reason": "هیچ مسیر سالم و مجازی باقی نمانده است."
+  },
+  {
+    "phase": "recovery",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept",
+    "reason": "تنها مسیر مجاز دستگاه • خروج مستقیم"
+  },
+  {
+    "phase": "recovery",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept",
+    "reason": "تنها مسیر مجاز دستگاه • خروج مستقیم"
+  }
+]

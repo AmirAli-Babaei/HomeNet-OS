@@ -1,0 +1,2 @@
+V4-e41c. Check this manifest first, then its lab/d5h-ui-v4-e41c/ rows. SHA-256, relative to project root.
+7bd539a6e13c0d24a390b668d1c145d857b729aa94a3cf9dac6793dd9e087780  reports/d5h/20261213T200349Z-phase4a-e41c/SHA256SUMS.csv

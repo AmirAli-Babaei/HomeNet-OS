@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "source": "ordinary-verified-webui",
+  "captured": {
+    "signal": {
+      "method": "GET",
+      "path": "/web/v1/startup/radiocellsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:35:25.740Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Items": [
+            {
+              "WorkMode": "5G",
+              "RSRP": "-",
+              "RSRQ": "-",
+              "RSSI": "-",
+              "SINR": "-"
+            },
+            {
+              "WorkMode": "4G",
+              "RSRP": "-74dBm",
+              "RSRQ": "-9dB",
+              "RSSI": "-65",
+              "SINR": "10dB"
+            }
+          ]
+        }
+      }
+    },
+    "network": {
+      "method": "GET",
+      "path": "/web/v1/dashboard/internetinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:35:26.556Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "Status": "Connected",
+          "WorkMode": "LTE",
+          "RSRP": "-74",
+          "RSRQ": "-9",
+          "SINR": "10"
+        }
+      }
+    },
+    "hosts": {
+      "method": "GET",
+      "path": "/web/v1/setting/host/hostsinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:35:26.981Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "connectedCount": 3
+        }
+      }
+    },
+    "identity": {
+      "method": "GET",
+      "path": "/web/v1/setting/deviceinfo",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:35:27.041Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "RunningTime": "4:59 hour",
+          "ProductModel": "D5H-EA62",
+          "HardwareVersion": "D5H-EA62",
+          "SoftwareVersion": "130.4249.401.051"
+        }
+      }
+    },
+    "dhcp": {
+      "method": "GET",
+      "path": "/web/v1/setting/network/lansetting",
+      "status": 200,
+      "capturedAt": "2026-12-21T12:35:28.512Z",
+      "body": {
+        "code": 200,
+        "data": {
+          "DhcpServerStatus": "Enable"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "status": "BLOCKED",
+  "exit": 0,
+  "error": null,
+  "stderr": "",
+  "guestLogSHA256": "d21e7eb9a1a3058e0b364a22873942ca5771e15732e5ef86625abfeaba107f25",
+  "bootLogSHA256": "9ea27ad9ab4fe5b52725250cf08053737fba8b601c4529f46888bde6575f7f8d",
+  "shutdown": {
+    "powerDown": true,
+    "bootmntFailure": false,
+    "unitFailures": 1
+  }
+}

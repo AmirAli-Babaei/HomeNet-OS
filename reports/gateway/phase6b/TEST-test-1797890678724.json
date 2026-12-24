@@ -1,0 +1,245 @@
+{
+  "source": "isolated-linux-namespaces",
+  "results": [
+    {
+      "name": "auth",
+      "status": "PASS",
+      "evidence": "unauthenticated rejected"
+    },
+    {
+      "name": "service",
+      "status": "PASS",
+      "evidence": "7b0ecfa5-0c9e-4522-93c1-124a2a32e706"
+    },
+    {
+      "name": "config_commit",
+      "status": "PASS",
+      "evidence": 19
+    },
+    {
+      "name": "primary",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "d5h 10.101.1.1"
+      }
+    },
+    {
+      "name": "validation_conflict",
+      "status": "PASS",
+      "evidence": {
+        "error": "INVALID_WEIGHTS"
+      }
+    },
+    {
+      "name": "transaction_rollback",
+      "status": "PASS",
+      "evidence": "RuntimeError"
+    },
+    {
+      "name": "failover",
+      "status": "PASS",
+      "evidence": {
+        "received": true,
+        "reply": "fiber 10.102.1.1"
+      }
+    },
+    {
+      "name": "failback",
+      "status": "PASS",
+      "evidence": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "automatic_peer_failure",
+      "status": "PASS",
+      "evidence": [
+        {
+          "wan": 1,
+          "healthy": false,
+          "rttMs": null,
+          "loss": 100,
+          "score": 0
+        },
+        {
+          "wan": 2,
+          "healthy": true,
+          "rttMs": 0.062,
+          "loss": 0,
+          "score": 99.938
+        },
+        {
+          "wan": 3,
+          "healthy": true,
+          "rttMs": 0.042,
+          "loss": 0,
+          "score": 99.958
+        }
+      ]
+    },
+    {
+      "name": "automatic_peer_recovery",
+      "status": "PASS",
+      "evidence": [
+        {
+          "wan": 1,
+          "healthy": true,
+          "rttMs": 0.036,
+          "loss": 0,
+          "score": 99.964
+        },
+        {
+          "wan": 2,
+          "healthy": true,
+          "rttMs": 0.047,
+          "loss": 0,
+          "score": 99.953
+        },
+        {
+          "wan": 3,
+          "healthy": true,
+          "rttMs": 0.036,
+          "loss": 0,
+          "score": 99.964
+        }
+      ]
+    },
+    {
+      "name": "weighted_runtime",
+      "status": "PASS",
+      "evidence": {
+        "d5h": 8,
+        "dsl": 7,
+        "fiber": 5
+      }
+    },
+    {
+      "name": "latency_policy",
+      "status": "PASS",
+      "evidence": {
+        "selected": [
+          2,
+          3,
+          1
+        ],
+        "health": [
+          {
+            "wan": 1,
+            "healthy": true,
+            "rttMs": 0.336,
+            "loss": 0,
+            "score": 99.664
+          },
+          {
+            "wan": 2,
+            "healthy": true,
+            "rttMs": 0.056,
+            "loss": 0,
+            "score": 99.944
+          },
+          {
+            "wan": 3,
+            "healthy": true,
+            "rttMs": 0.058,
+            "loss": 0,
+            "score": 99.942
+          }
+        ]
+      }
+    },
+    {
+      "name": "per_service_routing",
+      "status": "PASS",
+      "evidence": [
+        {
+          "ip": "10.200.0.11",
+          "mode": "forced",
+          "wan": 2,
+          "protocol": null,
+          "port": null
+        },
+        {
+          "ip": "10.200.0.10",
+          "mode": "forced",
+          "wan": 3,
+          "protocol": "udp",
+          "port": 46000
+        }
+      ]
+    },
+    {
+      "name": "qos",
+      "status": "FAIL",
+      "evidence": {
+        "baseline": {
+          "bytes": 1310720,
+          "bps": 5239751.868134724,
+          "scope": "isolated LAN download"
+        },
+        "capped": {
+          "bytes": 1310720,
+          "bps": 5240026.805404457,
+          "scope": "isolated LAN download"
+        }
+      }
+    },
+    {
+      "name": "extended_qos_config",
+      "status": "FAIL",
+      "evidence": 409
+    },
+    {
+      "name": "wireguard",
+      "status": "PASS",
+      "evidence": {
+        "status": "PASS",
+        "rxEncryptedBytes": 188,
+        "txEncryptedBytes": 228,
+        "handshake": true,
+        "underlayUdpObserved": true,
+        "clientTunnelReply": true,
+        "killSwitch": true,
+        "dnsLeakBlocked": true,
+        "ipv6LeakBlocked": true
+      }
+    },
+    {
+      "name": "xray",
+      "status": "FAIL",
+      "evidence": {
+        "status": "FAIL",
+        "error": "XRAY_PAYLOAD_FAILED"
+      }
+    },
+    {
+      "name": "quota",
+      "status": "PASS",
+      "evidence": [
+        true,
+        true,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "quota_reset",
+      "status": "PASS",
+      "evidence": 27
+    },
+    {
+      "name": "monthly_quota",
+      "status": "PASS",
+      "evidence": 200
+    },
+    {
+      "name": "time_schedule",
+      "status": "PASS",
+      "evidence": 200
+    }
+  ],
+  "log": "D:\\HomeNet OS\\reports\\gateway\\phase6b\\operational-1797890614503.serial.log"
+}

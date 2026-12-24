@@ -1,0 +1,24 @@
+✔ owner-manual pair, order invariant, exact export and internal labels (3.7309ms)
+✔ atomic rejection schema (0.3772ms)
+✔ atomic rejection source (0.2225ms)
+✔ atomic rejection time (0.1971ms)
+✔ atomic rejection claimed (0.7848ms)
+✔ atomic rejection extra (0.219ms)
+✔ atomic rejection nested (0.2502ms)
+✔ atomic rejection missing (0.2149ms)
+✔ atomic rejection duplicate (0.4177ms)
+✔ atomic rejection id (0.3564ms)
+✔ atomic rejection invalid (0.2111ms)
+✔ atomic rejection array (0.1649ms)
+✔ atomic rejection html (0.1689ms)
+✔ atomic rejection effect (0.1724ms)
+✔ byte limit and duplicate object keys (0.5674ms)
+✔ R010 R087 R088 R089 sample-only, missing, zero, stale and unknown (0.1277ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77.129

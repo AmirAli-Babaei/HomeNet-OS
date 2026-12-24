@@ -1,0 +1,407 @@
+﻿ID,source,bytes,SHA256,review,identical_to
+F001,HomeNet OS(1).rar,1125911,4bedaa30c7129d04a5e8b8997ca7b6399dddee863b0b3d3b899631f09f87b439,FULLY REVIEWED,
+F002,Pasted text(1).txt,40088,b9d0690bbd5b8f2ea0dabaff9cebd2547e95b4497d1232401e0e156b46b7a66f,FULLY REVIEWED,
+F003,RAR/.agents/skills/agent-handoff/SKILL.md,411,f018ef96cfc14d9daa16a74d99661fec9e3381973299c9273ffb75a511af9fc5,FULLY REVIEWED,
+F004,RAR/.agents/skills/change-impact-review/SKILL.md,511,93c16435b5775b081b0e0e2189538414733eb04be4b6e41cec7e348e3dbcb32e,FULLY REVIEWED,
+F005,RAR/.agents/skills/device-compatibility-matrix/SKILL.md,603,a7e5e871faf8281eac1c488a844ae4b40a94806283cc40bdc885708db126a502,FULLY REVIEWED,
+F006,RAR/.agents/skills/evidence-first-research/SKILL.md,552,8491f3bdadebaeda43e40a18fab48c3557d3e1cb1751b7a9e2d294a6e34935e2,FULLY REVIEWED,
+F007,RAR/.agents/skills/firmware-inventory/SKILL.md,420,db98fd3fef2994e92c3d043821464c02bb99c0ef28247cdfd04f2e26722abcfa,FULLY REVIEWED,
+F008,RAR/.agents/skills/firmware-static-analysis/SKILL.md,791,3eb0201d2868447362d99439dff49e1dce4626c98d2534ecece5cc2214bb7083,FULLY REVIEWED,
+F009,RAR/.agents/skills/lab-only-test-design/SKILL.md,546,8b13f277e98327819de3bc4d47848233dafd670a650362d43adbf786e7ae1a1d,FULLY REVIEWED,
+F010,RAR/.agents/skills/network-simulation/SKILL.md,512,31227cd641d097cc67323b5e8cd3fd845c83ac8547157b47df45e54286c61bf2,FULLY REVIEWED,
+F011,RAR/.agents/skills/project-intake/SKILL.md,604,745c8c884b8cccbe2f2934f542f6eb7255a8258c42210271d1cc6d2451e1460b,PARTIALLY REVIEWED,
+F012,RAR/.agents/skills/qemu-openwrt-lab/SKILL.md,653,1f44f463b6c802feea2fc7373190bab21bbe56895d630e5c3daca28a2b385eae,PARTIALLY REVIEWED,
+F013,RAR/.agents/skills/recovery-readiness-gate/SKILL.md,695,d6f1a3c7184284112c517f8241420360127a21c2b95a9f6e1618edfbf7073611,FULLY REVIEWED,
+F014,RAR/.agents/skills/release-gate/SKILL.md,567,95ccd850e05903d572871846ec933982aa0bc4afb3e4d5446dce589d716f757b,FULLY REVIEWED,
+F015,RAR/.agents/skills/sbom-vulnerability-review/SKILL.md,463,6d88a366db7b498b85481cd406a99cb9a20205b0193c58fabae5576d60e3e4dd,FULLY REVIEWED,
+F016,RAR/.agents/skills/threat-modeling/SKILL.md,625,dafaea060c95ad8520dd0edbf5192d576573376bd0daa82713aa04cac4a59c7e,FULLY REVIEWED,
+F017,RAR/.codex/agents/build-release-engineer.toml,558,12e161c3510d0601b197179a0458d7c0a87e1b577a3fc595a5ee5da7ad15175a,FULLY REVIEWED,
+F018,RAR/.codex/agents/d5h-specialist.toml,557,95744e11c3d673b19ff1d1cf2079365015251c62516483b5baa5f246d8ce6fbc,FULLY REVIEWED,
+F019,RAR/.codex/agents/documentation-engineer.toml,394,d8e67d946275d21eb49f443a3b36ecb8bfe53c87d5d1ffffe5a7b6ec78d6d013,FULLY REVIEWED,
+F020,RAR/.codex/agents/firmware-analyst.toml,571,69b09409f375aa58c70313047a70ceae752aba987f3a1544df2bdc8df882e4d6,FULLY REVIEWED,
+F021,RAR/.codex/agents/lab-simulation-engineer.toml,601,7ce48638b9c915ba9087b27304f77d48507bb814a3c0d870d242948209b9294f,FULLY REVIEWED,
+F022,RAR/.codex/agents/network-engineer.toml,523,acf99486ab3081ef3b0ddd9b2f314a98c8f0dac8179d1a7cbecc8a1179c54651,FULLY REVIEWED,
+F023,RAR/.codex/agents/qa-engineer.toml,511,9b7c7ab2d6c5e79d0418d95217c9ff26b1082027912b91843a2610f61b7d9aa2,FULLY REVIEWED,
+F024,RAR/.codex/agents/recovery-reviewer.toml,573,3606d66f10226e004f926c4b7baf0aa528cc93b27449da0747ec7730890f9b87,FULLY REVIEWED,
+F025,RAR/.codex/agents/research-coordinator.toml,576,0d4995281365e040d2c8b372066693a22ea0c6f24e0efa1ded6c93d01c8a9ff7,FULLY REVIEWED,
+F026,RAR/.codex/agents/security-reviewer.toml,581,afb5e62a52d746631cd6e07f3a850961de94bcb4afb0081d6dc2f6fd21473f6c,FULLY REVIEWED,
+F027,RAR/.codex/agents/x28-specialist.toml,557,2f07c81d8b8e694b45c0e2553577da0e7b09c76fa10a8f532fd05e7384066d86,FULLY REVIEWED,
+F028,RAR/.codex/config.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,FULLY REVIEWED,
+F029,RAR/AGENTS.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,FULLY REVIEWED,
+F030,RAR/HomeNetOS_AI_Engineering_Kit_README_FA.md,4553,0aca8aa2ebdc017f402aef07354e65a47cdaa680beae564391c589caf639d8b8,PARTIALLY REVIEWED,
+F031,RAR/HomeNet_OS_Codex_Master_Handoff.md,118840,1da23ed7b5562ae319e73514edbb83c6e6b803a1d55c10829206da5432e33c5e,PARTIALLY REVIEWED,
+F032,RAR/HomeNet_OS_D5H_Etisalat_Deep_Dive.md,72299,2596183d00be42512f004c5f5daff62994d099a2183489f65063a1a8f48ee319,PARTIALLY REVIEWED,
+F033,RAR/HomeNet_OS_Deep_Research_and_Codex_Handoff.md,202974,ce3d2dc529e4f7721fc0282a28b818e60af3c3fe7852f26b19e35ef0fd267774,PARTIALLY REVIEWED,
+F034,RAR/Prompt.txt,15307,01d2cc42ab02f9b711f51cbbf6eed95e57e7737ae592aadadab5e6349c829b08,PARTIALLY REVIEWED,
+F035,RAR/deep-research-report (1).md,6586,1cc1d25846f0458e32da7d723054bd72e47157a19c4246656c6c7f9f19e62827,PARTIALLY REVIEWED,
+F036,RAR/deep-research-report.md,43821,ee311d3d3ad674f37fe2a0c4d64382bf6bf90ef0efa2ff0e3d6d41281be95917,PARTIALLY REVIEWED,
+F037,RAR/docs/ai-engineering/AGENT_TEAM.md,1286,1b9069411e8779c9490436d01672127a7d45384d15c5d65515d8e2d870b42b4e,PARTIALLY REVIEWED,
+F038,RAR/docs/ai-engineering/AI_ECOSYSTEM.md,6366,36400997fc247e944365c74328013effa8c02e98fe7b045275ce84a24650eb06,PARTIALLY REVIEWED,
+F039,RAR/docs/ai-engineering/CHANGE_CONTROL.md,723,c30d292358da7c48e9766ee3ff2c58dd4266d7c08fdf19e2b38a94081a1918f9,FULLY REVIEWED,
+F040,RAR/docs/ai-engineering/COMPATIBILITY.md,1219,8075aec414916ffaef45a0027a32031f26059b3efc2dee118fdd3a6193806f88,FULLY REVIEWED,
+F041,RAR/docs/ai-engineering/DECISIONS.md,681,ff89e6134d7e777f8caabc09dc3e1d5ac61480a2a210ddc567861ae284c12668,FULLY REVIEWED,
+F042,RAR/docs/ai-engineering/DEVICE_MATRIX_TEMPLATE.md,1392,f74b61b73e021bd2e0bc01b0756a0deee8a0902a9a7dd72092fa2c77fe8d942b,PARTIALLY REVIEWED,
+F043,RAR/docs/ai-engineering/DEVICE_RESEARCH_NOTES.md,3773,15529d780af7ec0cb1b00ae72df7a1d963d74090bca96ba4abfc9b38e55c63b6,FULLY REVIEWED,
+F044,RAR/docs/ai-engineering/FIRMWARE_HANDLING.md,1014,1fbe16ddabaaa028406df83a21765bd005e4c91164eec61a4d166bfb7b02fe3f,FULLY REVIEWED,
+F045,RAR/docs/ai-engineering/GITIGNORE_ADDENDUM.txt,359,27a9e38378ab2a9385c1b850c7036dd3f4dc2055d713966a12f564341d6da1da,FULLY REVIEWED,
+F046,RAR/docs/ai-engineering/INSTALL_ORDER_FA.md,3022,25030857cfbcb3b7bd57f26ecb7297db10b63cdc656ea789354069aa528c77f0,PARTIALLY REVIEWED,
+F047,RAR/docs/ai-engineering/LAB_RUNBOOK.md,1058,822eddcfcc17e3d2a01991ab9c0183c7c851778ed0924aa387a7f08a0009d9e3,FULLY REVIEWED,
+F048,RAR/docs/ai-engineering/LAB_TEST_STRATEGY.md,2194,19bdf296864cda88ea0a9b918e897c0f97e33489ff9ecee2a3deae37fca65ffa,FULLY REVIEWED,
+F049,RAR/docs/ai-engineering/LICENSE_AND_PROVENANCE.md,853,b490a0270890af9f3294c2ffc2a19d9bbaf9ac7c16aabde731b28b8b2edbf868,FULLY REVIEWED,
+F050,RAR/docs/ai-engineering/MCP_CANDIDATES.md,2315,175ff3e97066e851b0e1efa1503c20fa502bb158caef0cfea6df13ddbc776054,PARTIALLY REVIEWED,
+F051,RAR/docs/ai-engineering/PHASE_1_LAB_PROMPT.md,1644,35a0e4a905aebc14c39d4f56f0395953b33842e4a7d19cf35eb70c5bdfc275d8,PARTIALLY REVIEWED,
+F052,RAR/docs/ai-engineering/PROJECT_STATE.md,1315,f2cac1bc73b095d981b257d7545443b40cac9fca47a0e7b640d5d7381b270855,FULLY REVIEWED,
+F053,RAR/docs/ai-engineering/REPOSITORY_CATALOG.md,2299,185b5d449f8783148f03c06f2313b2be47fa22d2b769519e82e125f06d3013f2,FULLY REVIEWED,
+F054,RAR/docs/ai-engineering/RESEARCH_SOURCES.md,2816,9b127e9e9eac06800f6ce1d42e854fba9cc5767cd7ebac56dc216b82482561ef,PARTIALLY REVIEWED,
+F055,RAR/docs/ai-engineering/RISK_REGISTER.md,1612,5fb2063883cfa2c18e19845a578758b78c8edda30d6eb32276c2f6d42a8dd9e8,FULLY REVIEWED,
+F056,RAR/docs/ai-engineering/SAFETY_MODEL.md,2790,15d0403d1cf06a1e833badbacfbee41f11a8b2d65e966a7b9ca4e9394605884c,FULLY REVIEWED,
+F057,RAR/docs/ai-engineering/START_HERE_CODEX.md,2821,bfe93712ac1d694bb0b2a1298b802ac25d4216a0fb914e66a895260bede8573d,PARTIALLY REVIEWED,
+F058,RAR/docs/ai-engineering/TOOL_ADOPTION_MATRIX.md,990,b0a80f01e5ac45b9e53d13d1fdf9e62297f2c35066dd5a4d3766699bccd97ce8,PARTIALLY REVIEWED,
+F059,RAR/docs/ai-engineering/TOOL_CATALOG.md,5292,5c6028a7c4e4d9b686d3b47c8c855fb6e42f45121dc211f9fb1807edefa0534a,PARTIALLY REVIEWED,
+F060,RAR/docs/ai-engineering/templates/AGENTS.homenetos.template.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F061,RAR/docs/ai-engineering/templates/codex.config.fragment.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F062,RAR/docs/devices/greenpacket-d5h-ea62/AUTHORIZATION_REQUIREMENTS.md,1892,b1c290cea7d8f12f833e6ee7265b158c6f289db8e29e36f665345b81e061ed23,FULLY REVIEWED,
+F063,RAR/docs/devices/greenpacket-d5h-ea62/DEVICE_PROFILE.md,844,0b780603e0bd31a9fcc23ce753ddd446852b491bac046f94f5a2688790d28032,FULLY REVIEWED,
+F064,RAR/docs/devices/greenpacket-d5h-ea62/DISCOVERY_BLOCKERS.md,1675,3c57acea85f4931362e65f78a9fe562ef21740c6d521f8ca200e54d551612130,FULLY REVIEWED,
+F065,RAR/docs/devices/greenpacket-d5h-ea62/HARDWARE_TEST_PLAN.md,12232,b48544cad35edd764213246ce73810c3c7d15b685558f41ad5c8c29f51cc7bec,FULLY REVIEWED,
+F066,RAR/docs/devices/greenpacket-d5h-ea62/PROJECT_STATE_PROPOSED.patch,1456,4d486f5e73c6d58cafb79ba60a1a59e2069176976aac05cb6fe1b453e7a8905a,FULLY REVIEWED,
+F067,RAR/docs/devices/greenpacket-d5h-ea62/README.md,620,014505f27119cef8f45916f09703cf466175fb4970027dcc6f46ee64973b3496,FULLY REVIEWED,
+F068,RAR/docs/devices/greenpacket-d5h-ea62/TOOLING_AVAILABILITY.md,1301,9e6dd7ee9c0662781dedeb51246178f4b3a7502567a8547971ea66bf7e5b1be3,FULLY REVIEWED,
+F069,RAR/docs/devices/greenpacket-d5h-ea62/api/API_CATALOG.md,1005,49800797e612b04b4633dbf044dbc02c74390f739022a12869d42fc9f7185210,FULLY REVIEWED,
+F070,RAR/docs/devices/greenpacket-d5h-ea62/evidence/EVIDENCE_INDEX.md,1369,8d5a8fc20b59e6e0808fa57b389ec7b7d717a5694d695ce787ee39ae90e83a4a,FULLY REVIEWED,
+F071,RAR/docs/devices/greenpacket-d5h-ea62/management/SSH_TELNET.md,550,a055c0515b9c9238daef320461f753dc3dc4bc8cc2d1724a558d035c03fe9c8f,FULLY REVIEWED,
+F072,RAR/docs/devices/greenpacket-d5h-ea62/reports/FINAL_GAP_ANALYSIS.md,1622,b5338cb985285e4ad4eb8f56a11c7c27fb35020309b9f01b2746044b39b04e73,FULLY REVIEWED,
+F073,RAR/lab/__pycache__/mock_modem_api.cpython-313.pyc,3531,6703f288e50de115000ef288556de00b06a85e4207aa9d7bf9612a00846956d8,PARTIALLY REVIEWED,
+F074,RAR/lab/mock_modem_api.py,2106,8ab72699efd58d205b17cb801db956ddf260b1e9e4a7471b7956ff29baba543e,FULLY REVIEWED,
+F075,RAR/scripts/__pycache__/verify_kit.cpython-313.pyc,4129,3c2841dd130513c6e27442d5f1afd4a60034350586b86c96eb0fbe335dda32f3,PARTIALLY REVIEWED,
+F076,RAR/scripts/firmware_inventory.py,1596,d9d268d036a9cc551f75738f01deca414e53e9fe1298e6b597c08b91eb771e38,FULLY REVIEWED,
+F077,RAR/scripts/lab_preflight.py,733,908884f24702c7d3b7edb63993efaf68e82f8bce11fd7971205068adc93db1f1,FULLY REVIEWED,
+F078,RAR/scripts/verify_kit.py,2345,1a7141c41133e9ebb138a3775f69b893ef32cd949f5487868c35f9449dfa86d4,FULLY REVIEWED,
+F079,RAR/tests/__pycache__/test_mock_modem_api.cpython-313.pyc,4807,220b3b70158e74bce102edd4400eaa8483470283d5f6e390236466d27732e994,PARTIALLY REVIEWED,
+F080,RAR/tests/test_mock_modem_api.py,2003,a861bf372deeec11090da57b47e627ecbaa11716890f3f5a34288823b75daa98,FULLY REVIEWED,
+F081,RAR/سند پایه تحقیق و طراحی HomeNet OS.pdf,798149,d632c71ff9e2a2d40f434e6ff9577dbe9ca90a9e20cb0e3431dc2abc8ce4d467,PARTIALLY REVIEWED,
+F082,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip,69408,248feddd6b67fb49e1b43af51d17b32e905852533bab85388b3d3b26123ab14b,FULLY REVIEWED,
+F083,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/PACKAGE_MANIFEST.json,12005,b35a3621d26a9fb4cb0adbbf4454c2b7e9ad778570b740f67d0f0b985941571f,FULLY REVIEWED,
+F084,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/README_FA.md,4553,0aca8aa2ebdc017f402aef07354e65a47cdaa680beae564391c589caf639d8b8,DUPLICATE,F030
+F085,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.ps1,2477,e18bf44032236bd9c7ef33439cd2b2edd0a9ec96da7fd3b9ffabc91d1232d4d0,FULLY REVIEWED,
+F086,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.sh,1664,030a2428544a343e8153589d6c6cb9c168442c5c41649b5110b32212523fbafc,FULLY REVIEWED,
+F087,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/agent-handoff/SKILL.md,411,f018ef96cfc14d9daa16a74d99661fec9e3381973299c9273ffb75a511af9fc5,DUPLICATE,F003
+F088,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/change-impact-review/SKILL.md,511,93c16435b5775b081b0e0e2189538414733eb04be4b6e41cec7e348e3dbcb32e,DUPLICATE,F004
+F089,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/device-compatibility-matrix/SKILL.md,603,a7e5e871faf8281eac1c488a844ae4b40a94806283cc40bdc885708db126a502,DUPLICATE,F005
+F090,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/evidence-first-research/SKILL.md,552,8491f3bdadebaeda43e40a18fab48c3557d3e1cb1751b7a9e2d294a6e34935e2,DUPLICATE,F006
+F091,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-inventory/SKILL.md,420,db98fd3fef2994e92c3d043821464c02bb99c0ef28247cdfd04f2e26722abcfa,DUPLICATE,F007
+F092,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-static-analysis/SKILL.md,791,3eb0201d2868447362d99439dff49e1dce4626c98d2534ecece5cc2214bb7083,DUPLICATE,F008
+F093,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/lab-only-test-design/SKILL.md,546,8b13f277e98327819de3bc4d47848233dafd670a650362d43adbf786e7ae1a1d,DUPLICATE,F009
+F094,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/network-simulation/SKILL.md,512,31227cd641d097cc67323b5e8cd3fd845c83ac8547157b47df45e54286c61bf2,DUPLICATE,F010
+F095,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/project-intake/SKILL.md,604,745c8c884b8cccbe2f2934f542f6eb7255a8258c42210271d1cc6d2451e1460b,DUPLICATE,F011
+F096,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/qemu-openwrt-lab/SKILL.md,653,1f44f463b6c802feea2fc7373190bab21bbe56895d630e5c3daca28a2b385eae,DUPLICATE,F012
+F097,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/recovery-readiness-gate/SKILL.md,695,d6f1a3c7184284112c517f8241420360127a21c2b95a9f6e1618edfbf7073611,DUPLICATE,F013
+F098,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/release-gate/SKILL.md,567,95ccd850e05903d572871846ec933982aa0bc4afb3e4d5446dce589d716f757b,DUPLICATE,F014
+F099,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/sbom-vulnerability-review/SKILL.md,463,6d88a366db7b498b85481cd406a99cb9a20205b0193c58fabae5576d60e3e4dd,DUPLICATE,F015
+F100,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/threat-modeling/SKILL.md,625,dafaea060c95ad8520dd0edbf5192d576573376bd0daa82713aa04cac4a59c7e,DUPLICATE,F016
+F101,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/build-release-engineer.toml,558,12e161c3510d0601b197179a0458d7c0a87e1b577a3fc595a5ee5da7ad15175a,DUPLICATE,F017
+F102,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/d5h-specialist.toml,557,95744e11c3d673b19ff1d1cf2079365015251c62516483b5baa5f246d8ce6fbc,DUPLICATE,F018
+F103,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/documentation-engineer.toml,394,d8e67d946275d21eb49f443a3b36ecb8bfe53c87d5d1ffffe5a7b6ec78d6d013,DUPLICATE,F019
+F104,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/firmware-analyst.toml,571,69b09409f375aa58c70313047a70ceae752aba987f3a1544df2bdc8df882e4d6,DUPLICATE,F020
+F105,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/lab-simulation-engineer.toml,601,7ce48638b9c915ba9087b27304f77d48507bb814a3c0d870d242948209b9294f,DUPLICATE,F021
+F106,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/network-engineer.toml,523,acf99486ab3081ef3b0ddd9b2f314a98c8f0dac8179d1a7cbecc8a1179c54651,DUPLICATE,F022
+F107,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/qa-engineer.toml,511,9b7c7ab2d6c5e79d0418d95217c9ff26b1082027912b91843a2610f61b7d9aa2,DUPLICATE,F023
+F108,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/recovery-reviewer.toml,573,3606d66f10226e004f926c4b7baf0aa528cc93b27449da0747ec7730890f9b87,DUPLICATE,F024
+F109,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/research-coordinator.toml,576,0d4995281365e040d2c8b372066693a22ea0c6f24e0efa1ded6c93d01c8a9ff7,DUPLICATE,F025
+F110,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/security-reviewer.toml,581,afb5e62a52d746631cd6e07f3a850961de94bcb4afb0081d6dc2f6fd21473f6c,DUPLICATE,F026
+F111,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/x28-specialist.toml,557,2f07c81d8b8e694b45c0e2553577da0e7b09c76fa10a8f532fd05e7384066d86,DUPLICATE,F027
+F112,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/config.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F113,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/AGENTS.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F114,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AGENT_TEAM.md,1286,1b9069411e8779c9490436d01672127a7d45384d15c5d65515d8e2d870b42b4e,DUPLICATE,F037
+F115,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AI_ECOSYSTEM.md,6366,36400997fc247e944365c74328013effa8c02e98fe7b045275ce84a24650eb06,DUPLICATE,F038
+F116,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/CHANGE_CONTROL.md,723,c30d292358da7c48e9766ee3ff2c58dd4266d7c08fdf19e2b38a94081a1918f9,DUPLICATE,F039
+F117,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/COMPATIBILITY.md,1219,8075aec414916ffaef45a0027a32031f26059b3efc2dee118fdd3a6193806f88,DUPLICATE,F040
+F118,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DECISIONS.md,681,ff89e6134d7e777f8caabc09dc3e1d5ac61480a2a210ddc567861ae284c12668,DUPLICATE,F041
+F119,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_MATRIX_TEMPLATE.md,1392,f74b61b73e021bd2e0bc01b0756a0deee8a0902a9a7dd72092fa2c77fe8d942b,DUPLICATE,F042
+F120,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_RESEARCH_NOTES.md,3773,15529d780af7ec0cb1b00ae72df7a1d963d74090bca96ba4abfc9b38e55c63b6,DUPLICATE,F043
+F121,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/FIRMWARE_HANDLING.md,1014,1fbe16ddabaaa028406df83a21765bd005e4c91164eec61a4d166bfb7b02fe3f,DUPLICATE,F044
+F122,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/GITIGNORE_ADDENDUM.txt,359,27a9e38378ab2a9385c1b850c7036dd3f4dc2055d713966a12f564341d6da1da,DUPLICATE,F045
+F123,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/INSTALL_ORDER_FA.md,3022,25030857cfbcb3b7bd57f26ecb7297db10b63cdc656ea789354069aa528c77f0,DUPLICATE,F046
+F124,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_RUNBOOK.md,1058,822eddcfcc17e3d2a01991ab9c0183c7c851778ed0924aa387a7f08a0009d9e3,DUPLICATE,F047
+F125,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_TEST_STRATEGY.md,2194,19bdf296864cda88ea0a9b918e897c0f97e33489ff9ecee2a3deae37fca65ffa,DUPLICATE,F048
+F126,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LICENSE_AND_PROVENANCE.md,853,b490a0270890af9f3294c2ffc2a19d9bbaf9ac7c16aabde731b28b8b2edbf868,DUPLICATE,F049
+F127,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/MCP_CANDIDATES.md,2315,175ff3e97066e851b0e1efa1503c20fa502bb158caef0cfea6df13ddbc776054,DUPLICATE,F050
+F128,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PHASE_1_LAB_PROMPT.md,1644,35a0e4a905aebc14c39d4f56f0395953b33842e4a7d19cf35eb70c5bdfc275d8,DUPLICATE,F051
+F129,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PROJECT_STATE.md,1315,f2cac1bc73b095d981b257d7545443b40cac9fca47a0e7b640d5d7381b270855,DUPLICATE,F052
+F130,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/REPOSITORY_CATALOG.md,2299,185b5d449f8783148f03c06f2313b2be47fa22d2b769519e82e125f06d3013f2,DUPLICATE,F053
+F131,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RESEARCH_SOURCES.md,2816,9b127e9e9eac06800f6ce1d42e854fba9cc5767cd7ebac56dc216b82482561ef,DUPLICATE,F054
+F132,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RISK_REGISTER.md,1612,5fb2063883cfa2c18e19845a578758b78c8edda30d6eb32276c2f6d42a8dd9e8,DUPLICATE,F055
+F133,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/SAFETY_MODEL.md,2790,15d0403d1cf06a1e833badbacfbee41f11a8b2d65e966a7b9ca4e9394605884c,DUPLICATE,F056
+F134,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/START_HERE_CODEX.md,2821,bfe93712ac1d694bb0b2a1298b802ac25d4216a0fb914e66a895260bede8573d,DUPLICATE,F057
+F135,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_ADOPTION_MATRIX.md,990,b0a80f01e5ac45b9e53d13d1fdf9e62297f2c35066dd5a4d3766699bccd97ce8,DUPLICATE,F058
+F136,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_CATALOG.md,5292,5c6028a7c4e4d9b686d3b47c8c855fb6e42f45121dc211f9fb1807edefa0534a,DUPLICATE,F059
+F137,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/AGENTS.homenetos.template.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F138,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/codex.config.fragment.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F139,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/__pycache__/mock_modem_api.cpython-313.pyc,3531,6703f288e50de115000ef288556de00b06a85e4207aa9d7bf9612a00846956d8,DUPLICATE,F073
+F140,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/mock_modem_api.py,2106,8ab72699efd58d205b17cb801db956ddf260b1e9e4a7471b7956ff29baba543e,DUPLICATE,F074
+F141,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/__pycache__/verify_kit.cpython-313.pyc,4129,3c2841dd130513c6e27442d5f1afd4a60034350586b86c96eb0fbe335dda32f3,DUPLICATE,F075
+F142,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/firmware_inventory.py,1596,d9d268d036a9cc551f75738f01deca414e53e9fe1298e6b597c08b91eb771e38,DUPLICATE,F076
+F143,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/lab_preflight.py,733,908884f24702c7d3b7edb63993efaf68e82f8bce11fd7971205068adc93db1f1,DUPLICATE,F077
+F144,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/verify_kit.py,2345,1a7141c41133e9ebb138a3775f69b893ef32cd949f5487868c35f9449dfa86d4,DUPLICATE,F078
+F145,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/__pycache__/test_mock_modem_api.cpython-313.pyc,4807,220b3b70158e74bce102edd4400eaa8483470283d5f6e390236466d27732e994,DUPLICATE,F079
+F146,RAR/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/test_mock_modem_api.py,2003,a861bf372deeec11090da57b47e627ecbaa11716890f3f5a34288823b75daa98,DUPLICATE,F080
+F147,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/PACKAGE_MANIFEST.json,12005,b35a3621d26a9fb4cb0adbbf4454c2b7e9ad778570b740f67d0f0b985941571f,DUPLICATE,F083
+F148,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/README_FA.md,4553,0aca8aa2ebdc017f402aef07354e65a47cdaa680beae564391c589caf639d8b8,DUPLICATE,F030
+F149,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.ps1,2477,e18bf44032236bd9c7ef33439cd2b2edd0a9ec96da7fd3b9ffabc91d1232d4d0,DUPLICATE,F085
+F150,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.sh,1664,030a2428544a343e8153589d6c6cb9c168442c5c41649b5110b32212523fbafc,DUPLICATE,F086
+F151,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/agent-handoff/SKILL.md,411,f018ef96cfc14d9daa16a74d99661fec9e3381973299c9273ffb75a511af9fc5,DUPLICATE,F003
+F152,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/change-impact-review/SKILL.md,511,93c16435b5775b081b0e0e2189538414733eb04be4b6e41cec7e348e3dbcb32e,DUPLICATE,F004
+F153,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/device-compatibility-matrix/SKILL.md,603,a7e5e871faf8281eac1c488a844ae4b40a94806283cc40bdc885708db126a502,DUPLICATE,F005
+F154,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/evidence-first-research/SKILL.md,552,8491f3bdadebaeda43e40a18fab48c3557d3e1cb1751b7a9e2d294a6e34935e2,DUPLICATE,F006
+F155,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-inventory/SKILL.md,420,db98fd3fef2994e92c3d043821464c02bb99c0ef28247cdfd04f2e26722abcfa,DUPLICATE,F007
+F156,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-static-analysis/SKILL.md,791,3eb0201d2868447362d99439dff49e1dce4626c98d2534ecece5cc2214bb7083,DUPLICATE,F008
+F157,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/lab-only-test-design/SKILL.md,546,8b13f277e98327819de3bc4d47848233dafd670a650362d43adbf786e7ae1a1d,DUPLICATE,F009
+F158,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/network-simulation/SKILL.md,512,31227cd641d097cc67323b5e8cd3fd845c83ac8547157b47df45e54286c61bf2,DUPLICATE,F010
+F159,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/project-intake/SKILL.md,604,745c8c884b8cccbe2f2934f542f6eb7255a8258c42210271d1cc6d2451e1460b,DUPLICATE,F011
+F160,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/qemu-openwrt-lab/SKILL.md,653,1f44f463b6c802feea2fc7373190bab21bbe56895d630e5c3daca28a2b385eae,DUPLICATE,F012
+F161,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/recovery-readiness-gate/SKILL.md,695,d6f1a3c7184284112c517f8241420360127a21c2b95a9f6e1618edfbf7073611,DUPLICATE,F013
+F162,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/release-gate/SKILL.md,567,95ccd850e05903d572871846ec933982aa0bc4afb3e4d5446dce589d716f757b,DUPLICATE,F014
+F163,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/sbom-vulnerability-review/SKILL.md,463,6d88a366db7b498b85481cd406a99cb9a20205b0193c58fabae5576d60e3e4dd,DUPLICATE,F015
+F164,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/threat-modeling/SKILL.md,625,dafaea060c95ad8520dd0edbf5192d576573376bd0daa82713aa04cac4a59c7e,DUPLICATE,F016
+F165,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/build-release-engineer.toml,558,12e161c3510d0601b197179a0458d7c0a87e1b577a3fc595a5ee5da7ad15175a,DUPLICATE,F017
+F166,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/d5h-specialist.toml,557,95744e11c3d673b19ff1d1cf2079365015251c62516483b5baa5f246d8ce6fbc,DUPLICATE,F018
+F167,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/documentation-engineer.toml,394,d8e67d946275d21eb49f443a3b36ecb8bfe53c87d5d1ffffe5a7b6ec78d6d013,DUPLICATE,F019
+F168,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/firmware-analyst.toml,571,69b09409f375aa58c70313047a70ceae752aba987f3a1544df2bdc8df882e4d6,DUPLICATE,F020
+F169,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/lab-simulation-engineer.toml,601,7ce48638b9c915ba9087b27304f77d48507bb814a3c0d870d242948209b9294f,DUPLICATE,F021
+F170,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/network-engineer.toml,523,acf99486ab3081ef3b0ddd9b2f314a98c8f0dac8179d1a7cbecc8a1179c54651,DUPLICATE,F022
+F171,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/qa-engineer.toml,511,9b7c7ab2d6c5e79d0418d95217c9ff26b1082027912b91843a2610f61b7d9aa2,DUPLICATE,F023
+F172,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/recovery-reviewer.toml,573,3606d66f10226e004f926c4b7baf0aa528cc93b27449da0747ec7730890f9b87,DUPLICATE,F024
+F173,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/research-coordinator.toml,576,0d4995281365e040d2c8b372066693a22ea0c6f24e0efa1ded6c93d01c8a9ff7,DUPLICATE,F025
+F174,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/security-reviewer.toml,581,afb5e62a52d746631cd6e07f3a850961de94bcb4afb0081d6dc2f6fd21473f6c,DUPLICATE,F026
+F175,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/x28-specialist.toml,557,2f07c81d8b8e694b45c0e2553577da0e7b09c76fa10a8f532fd05e7384066d86,DUPLICATE,F027
+F176,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/config.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F177,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/AGENTS.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F178,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AGENT_TEAM.md,1286,1b9069411e8779c9490436d01672127a7d45384d15c5d65515d8e2d870b42b4e,DUPLICATE,F037
+F179,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AI_ECOSYSTEM.md,6366,36400997fc247e944365c74328013effa8c02e98fe7b045275ce84a24650eb06,DUPLICATE,F038
+F180,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/CHANGE_CONTROL.md,723,c30d292358da7c48e9766ee3ff2c58dd4266d7c08fdf19e2b38a94081a1918f9,DUPLICATE,F039
+F181,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/COMPATIBILITY.md,1219,8075aec414916ffaef45a0027a32031f26059b3efc2dee118fdd3a6193806f88,DUPLICATE,F040
+F182,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DECISIONS.md,681,ff89e6134d7e777f8caabc09dc3e1d5ac61480a2a210ddc567861ae284c12668,DUPLICATE,F041
+F183,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_MATRIX_TEMPLATE.md,1392,f74b61b73e021bd2e0bc01b0756a0deee8a0902a9a7dd72092fa2c77fe8d942b,DUPLICATE,F042
+F184,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_RESEARCH_NOTES.md,3773,15529d780af7ec0cb1b00ae72df7a1d963d74090bca96ba4abfc9b38e55c63b6,DUPLICATE,F043
+F185,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/FIRMWARE_HANDLING.md,1014,1fbe16ddabaaa028406df83a21765bd005e4c91164eec61a4d166bfb7b02fe3f,DUPLICATE,F044
+F186,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/GITIGNORE_ADDENDUM.txt,359,27a9e38378ab2a9385c1b850c7036dd3f4dc2055d713966a12f564341d6da1da,DUPLICATE,F045
+F187,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/INSTALL_ORDER_FA.md,3022,25030857cfbcb3b7bd57f26ecb7297db10b63cdc656ea789354069aa528c77f0,DUPLICATE,F046
+F188,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_RUNBOOK.md,1058,822eddcfcc17e3d2a01991ab9c0183c7c851778ed0924aa387a7f08a0009d9e3,DUPLICATE,F047
+F189,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_TEST_STRATEGY.md,2194,19bdf296864cda88ea0a9b918e897c0f97e33489ff9ecee2a3deae37fca65ffa,DUPLICATE,F048
+F190,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LICENSE_AND_PROVENANCE.md,853,b490a0270890af9f3294c2ffc2a19d9bbaf9ac7c16aabde731b28b8b2edbf868,DUPLICATE,F049
+F191,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/MCP_CANDIDATES.md,2315,175ff3e97066e851b0e1efa1503c20fa502bb158caef0cfea6df13ddbc776054,DUPLICATE,F050
+F192,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PHASE_1_LAB_PROMPT.md,1644,35a0e4a905aebc14c39d4f56f0395953b33842e4a7d19cf35eb70c5bdfc275d8,DUPLICATE,F051
+F193,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PROJECT_STATE.md,1315,f2cac1bc73b095d981b257d7545443b40cac9fca47a0e7b640d5d7381b270855,DUPLICATE,F052
+F194,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/REPOSITORY_CATALOG.md,2299,185b5d449f8783148f03c06f2313b2be47fa22d2b769519e82e125f06d3013f2,DUPLICATE,F053
+F195,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RESEARCH_SOURCES.md,2816,9b127e9e9eac06800f6ce1d42e854fba9cc5767cd7ebac56dc216b82482561ef,DUPLICATE,F054
+F196,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RISK_REGISTER.md,1612,5fb2063883cfa2c18e19845a578758b78c8edda30d6eb32276c2f6d42a8dd9e8,DUPLICATE,F055
+F197,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/SAFETY_MODEL.md,2790,15d0403d1cf06a1e833badbacfbee41f11a8b2d65e966a7b9ca4e9394605884c,DUPLICATE,F056
+F198,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/START_HERE_CODEX.md,2821,bfe93712ac1d694bb0b2a1298b802ac25d4216a0fb914e66a895260bede8573d,DUPLICATE,F057
+F199,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_ADOPTION_MATRIX.md,990,b0a80f01e5ac45b9e53d13d1fdf9e62297f2c35066dd5a4d3766699bccd97ce8,DUPLICATE,F058
+F200,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_CATALOG.md,5292,5c6028a7c4e4d9b686d3b47c8c855fb6e42f45121dc211f9fb1807edefa0534a,DUPLICATE,F059
+F201,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/AGENTS.homenetos.template.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F202,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/codex.config.fragment.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F203,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/__pycache__/mock_modem_api.cpython-313.pyc,3531,6703f288e50de115000ef288556de00b06a85e4207aa9d7bf9612a00846956d8,DUPLICATE,F073
+F204,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/mock_modem_api.py,2106,8ab72699efd58d205b17cb801db956ddf260b1e9e4a7471b7956ff29baba543e,DUPLICATE,F074
+F205,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/__pycache__/verify_kit.cpython-313.pyc,4129,3c2841dd130513c6e27442d5f1afd4a60034350586b86c96eb0fbe335dda32f3,DUPLICATE,F075
+F206,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/firmware_inventory.py,1596,d9d268d036a9cc551f75738f01deca414e53e9fe1298e6b597c08b91eb771e38,DUPLICATE,F076
+F207,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/lab_preflight.py,733,908884f24702c7d3b7edb63993efaf68e82f8bce11fd7971205068adc93db1f1,DUPLICATE,F077
+F208,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/verify_kit.py,2345,1a7141c41133e9ebb138a3775f69b893ef32cd949f5487868c35f9449dfa86d4,DUPLICATE,F078
+F209,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/__pycache__/test_mock_modem_api.cpython-313.pyc,4807,220b3b70158e74bce102edd4400eaa8483470283d5f6e390236466d27732e994,DUPLICATE,F079
+F210,RAR/HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/test_mock_modem_api.py,2003,a861bf372deeec11090da57b47e627ecbaa11716890f3f5a34288823b75daa98,DUPLICATE,F080
+F211,history/copy-1/HomeNet OS.rar,1104828,a034b256bb14999844f46ab72b286a6770fb6bf28c5b99c1abe40f75491439a5,FULLY REVIEWED,
+F212,history/copy-2/HomeNet OS.rar,1104828,a034b256bb14999844f46ab72b286a6770fb6bf28c5b99c1abe40f75491439a5,DUPLICATE,F211
+F213,history/image(20261212-075200).webp,13056,d9db3529357907e6f9e5a32e6fc905621ceffc40409860bbfed042505be8919c,FULLY REVIEWED,
+F214,history/image(20261212-075221).webp,10366,8bca4dc9c5686932511c7b0a75289099ab99cc1403ad1f89a978c55e32d04763,FULLY REVIEWED,
+F215,history/image(20261212-075233).webp,5028,4029ca0959cf000950f82952e0feca231e7588b31af5dfd3d518c01aecb8a1ab,FULLY REVIEWED,
+F216,history/image(20261212-075253).webp,30296,7e100adee97fbb697be44072f212171f69dd618bcf3af47f2da8921dc91e82cf,FULLY REVIEWED,
+F217,history/image(20261212-083907).webp,5666,e9b2cc980f5c63d4894cdff57a9d2f154be4b35ee6ccb3eb8faf64bedc8e04ca,FULLY REVIEWED,
+F218,history/log.txt,5143,42e687fab42dbbb311fd3293e6503e943838318880fdaaa1fd27f0d1386113d7,FULLY REVIEWED,
+F219,extra/D5H_Continuation_Prompt_FA.md,9545,0d44b6ecc6cfa194e9813426a506ba344a5325b044401fa7522552e86e76f63f,PARTIALLY REVIEWED,
+F220,extra/D5H_Master_Test_Archive_FA.md,43971,1988833565452ecbb2efa20d817b5dbd7cf468b518d95151a8a9a46ddf2b7d8c,PARTIALLY REVIEWED,
+F221,extra/D5H_WebUI.zip,356450,6385ae803aef6f5d0ff05ad1fad8b1072a2453ed9d0b8da2452f3f4af108d19a,FULLY REVIEWED,
+F222,extra/D5H_WebUI.zip!app.58c25a87.js,116093,04bafe2e8ad814dbc29634e4481095a1f0c37c7d87b0a8ce19b95fa39e4010ba,PARTIALLY REVIEWED,
+F223,extra/D5H_WebUI.zip!chunk-067e8216.f54ae150.js,90884,63c3f3135df4a25e7a42cc840a7b1307aa7b4b87ef8f1df8e9723dcb089e1b83,PARTIALLY REVIEWED,
+F224,extra/D5H_WebUI.zip!chunk-465a9387.24f1d7e5.js,17267,b6e4a4443205a4e8d59b7f61a46002011a3a21704e41ab9b4dd2424bba83f8f4,PARTIALLY REVIEWED,
+F225,extra/D5H_WebUI.zip!chunk-5a2721de.bed84ce4.js,215163,a06e1f94f67207fb57106d0f185c9f319353c90547e8d62f1af20ccb48a240fa,PARTIALLY REVIEWED,
+F226,extra/D5H_WebUI.zip!chunk-commons.629be065.js,21298,adeb6a722ef2abf5ee6c773d391c6d8a490b5e1ce9b3c7052a3ecd3322e1ea88,PARTIALLY REVIEWED,
+F227,extra/D5H_WebUI.zip!chunk-elementUI.7ee4a27d.js,661741,aa37c3bd5e7732b1f0fb6863e7db96539f7c9ef4a7d067b545ac71da75f27087,PARTIALLY REVIEWED,
+F228,extra/D5H_WebUI.zip!chunk-libs.e8e08334.js,257722,412cb3fcab8d888441bba447afb27b054856b7274a9362f683bb52a670e14120,PARTIALLY REVIEWED,
+F229,extra/D5H_WebUI_JavaScript (1).json,3239744,34c82420c7455f31eff9bc55e70247839b3b25764be5a36b25757226de87c288,PARTIALLY REVIEWED,
+F230,extra/D5H_WebUI_JavaScript (1).json!chunk-465a9387.24f1d7e5.js,17267,b6e4a4443205a4e8d59b7f61a46002011a3a21704e41ab9b4dd2424bba83f8f4,DUPLICATE,F224
+F231,extra/D5H_WebUI_JavaScript (1).json!chunk-14da9915.599d2bd9.js,813119,8950759b52c87a60194b6bdf3ac840efaa225037761d2bbe9597983781e4ee98,PARTIALLY REVIEWED,
+F232,extra/D5H_WebUI_JavaScript (1).json!chunk-f58b2bf8.f51bf7c0.js,41360,ac9875c55476d7873cd5026c03b9a9c24c603da6ea200dd0d5d6f28ccacb93d1,PARTIALLY REVIEWED,
+F233,extra/D5H_WebUI_JavaScript (1).json!chunk-commons.629be065.js,21298,adeb6a722ef2abf5ee6c773d391c6d8a490b5e1ce9b3c7052a3ecd3322e1ea88,DUPLICATE,F226
+F234,extra/D5H_WebUI_JavaScript (1).json!chunk-067e8216.f54ae150.js,90884,63c3f3135df4a25e7a42cc840a7b1307aa7b4b87ef8f1df8e9723dcb089e1b83,DUPLICATE,F223
+F235,extra/D5H_WebUI_JavaScript (1).json!chunk-5a2721de.bed84ce4.js,215163,a06e1f94f67207fb57106d0f185c9f319353c90547e8d62f1af20ccb48a240fa,DUPLICATE,F225
+F236,extra/D5H_WebUI_JavaScript (1).json!tinymce.min.js,834084,19ef86215de5de924f7c1a76f4ad7c3b0c1dfbac40af3e28ccdc6d5ceb3c55f8,PARTIALLY REVIEWED,
+F237,extra/D5H_WebUI_JavaScript (1).json!jtopo.js,78805,2ada27ef7214da598d85c5bfce3990325f8ddef16b8c396b1cfa564b84daac00,PARTIALLY REVIEWED,
+F238,extra/D5H_WebUI_JavaScript (1).json!chunk-elementUI.7ee4a27d.js,661741,aa37c3bd5e7732b1f0fb6863e7db96539f7c9ef4a7d067b545ac71da75f27087,DUPLICATE,F227
+F239,extra/D5H_WebUI_JavaScript (1).json!chunk-libs.e8e08334.js,257722,412cb3fcab8d888441bba447afb27b054856b7274a9362f683bb52a670e14120,DUPLICATE,F228
+F240,extra/D5H_WebUI_JavaScript (1).json!app.58c25a87.js,116093,04bafe2e8ad814dbc29634e4481095a1f0c37c7d87b0a8ce19b95fa39e4010ba,DUPLICATE,F222
+F241,extra/D5H_WebUI_JavaScript (2).json,3239744,34c82420c7455f31eff9bc55e70247839b3b25764be5a36b25757226de87c288,DUPLICATE,F229
+F242,extra/D5H_WebUI_JavaScript (2).json!chunk-465a9387.24f1d7e5.js,17267,b6e4a4443205a4e8d59b7f61a46002011a3a21704e41ab9b4dd2424bba83f8f4,DUPLICATE,F224
+F243,extra/D5H_WebUI_JavaScript (2).json!chunk-14da9915.599d2bd9.js,813119,8950759b52c87a60194b6bdf3ac840efaa225037761d2bbe9597983781e4ee98,DUPLICATE,F231
+F244,extra/D5H_WebUI_JavaScript (2).json!chunk-f58b2bf8.f51bf7c0.js,41360,ac9875c55476d7873cd5026c03b9a9c24c603da6ea200dd0d5d6f28ccacb93d1,DUPLICATE,F232
+F245,extra/D5H_WebUI_JavaScript (2).json!chunk-commons.629be065.js,21298,adeb6a722ef2abf5ee6c773d391c6d8a490b5e1ce9b3c7052a3ecd3322e1ea88,DUPLICATE,F226
+F246,extra/D5H_WebUI_JavaScript (2).json!chunk-067e8216.f54ae150.js,90884,63c3f3135df4a25e7a42cc840a7b1307aa7b4b87ef8f1df8e9723dcb089e1b83,DUPLICATE,F223
+F247,extra/D5H_WebUI_JavaScript (2).json!chunk-5a2721de.bed84ce4.js,215163,a06e1f94f67207fb57106d0f185c9f319353c90547e8d62f1af20ccb48a240fa,DUPLICATE,F225
+F248,extra/D5H_WebUI_JavaScript (2).json!tinymce.min.js,834084,19ef86215de5de924f7c1a76f4ad7c3b0c1dfbac40af3e28ccdc6d5ceb3c55f8,DUPLICATE,F236
+F249,extra/D5H_WebUI_JavaScript (2).json!jtopo.js,78805,2ada27ef7214da598d85c5bfce3990325f8ddef16b8c396b1cfa564b84daac00,DUPLICATE,F237
+F250,extra/D5H_WebUI_JavaScript (2).json!chunk-elementUI.7ee4a27d.js,661741,aa37c3bd5e7732b1f0fb6863e7db96539f7c9ef4a7d067b545ac71da75f27087,DUPLICATE,F227
+F251,extra/D5H_WebUI_JavaScript (2).json!chunk-libs.e8e08334.js,257722,412cb3fcab8d888441bba447afb27b054856b7274a9362f683bb52a670e14120,DUPLICATE,F228
+F252,extra/D5H_WebUI_JavaScript (2).json!app.58c25a87.js,116093,04bafe2e8ad814dbc29634e4481095a1f0c37c7d87b0a8ce19b95fa39e4010ba,DUPLICATE,F222
+F253,extra/D5H_WebUI_JavaScript.json,3239744,34c82420c7455f31eff9bc55e70247839b3b25764be5a36b25757226de87c288,DUPLICATE,F229
+F254,extra/D5H_WebUI_JavaScript.json!chunk-465a9387.24f1d7e5.js,17267,b6e4a4443205a4e8d59b7f61a46002011a3a21704e41ab9b4dd2424bba83f8f4,DUPLICATE,F224
+F255,extra/D5H_WebUI_JavaScript.json!chunk-14da9915.599d2bd9.js,813119,8950759b52c87a60194b6bdf3ac840efaa225037761d2bbe9597983781e4ee98,DUPLICATE,F231
+F256,extra/D5H_WebUI_JavaScript.json!chunk-f58b2bf8.f51bf7c0.js,41360,ac9875c55476d7873cd5026c03b9a9c24c603da6ea200dd0d5d6f28ccacb93d1,DUPLICATE,F232
+F257,extra/D5H_WebUI_JavaScript.json!chunk-commons.629be065.js,21298,adeb6a722ef2abf5ee6c773d391c6d8a490b5e1ce9b3c7052a3ecd3322e1ea88,DUPLICATE,F226
+F258,extra/D5H_WebUI_JavaScript.json!chunk-067e8216.f54ae150.js,90884,63c3f3135df4a25e7a42cc840a7b1307aa7b4b87ef8f1df8e9723dcb089e1b83,DUPLICATE,F223
+F259,extra/D5H_WebUI_JavaScript.json!chunk-5a2721de.bed84ce4.js,215163,a06e1f94f67207fb57106d0f185c9f319353c90547e8d62f1af20ccb48a240fa,DUPLICATE,F225
+F260,extra/D5H_WebUI_JavaScript.json!tinymce.min.js,834084,19ef86215de5de924f7c1a76f4ad7c3b0c1dfbac40af3e28ccdc6d5ceb3c55f8,DUPLICATE,F236
+F261,extra/D5H_WebUI_JavaScript.json!jtopo.js,78805,2ada27ef7214da598d85c5bfce3990325f8ddef16b8c396b1cfa564b84daac00,DUPLICATE,F237
+F262,extra/D5H_WebUI_JavaScript.json!chunk-elementUI.7ee4a27d.js,661741,aa37c3bd5e7732b1f0fb6863e7db96539f7c9ef4a7d067b545ac71da75f27087,DUPLICATE,F227
+F263,extra/D5H_WebUI_JavaScript.json!chunk-libs.e8e08334.js,257722,412cb3fcab8d888441bba447afb27b054856b7274a9362f683bb52a670e14120,DUPLICATE,F228
+F264,extra/D5H_WebUI_JavaScript.json!app.58c25a87.js,116093,04bafe2e8ad814dbc29634e4481095a1f0c37c7d87b0a8ce19b95fa39e4010ba,DUPLICATE,F222
+F265,extra/D5h/HomeNet_OS_D5H_Etisalat_Deep_Dive.md,72299,2596183d00be42512f004c5f5daff62994d099a2183489f65063a1a8f48ee319,DUPLICATE,F032
+F266,extra/HomeNet OS — Deep Research and Codex Handoff,234254,a63b72837f675e543e4ee5a5914cfd8268e918cd98119595ad61c7b979df2bc0,PARTIALLY REVIEWED,
+F267,extra/HomeNetOS_AI_Engineering_Kit_README_FA.md,4553,0aca8aa2ebdc017f402aef07354e65a47cdaa680beae564391c589caf639d8b8,DUPLICATE,F030
+F268,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip,69408,248feddd6b67fb49e1b43af51d17b32e905852533bab85388b3d3b26123ab14b,DUPLICATE,F082
+F269,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/PACKAGE_MANIFEST.json,12005,b35a3621d26a9fb4cb0adbbf4454c2b7e9ad778570b740f67d0f0b985941571f,DUPLICATE,F083
+F270,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/README_FA.md,4553,0aca8aa2ebdc017f402aef07354e65a47cdaa680beae564391c589caf639d8b8,DUPLICATE,F030
+F271,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.ps1,2477,e18bf44032236bd9c7ef33439cd2b2edd0a9ec96da7fd3b9ffabc91d1232d4d0,DUPLICATE,F085
+F272,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/install_kit.sh,1664,030a2428544a343e8153589d6c6cb9c168442c5c41649b5110b32212523fbafc,DUPLICATE,F086
+F273,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/agent-handoff/SKILL.md,411,f018ef96cfc14d9daa16a74d99661fec9e3381973299c9273ffb75a511af9fc5,DUPLICATE,F003
+F274,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/change-impact-review/SKILL.md,511,93c16435b5775b081b0e0e2189538414733eb04be4b6e41cec7e348e3dbcb32e,DUPLICATE,F004
+F275,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/device-compatibility-matrix/SKILL.md,603,a7e5e871faf8281eac1c488a844ae4b40a94806283cc40bdc885708db126a502,DUPLICATE,F005
+F276,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/evidence-first-research/SKILL.md,552,8491f3bdadebaeda43e40a18fab48c3557d3e1cb1751b7a9e2d294a6e34935e2,DUPLICATE,F006
+F277,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-inventory/SKILL.md,420,db98fd3fef2994e92c3d043821464c02bb99c0ef28247cdfd04f2e26722abcfa,DUPLICATE,F007
+F278,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/firmware-static-analysis/SKILL.md,791,3eb0201d2868447362d99439dff49e1dce4626c98d2534ecece5cc2214bb7083,DUPLICATE,F008
+F279,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/lab-only-test-design/SKILL.md,546,8b13f277e98327819de3bc4d47848233dafd670a650362d43adbf786e7ae1a1d,DUPLICATE,F009
+F280,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/network-simulation/SKILL.md,512,31227cd641d097cc67323b5e8cd3fd845c83ac8547157b47df45e54286c61bf2,DUPLICATE,F010
+F281,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/project-intake/SKILL.md,604,745c8c884b8cccbe2f2934f542f6eb7255a8258c42210271d1cc6d2451e1460b,DUPLICATE,F011
+F282,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/qemu-openwrt-lab/SKILL.md,653,1f44f463b6c802feea2fc7373190bab21bbe56895d630e5c3daca28a2b385eae,DUPLICATE,F012
+F283,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/recovery-readiness-gate/SKILL.md,695,d6f1a3c7184284112c517f8241420360127a21c2b95a9f6e1618edfbf7073611,DUPLICATE,F013
+F284,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/release-gate/SKILL.md,567,95ccd850e05903d572871846ec933982aa0bc4afb3e4d5446dce589d716f757b,DUPLICATE,F014
+F285,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/sbom-vulnerability-review/SKILL.md,463,6d88a366db7b498b85481cd406a99cb9a20205b0193c58fabae5576d60e3e4dd,DUPLICATE,F015
+F286,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.agents/skills/threat-modeling/SKILL.md,625,dafaea060c95ad8520dd0edbf5192d576573376bd0daa82713aa04cac4a59c7e,DUPLICATE,F016
+F287,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/build-release-engineer.toml,558,12e161c3510d0601b197179a0458d7c0a87e1b577a3fc595a5ee5da7ad15175a,DUPLICATE,F017
+F288,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/d5h-specialist.toml,557,95744e11c3d673b19ff1d1cf2079365015251c62516483b5baa5f246d8ce6fbc,DUPLICATE,F018
+F289,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/documentation-engineer.toml,394,d8e67d946275d21eb49f443a3b36ecb8bfe53c87d5d1ffffe5a7b6ec78d6d013,DUPLICATE,F019
+F290,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/firmware-analyst.toml,571,69b09409f375aa58c70313047a70ceae752aba987f3a1544df2bdc8df882e4d6,DUPLICATE,F020
+F291,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/lab-simulation-engineer.toml,601,7ce48638b9c915ba9087b27304f77d48507bb814a3c0d870d242948209b9294f,DUPLICATE,F021
+F292,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/network-engineer.toml,523,acf99486ab3081ef3b0ddd9b2f314a98c8f0dac8179d1a7cbecc8a1179c54651,DUPLICATE,F022
+F293,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/qa-engineer.toml,511,9b7c7ab2d6c5e79d0418d95217c9ff26b1082027912b91843a2610f61b7d9aa2,DUPLICATE,F023
+F294,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/recovery-reviewer.toml,573,3606d66f10226e004f926c4b7baf0aa528cc93b27449da0747ec7730890f9b87,DUPLICATE,F024
+F295,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/research-coordinator.toml,576,0d4995281365e040d2c8b372066693a22ea0c6f24e0efa1ded6c93d01c8a9ff7,DUPLICATE,F025
+F296,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/security-reviewer.toml,581,afb5e62a52d746631cd6e07f3a850961de94bcb4afb0081d6dc2f6fd21473f6c,DUPLICATE,F026
+F297,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/agents/x28-specialist.toml,557,2f07c81d8b8e694b45c0e2553577da0e7b09c76fa10a8f532fd05e7384066d86,DUPLICATE,F027
+F298,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/.codex/config.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F299,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/AGENTS.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F300,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AGENT_TEAM.md,1286,1b9069411e8779c9490436d01672127a7d45384d15c5d65515d8e2d870b42b4e,DUPLICATE,F037
+F301,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/AI_ECOSYSTEM.md,6366,36400997fc247e944365c74328013effa8c02e98fe7b045275ce84a24650eb06,DUPLICATE,F038
+F302,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/CHANGE_CONTROL.md,723,c30d292358da7c48e9766ee3ff2c58dd4266d7c08fdf19e2b38a94081a1918f9,DUPLICATE,F039
+F303,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/COMPATIBILITY.md,1219,8075aec414916ffaef45a0027a32031f26059b3efc2dee118fdd3a6193806f88,DUPLICATE,F040
+F304,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DECISIONS.md,681,ff89e6134d7e777f8caabc09dc3e1d5ac61480a2a210ddc567861ae284c12668,DUPLICATE,F041
+F305,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_MATRIX_TEMPLATE.md,1392,f74b61b73e021bd2e0bc01b0756a0deee8a0902a9a7dd72092fa2c77fe8d942b,DUPLICATE,F042
+F306,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/DEVICE_RESEARCH_NOTES.md,3773,15529d780af7ec0cb1b00ae72df7a1d963d74090bca96ba4abfc9b38e55c63b6,DUPLICATE,F043
+F307,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/FIRMWARE_HANDLING.md,1014,1fbe16ddabaaa028406df83a21765bd005e4c91164eec61a4d166bfb7b02fe3f,DUPLICATE,F044
+F308,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/GITIGNORE_ADDENDUM.txt,359,27a9e38378ab2a9385c1b850c7036dd3f4dc2055d713966a12f564341d6da1da,DUPLICATE,F045
+F309,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/INSTALL_ORDER_FA.md,3022,25030857cfbcb3b7bd57f26ecb7297db10b63cdc656ea789354069aa528c77f0,DUPLICATE,F046
+F310,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_RUNBOOK.md,1058,822eddcfcc17e3d2a01991ab9c0183c7c851778ed0924aa387a7f08a0009d9e3,DUPLICATE,F047
+F311,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LAB_TEST_STRATEGY.md,2194,19bdf296864cda88ea0a9b918e897c0f97e33489ff9ecee2a3deae37fca65ffa,DUPLICATE,F048
+F312,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/LICENSE_AND_PROVENANCE.md,853,b490a0270890af9f3294c2ffc2a19d9bbaf9ac7c16aabde731b28b8b2edbf868,DUPLICATE,F049
+F313,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/MCP_CANDIDATES.md,2315,175ff3e97066e851b0e1efa1503c20fa502bb158caef0cfea6df13ddbc776054,DUPLICATE,F050
+F314,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PHASE_1_LAB_PROMPT.md,1644,35a0e4a905aebc14c39d4f56f0395953b33842e4a7d19cf35eb70c5bdfc275d8,DUPLICATE,F051
+F315,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/PROJECT_STATE.md,1315,f2cac1bc73b095d981b257d7545443b40cac9fca47a0e7b640d5d7381b270855,DUPLICATE,F052
+F316,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/REPOSITORY_CATALOG.md,2299,185b5d449f8783148f03c06f2313b2be47fa22d2b769519e82e125f06d3013f2,DUPLICATE,F053
+F317,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RESEARCH_SOURCES.md,2816,9b127e9e9eac06800f6ce1d42e854fba9cc5767cd7ebac56dc216b82482561ef,DUPLICATE,F054
+F318,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/RISK_REGISTER.md,1612,5fb2063883cfa2c18e19845a578758b78c8edda30d6eb32276c2f6d42a8dd9e8,DUPLICATE,F055
+F319,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/SAFETY_MODEL.md,2790,15d0403d1cf06a1e833badbacfbee41f11a8b2d65e966a7b9ca4e9394605884c,DUPLICATE,F056
+F320,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/START_HERE_CODEX.md,2821,bfe93712ac1d694bb0b2a1298b802ac25d4216a0fb914e66a895260bede8573d,DUPLICATE,F057
+F321,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_ADOPTION_MATRIX.md,990,b0a80f01e5ac45b9e53d13d1fdf9e62297f2c35066dd5a4d3766699bccd97ce8,DUPLICATE,F058
+F322,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/TOOL_CATALOG.md,5292,5c6028a7c4e4d9b686d3b47c8c855fb6e42f45121dc211f9fb1807edefa0534a,DUPLICATE,F059
+F323,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/AGENTS.homenetos.template.md,3378,b246eb2eab8289caf6f5205cdc2eb6451a3f7f08cf5eb2409cbbbc610e3e4273,DUPLICATE,F029
+F324,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/docs/ai-engineering/templates/codex.config.fragment.toml,329,8926d02a5248426270a7ca267e3dd1085cdd76e8d2e18be2b1491abf61ac2c28,DUPLICATE,F028
+F325,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/__pycache__/mock_modem_api.cpython-313.pyc,3531,6703f288e50de115000ef288556de00b06a85e4207aa9d7bf9612a00846956d8,DUPLICATE,F073
+F326,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/lab/mock_modem_api.py,2106,8ab72699efd58d205b17cb801db956ddf260b1e9e4a7471b7956ff29baba543e,DUPLICATE,F074
+F327,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/__pycache__/verify_kit.cpython-313.pyc,4129,3c2841dd130513c6e27442d5f1afd4a60034350586b86c96eb0fbe335dda32f3,DUPLICATE,F075
+F328,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/firmware_inventory.py,1596,d9d268d036a9cc551f75738f01deca414e53e9fe1298e6b597c08b91eb771e38,DUPLICATE,F076
+F329,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/lab_preflight.py,733,908884f24702c7d3b7edb63993efaf68e82f8bce11fd7971205068adc93db1f1,DUPLICATE,F077
+F330,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/scripts/verify_kit.py,2345,1a7141c41133e9ebb138a3775f69b893ef32cd949f5487868c35f9449dfa86d4,DUPLICATE,F078
+F331,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/__pycache__/test_mock_modem_api.cpython-313.pyc,4807,220b3b70158e74bce102edd4400eaa8483470283d5f6e390236466d27732e994,DUPLICATE,F079
+F332,extra/HomeNetOS_AI_Engineering_Kit_v1.0.zip!HomeNetOS-AI-Engineering-Kit-v1.0/payload/tests/test_mock_modem_api.py,2003,a861bf372deeec11090da57b47e627ecbaa11716890f3f5a34288823b75daa98,DUPLICATE,F080
+F333,extra/HomeNet_OS_Codex_Master_Handoff.md,118840,1da23ed7b5562ae319e73514edbb83c6e6b803a1d55c10829206da5432e33c5e,DUPLICATE,F031
+F334,extra/HomeNet_OS_Deep_Research_and_Codex_Handoff.md,202974,ce3d2dc529e4f7721fc0282a28b818e60af3c3fe7852f26b19e35ef0fd267774,DUPLICATE,F033
+F335,extra/سند پایه تحقیق و طراحی HomeNet OS,483707,99a73fc5aca5940d49b9f187eff439841641e215b3611fd576f8080ff231909c,PARTIALLY REVIEWED,
+F336,shots/D5h/Pasted text.txt,17654,b5074ef566210c3ffffd3fce79c5860c89bf4b2fa066d847c852fa6ce500849e,PARTIALLY REVIEWED,
+F337,shots/image(20261212-172106).webp,23736,f1bbc8606f8ae37209e2e71785338c25eb01b7614bbfca1c63fbb5def8744c16,FULLY REVIEWED,
+F338,shots/image(20261212-172114).webp,4210,e0a9b48c49ba9ee9f1de02863d43df11fabb5ae8ad2b08aa8044e0c49760961c,FULLY REVIEWED,
+F339,shots/image(20261212-172120).webp,8636,65112aacc516a1cb1fb994ca399b50de70c02b063021ceef60f00f4029b49874,FULLY REVIEWED,
+F340,shots/image(20261212-181943).webp,14768,1c6bc79a1108f365868c4422430c495c9644e82d28e11f81cde0b84474632d8c,PARTIALLY REVIEWED,
+F341,shots/image(20261212-182549).webp,24952,706cad580ca674295585ac92f1138bf048566f29e182fa53979cbbbcb33fbd01,PARTIALLY REVIEWED,
+F342,shots/image(20261212-184214).webp,14998,069727120f00daff18c016cecf92b616a617c617298f3b7c00c4f8b6b10417c4,PARTIALLY REVIEWED,
+F343,shots/image(20261212-184303).webp,2924,1ce075ee2569315e37cc2020369a02f90c910cf2fd57686b0e626ebcfe5b427e,PARTIALLY REVIEWED,
+F344,shots/image(20261212-184544).webp,6950,69a2eb3655cb7ac9d56d22a21c9828489c0c912a3225d31453ebdb1012d1470d,PARTIALLY REVIEWED,
+F345,shots/image(20261212-184606).webp,14494,ab3bf88cd6169dd1a669072dea4c565432985818342b203f49cfb88bbe9a41ab,PARTIALLY REVIEWED,
+F346,shots/image(20261212-184928).webp,14688,a1b9b556991d7c7e6cda5ff6b2efb7028406679b1c4f6ed7db91ca00301cb034,PARTIALLY REVIEWED,
+F347,shots/image(20261212-185116).webp,19360,abd1d5ace2dd1131a32f3e4405b57c872d056a395f092ec5d01f7acf9df91a61,PARTIALLY REVIEWED,
+F348,shots/image(20261212-185148).webp,7222,a1ad85e65d633398f9029aa3f2d3376f4d9a7d399a275b577778a89e0cf6c326,FULLY REVIEWED,
+F349,shots/image(20261212-185153).webp,4538,dc0dab51cc96044870ba37fac4b687f30bd71ec4b8c322fb4185ade51fe5507e,FULLY REVIEWED,
+F350,shots/image(20261212-185201).webp,3336,3c96e9270cf0bcfc3abe284f13ad23840b603b7b8212894fe0d10afef93a218f,FULLY REVIEWED,
+F351,shots/image(20261212-185436).webp,3336,3c96e9270cf0bcfc3abe284f13ad23840b603b7b8212894fe0d10afef93a218f,DUPLICATE,F350
+F352,shots/image(20261212-185442).webp,7222,a1ad85e65d633398f9029aa3f2d3376f4d9a7d399a275b577778a89e0cf6c326,DUPLICATE,F348
+F353,shots/image(20261212-185442-38853203).webp,4538,dc0dab51cc96044870ba37fac4b687f30bd71ec4b8c322fb4185ade51fe5507e,DUPLICATE,F349
+F354,shots/image(20261212-185456).webp,25534,9456737b89b8c8055d367a74bca9fe67a59149a20a2a35145d644b2eb32264c6,FULLY REVIEWED,
+F355,shots/image(20261212-185732).webp,9914,cc710b9da07de0a64a373b63780219e8d37620e6e6c08c055ac277f63f523d21,PARTIALLY REVIEWED,
+F356,shots/image(20261212-185751).webp,6954,a33999071591afb7c773278a502d44f4109637f8f30c33ee8aeb6d38e227e28e,PARTIALLY REVIEWED,
+F357,shots/image(20261212-185757).webp,24242,d8449c2e4c2bd50f7806ed5d1bea65f51c016346183e3f609ee02746da5ef8dd,FULLY REVIEWED,
+F358,shots/image(20261212-185805).webp,3224,cb3ee96c4fd5db5bc92897ee93fdd625603a592c03628020538b6b3bad7a33f6,PARTIALLY REVIEWED,
+F359,shots/image(20261212-185810).webp,7174,bc22e858a1b9c08169701e1a4efc8a3e21fcad99ceac201b655210e9e111d369,PARTIALLY REVIEWED,
+F360,shots/image(20261212-185817).webp,4790,59b8ec26a7bf94bc6ecdfc453dc7525c507d1d8abaecf544dda26d4893cfd958,PARTIALLY REVIEWED,
+F361,shots/image(20261212-185824).webp,7916,9fa8beda3cec671a8e3e3c52716868cd454c10246a164f7608501878e1636720,PARTIALLY REVIEWED,
+F362,shots/image(20261212-185830).webp,7764,341e074dc781c32af4f4e0a83d0a52b77aa9381efea0604742ccfad5e4829b15,PARTIALLY REVIEWED,
+F363,shots/image(20261212-190149).webp,17448,28c764fff306fa77f7155d3255204d2d96e30457bea324da8251d8254eb82cf4,FULLY REVIEWED,
+F364,shots/image(20261212-190323).webp,11948,c90fac0dda9b4cbba5df950fbcd036a7db322c0e35b03b2fcd1a6c52e43acbe7,PARTIALLY REVIEWED,
+F365,shots/image(20261212-190331).webp,7988,b9207a2c9909fe8c24bb411e62dc2552d816f90742954533727dbe49fc64ef12,PARTIALLY REVIEWED,
+F366,shots/image(20261212-190524).webp,73170,9e90fae9383d554d590b377ddeab4f44cda1cc5ef4aa2e64cbca5afcb6533ac6,PARTIALLY REVIEWED,
+F367,shots/image(20261212-190924).webp,24398,39e00621e6aab1a9164c718b8a427dfd18cfd3442ee80d06104fe333ac7d7d8c,FULLY REVIEWED,
+F368,shots/image(20261212-190933).webp,24522,edf1927966dc4b7badf2c99e6fea5dc6faacff12e2243c135032ea80fc29f9d5,PARTIALLY REVIEWED,
+F369,shots/image(20261212-191723).webp,62044,4a643728003a3c08de7813b79fe82e147c8a43ed70d763dbabdf788b1b07b5a7,PARTIALLY REVIEWED,
+F370,shots/image(20261212-191748).webp,24756,0a68664c701d43ce8a151d8a5d961ea0d685fb5544fe2c6697cc623a1420e6ce,FULLY REVIEWED,
+F371,shots/image(20261212-191922).webp,4698,9c3247208fe7ae2d5ce45813e26ce5d37bd4902c2891798e7f6d74f6fcf38107,PARTIALLY REVIEWED,
+F372,shots/image(20261212-192058).webp,5832,08a8a52fbe1715a83b59d18dea50178a3830af105a01393df23bdf4cb9149cd5,FULLY REVIEWED,
+F373,shots/image(20261212-192200).webp,8172,37aacbd52513c73361f1cb65a0777ad8794cf5e89388e0d178a90f667c13af67,PARTIALLY REVIEWED,
+F374,shots/image(20261212-192319).webp,17352,03e47ffdb51aaa5b86c229facd3602780f66f9e3de6c20c4212e25ea900fabb7,PARTIALLY REVIEWED,
+F375,shots/image(20261212-192425).webp,15622,bc15610f62df71cb66c01611c56346609214c6b168b79621d62662936ba75208,FULLY REVIEWED,
+F376,shots/image(20261212-192457).webp,16434,4a009e121bd7b7451890c8130702837b790b890771cb4445ec8a79a8991d412b,FULLY REVIEWED,
+F377,shots/image(20261212-192512).webp,28460,7e1c06f63dd4856301c23295fb22e6b37007879b34e9db3561995a5efd79adfc,FULLY REVIEWED,
+F378,prev0/Screenshots.rar,4038762,137e20a3986e5b2a0701871fc3122f1d8912267452dc0742da3fe0f0fd7bfe1d,FULLY REVIEWED,
+F379,Full_Context_Migration_Document_FA.md,83375,617b00ab69d7cc6042a0af2248342ac7e131492a6805e3a6740186f27f333ca7,PARTIALLY REVIEWED,
+F380,Screenshots.rar!Screenshot_20261212-215520.png,148299,07122629f5ab3747db377e76b00a379ba7de5e17bdc5506d48e9137d9ae10213,PARTIALLY REVIEWED,
+F381,Screenshots.rar!Screenshot_20261212-215557.png,89946,b624104168f4d966999433aeb50ed3fc8afe36e038b2dea6278a5a6445fe9424,PARTIALLY REVIEWED,
+F382,Screenshots.rar!Screenshot_20261212-215602.png,135028,a20f960ab064ee949c35e689b9621ab56949dded238a72e7e4c61e98e1d96388,PARTIALLY REVIEWED,
+F383,Screenshots.rar!Screenshot_20261212-215623.png,150311,1943b03fbd79e07249a5b6d8312320618ac01c051efcf867d1472cff21cea00c,PARTIALLY REVIEWED,
+F384,Screenshots.rar!Screenshot_20261212-215627.png,79288,d034b59560fcefd8a8de9cd949ce3e0d5b647448db57b805bcb5d7de731b63b4,PARTIALLY REVIEWED,
+F385,Screenshots.rar!Screenshot_20261212-215708.png,122125,d7a1a53cc63c34839db529398325f6ec319a40f323bbd8df1581021b9b9ee618,PARTIALLY REVIEWED,
+F386,Screenshots.rar!Screenshot_20261212-215712.png,80902,62023611f5478236f723a057aac761b775216eed1681967ef3a67a922fbb2267,PARTIALLY REVIEWED,
+F387,Screenshots.rar!Screenshot_20261212-215728.png,174288,6f48b541df3e80ab8a88cbc20f47027284980dd43111c19707c5ca1cad170c2a,PARTIALLY REVIEWED,
+F388,Screenshots.rar!Screenshot_20261212-215735.png,219481,3dd454f857f619371a58e5af2ae26ac456d1ca3773e28b9098f96abc7d1f9079,PARTIALLY REVIEWED,
+F389,Screenshots.rar!Screenshot_20261212-215738.png,82700,6a14b0ae791555d1a675b8d38f385bc16d284d9850b9836fb5a36ae81567ef37,PARTIALLY REVIEWED,
+F390,Screenshots.rar!Screenshot_20261212-215744.png,219481,8217758a6fbc0a19ee0a801486128d963466d667beaf2440111c8b3a876cb167,PARTIALLY REVIEWED,
+F391,Screenshots.rar!Screenshot_20261212-215759.png,104355,9477343c57c84dfb34a56d82c1a5a7f3cea8859ae10a9e8f2fdbaaa72973fd47,PARTIALLY REVIEWED,
+F392,Screenshots.rar!Screenshot_20261212-215817.png,159299,45e09ccd00db349e539d353d97de73cb661a55b6041ed71ee11b819214b62b62,PARTIALLY REVIEWED,
+F393,Screenshots.rar!Screenshot_20261212-215828.png,263676,8c357cf7b2eaa935be52a9953384176eddb513ea32e0739df3b4c49b24e78687,PARTIALLY REVIEWED,
+F394,Screenshots.rar!Screenshot_20261212-215833.png,106878,f7d749b712bc7a38b7dd2efc860a09da2d57d5fed8b9c3c24759070ece26a0d5,PARTIALLY REVIEWED,
+F395,Screenshots.rar!Screenshot_20261212-215840.png,172341,a064a79fdac3205ea1436df3696fe82d5add16448429f87d7bdb98c9bc225607,PARTIALLY REVIEWED,
+F396,Screenshots.rar!Screenshot_20261212-215845.png,196333,9b50c4336ce5d8ae031314f0cea30c551b63e62deff230adde218c56b5ddbd88,PARTIALLY REVIEWED,
+F397,Screenshots.rar!Screenshot_20261212-215905.png,238249,bdd510af36b9848366686c25922016e854fd527309a43fc967506d0c8abe9f3b,PARTIALLY REVIEWED,
+F398,Screenshots.rar!Screenshot_20261212-215919.png,354203,3ec8cb5e70e4774a83be53a5c6f730159d51def541ca0eb7c65b929641c2f132,PARTIALLY REVIEWED,
+F399,Screenshots.rar!Screenshot_20261212-215925.png,191140,caa98a0433b26b5e2de1de83e1d3c73e7abf19088f094ec604f42f27da7864c7,PARTIALLY REVIEWED,
+F400,Screenshots.rar!Screenshot_20261212-215942.png,172105,cbddceca348e883c98c1ba3d9be0c25a52b830b35df5a91c5a94bc1baedecdb6,PARTIALLY REVIEWED,
+F401,Screenshots.rar!Screenshot_20261212-215945.png,192929,8ceb856ae00e8300ebca34a584a476469adfebc8501009cb6849c5291fde8fac,PARTIALLY REVIEWED,
+F402,Screenshots.rar!Screenshot_20261212-220020.png,108919,c161361c3a6ca661d3ffd0a945f607d7f677f26539c34122014ad3e71da20e60,PARTIALLY REVIEWED,
+F403,Screenshots.rar!Screenshot_20261212-220024.png,193867,6d61b5a6d8c64b456d7f830ad031a50cc644597239f0bdd9139ec535ab7fed1f,PARTIALLY REVIEWED,
+F404,Screenshots.rar!Screenshot_20261212-220057.png,100885,be31e9ffa6da9a60c1d9bd31c151e68e0954df16552cae18ea143d2ca0b91afc,PARTIALLY REVIEWED,
+F405,Screenshots.rar!Screenshot_20261212-220100.png,154674,f451edee6207aa2d476153234cfa2489a231cc32e6109ad90f3bcc1c11d6fe1c,PARTIALLY REVIEWED,
+F406,Screenshots.rar!Screenshot_20261212-220104.png,187985,0f1e82eea0042824f5ee692589fc33bb58057e409e21651b437f0d7def3705b8,PARTIALLY REVIEWED,

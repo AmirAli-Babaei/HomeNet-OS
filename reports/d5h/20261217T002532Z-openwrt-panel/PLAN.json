@@ -1,0 +1,98 @@
+[
+  {
+    "phase": "strict_healthy",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "strict_healthy",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "strict_outage",
+    "family": 4,
+    "decision": "DENY",
+    "wan": null,
+    "tunnel": null,
+    "action": "drop"
+  },
+  {
+    "phase": "strict_outage",
+    "family": 6,
+    "decision": "DENY",
+    "wan": null,
+    "tunnel": null,
+    "action": "drop"
+  },
+  {
+    "phase": "strict_recovery",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "strict_recovery",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_healthy",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_healthy",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_outage",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "FIBER",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_outage",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "FIBER",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_recovery",
+    "family": 4,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  },
+  {
+    "phase": "preferred_recovery",
+    "family": 6,
+    "decision": "ALLOW",
+    "wan": "DSL",
+    "tunnel": null,
+    "action": "accept"
+  }
+]

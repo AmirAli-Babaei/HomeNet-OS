@@ -1,0 +1,13 @@
+test_health_is_lab_only (test_mock_modem_api.MockApiTests.test_health_is_lab_only) ... ok
+test_post_is_read_only (test_mock_modem_api.MockApiTests.test_post_is_read_only) ... ok
+test_status_is_synthetic (test_mock_modem_api.MockApiTests.test_status_is_synthetic) ... ok
+test_unknown_path (test_mock_modem_api.MockApiTests.test_unknown_path) ... ok
+
+[mock-api] "GET /health HTTP/1.1" 200 -
+[mock-api] "POST /api/status HTTP/1.1" 405 -
+[mock-api] "GET /api/status HTTP/1.1" 200 -
+[mock-api] "GET /missing HTTP/1.1" 404 -
+----------------------------------------------------------------------
+Ran 4 tests in 0.577s
+
+OK

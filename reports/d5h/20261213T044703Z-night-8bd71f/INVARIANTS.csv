@@ -1,0 +1,5 @@
+profile,combinations,fiber,dsl,cell,vpn_fiber,vpn_dsl,deny,mismatches,exposed_vpn,unauthorized_cell,premature_dsl,unnecessary_denial,model_check,product_test
+game,8192,1344,384,84,0,0,6380,0,0,0,0,0,PASS,NOT RUN
+download-A,8192,1536,192,84,0,0,6380,0,0,0,0,0,PASS,NOT RUN
+download-B,8192,1536,180,96,0,0,6380,0,0,0,0,0,PASS,NOT RUN
+vpn-required,8192,0,0,0,640,80,7472,0,0,0,0,0,PASS,NOT RUN

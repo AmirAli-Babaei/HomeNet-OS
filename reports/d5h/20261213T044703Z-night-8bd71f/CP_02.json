@@ -1,0 +1,65 @@
+{
+ "run_id": "20261213T044703Z-night-8bd71f",
+ "started_utc": "2026-12-13T04:47:03Z",
+ "deadline_utc": "2026-12-13T06:47:03Z",
+ "checkpoint_utc": "2026-12-13T04:52:41Z",
+ "quota_status": "QUOTA_UNAVAILABLE",
+ "completed": [
+  "مبنا",
+  "رأی اولیه",
+  "شناسنامه و شواهد"
+ ],
+ "counts": {
+  "facts": 40,
+  "references": 99,
+  "distinct": 65,
+  "transcribed_fids": 10,
+  "web_prior": 7
+ },
+ "pending": [
+  "بازیابی و مجوز",
+  "ردیابی",
+  "مدل",
+  "معماری",
+  "تحویل"
+ ],
+ "blocked": [
+  "تماس دستگاه",
+  "پشتیبان عملی",
+  "بازیابی مستقل",
+  "ساخت و نصب"
+ ],
+ "next_action": "بررسی B و G و قلمرو مجوز",
+ "files": [
+  {
+   "name": "BASE_START.csv",
+   "bytes": 10838,
+   "sha256": "f63a4521c04a824bd5bd509666bd4e1f4d98d6df1c510149be615abc5561fbff"
+  },
+  {
+   "name": "CP_01.json",
+   "bytes": 1083,
+   "sha256": "f4e4002088fc525f209cd7fe1538e73519cbc952cb62835904119337d6d6fea8"
+  },
+  {
+   "name": "EVIDENCE_FA.md",
+   "bytes": 7451,
+   "sha256": "5d5e178a3292d43ce057a2ac70899940504bf66b2316099d36c27a134e92936b"
+  },
+  {
+   "name": "FACT_REVIEW.csv",
+   "bytes": 18850,
+   "sha256": "9e0e8ce3250476e1133826d3978db6e3f942ccd48e443287669a535a3d6edaaa"
+  },
+  {
+   "name": "RECOVERY_PRELIM_FA.md",
+   "bytes": 566,
+   "sha256": "5f154c32d1acf1d1585b75e30fd689f0f9ccce5aa20290f22c7153df13e49ab7"
+  },
+  {
+   "name": "RUN.md",
+   "bytes": 2707,
+   "sha256": "eafa963356afa48fb512dacf7fe74503d4f8a78cf6a37b3a8c99d4159b50ce43"
+  }
+ ]
+}

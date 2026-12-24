@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "source": "d5h-mock",
+  "capturedAt": "2026-12-21T11:38:01.600Z",
+  "captureDomain": null,
+  "device": {
+    "model": "D5H-EA62",
+    "release": "130.4249.401.051"
+  },
+  "interfaces": [
+    {
+      "name": "cellular",
+      "kind": "cellular",
+      "up": null,
+      "state": "connected",
+      "protocol": null
+    }
+  ],
+  "cellular": {
+    "workMode": "4G"
+  },
+  "capabilities": {
+    "identity": "IMPLEMENTED",
+    "network": "IMPLEMENTED",
+    "cellular": "IMPLEMENTED",
+    "signal": "IMPLEMENTED",
+    "bands": "UNVERIFIED",
+    "wifi": "UNVERIFIED",
+    "lan": "UNVERIFIED",
+    "dhcp": "UNVERIFIED",
+    "traffic": "UNVERIFIED",
+    "logs": "BLOCKED",
+    "backup": "BLOCKED",
+    "login": "IMPLEMENTED"
+  },
+  "applied": false
+}

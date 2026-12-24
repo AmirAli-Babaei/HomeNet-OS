@@ -1,0 +1,17 @@
+id,scenario,expected,action,explanation,result
+cold-6,"{""cold"":true,""second"":6}",fiber,fiber,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+cold-8,"{""cold"":true,""second"":8}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+recover-8,"{""second"":8}",fiber,fiber,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+recover-38,"{""second"":38}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+existing-38,"{""session"":true}",fiber,fiber,مسیر نشست معتبر حفظ شد.,PASS
+new-policy,"{""session"":true,""changed"":true}",interrupt,interrupt,نسل سیاست تغییر کرده است. اتصال تازه لازم است.,PASS
+new-user-block,"{""restricted"":true}",deny,deny,منع صریح عبور.,PASS
+vpn-drop,"{""vpn"":true,""tunnel"":false}",deny,deny,تونل اجباری قطع است.,PASS
+dns-required,"{""dns"":true,""resolver"":false}",deny,deny,DNS اجباری در دسترس نیست.,PASS
+dns-optional,"{""resolver"":false}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+download-A,"{""profile"":""A"",""fiber"":false,""permit"":true}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+download-B,"{""profile"":""B"",""fiber"":false,""permit"":true}",cell,cell,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+budget-zero,"{""profile"":""B"",""fiber"":false,""permit"":true,""quota"":false}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+bad-meter,"{""profile"":""B"",""fiber"":false,""permit"":true,""counter"":false}",dsl,dsl,اولین مسیر مجاز بر پایهٔ اولویت.,PASS
+no-consent,"{""fiber"":false,""dsl"":false}",deny,deny,مسیر سالم و مجازی باقی نمانده است.,PASS
+total-loss,"{""fiber"":false,""dsl"":false,""cell"":false}",deny,deny,مسیر سالم و مجازی باقی نمانده است.,PASS

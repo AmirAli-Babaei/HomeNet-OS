@@ -1,0 +1,13 @@
+{
+  "status": "PROBE_OK",
+  "exit": 0,
+  "error": null,
+  "stderr": "",
+  "guestLogSHA256": "26d39d43493c715253b7d3c9006946d2d571965256a9e6565a3481da74f338a5",
+  "bootLogSHA256": "90b36943a53507b9a501e5398297e60eddefacd573b278f4a89bd489d956481f",
+  "shutdown": {
+    "powerDown": true,
+    "bootmntFailure": false,
+    "unitFailures": 1
+  }
+}

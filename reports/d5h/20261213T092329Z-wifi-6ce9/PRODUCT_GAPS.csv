@@ -1,0 +1,86 @@
+id,title,priority,family,lab_test,tested_scope,lab_result,original_acceptance_target,product_test
+R001,APN Management,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,APN معتبر با خواندن مجدد یکسان و مقدار نامعتبر مردود,NOT RUN
+R002,Multi-APN در صورت پشتیبانی,P2,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,دو context با مسیر مجزا یا اعلام unavailable,NOT RUN
+R003,Operator Selection,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,کد اپراتور منتخب با وضعیت ثبت شبکه اشتباه نشود,NOT RUN
+R004,Automatic/Manual Network Selection,P1,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,بازگشت خودکار از انتخاب دستی در مدل داده,NOT RUN
+R005,LTE/5G SA/NSA,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,تفکیک mode درخواستی از RAT فعال,NOT RUN
+R006,Band Lock,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,ماسک باند مجاز حفظ و باند خارج پروفایل رد شود,NOT RUN
+R007,Cell Lock,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,شاهد سلول سرویس‌دهنده پس از انتخاب یا قابلیت قفل غیرفعال,NOT RUN
+R008,PCI Selection,P2,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,PCI بدون فرکانس و RAT برای انتخاب کافی نباشد,NOT RUN
+R009,Carrier Aggregation Status,P1,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,نمایش PCell و SCC فعال جدا از همسایه,NOT RUN
+R010,RSRP / RSRQ / SINR / RSSI,P1,رادیو,device.test.js,مقدار و واحد نمونه مصنوعی یا وضعیت فقدان و کهنگی,PASS_PARTIAL,واحد، زمان و مقدار ناموجود هر چهار شاخص درست,NOT RUN
+R011,SIM Status,P1,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,غایب، قفل و آماده سه حالت جدا,NOT RUN
+R012,SIM PIN,P2,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,بدون تکرار خودکار و ذخیره PIN در لاگ,NOT RUN
+R013,SMS,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,ورود و خروج پیام ساختگی فارسی با ACL,NOT RUN
+R014,USSD,P2,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,پایان یا timeout نشست ساختگی,NOT RUN
+R015,Roaming,P1,رادیو,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,پیش‌فرض عدم مصرف لینک رومینگ بدون اجازه,NOT RUN
+R016,Modem Diagnostics,P1,رادیو,UNMAPPED,معیار اجرا نشده,NOT RUN,خطای ثبت و نبود داده با دو علت مجزا,NOT RUN
+R017,DHCP WAN,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,تمدید lease بدون دو default ناخواسته,NOT RUN
+R018,Static WAN,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,همپوشانی subnet رد شود,NOT RUN
+R019,PPPoE,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,قطع و اتصال مجدد سرویس آزمایشگاهی بدون افشای رمز,NOT RUN
+R020,VLAN,P1,WAN,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,tag مورد انتظار روی WAN مجازی درست,NOT RUN
+R021,MTU,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,ترافیک بزرگ و PMTU بدون blackhole,NOT RUN
+R022,MAC Clone,P2,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,MAC تکراری رد و مقدار قبلی قابل برگشت,NOT RUN
+R023,WAN Port Reassignment,P1,WAN,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,از دست رفتن آخرین پورت مدیریت رد شود,NOT RUN
+R024,Port Status,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,carrier و سلامت اینترنت مستقل باشند,NOT RUN
+R025,Link Speed,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,سرعت مذاکره‌شده جدا از throughput,NOT RUN
+R026,LAN/WAN Segmentation,P1,WAN,UNMAPPED,معیار اجرا نشده,NOT RUN,ورودی WAN به مدیریت LAN مسدود,NOT RUN
+R027,IPv4/IPv6,P1,WAN,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,سناریوی dual stack و انقضای prefix,NOT RUN
+R035,Per-Domain Routing,P1,مسیر,UNMAPPED,معیار اجرا نشده,NOT RUN,انقضای A و AAAA طبق TTL، برخورد IP اعلام شود,NOT RUN
+R042,Traffic Accounting,P1,مسیر,UNMAPPED,معیار اجرا نشده,NOT RUN,رشد شمارنده با ترافیک معلوم و بدون دوباره‌شماری,NOT RUN
+R045,Xray,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,پردازش نمونه مجاز و خطای روشن نسخه ناسازگار,NOT RUN
+R046,VLESS,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,نشست کنترل‌شده داخلی یا رد پیکربندی ناقص,NOT RUN
+R047,Reality,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,اعتبارسنجی گزینه‌های الزامی و حذف راز از خروجی,NOT RUN
+R048,VMess در صورت نیاز,P2,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,فقط در صورت درخواست و پشتیبانی نسخه,NOT RUN
+R049,Trojan,P2,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,تست اتصال آزمایشگاهی مثبت و منفی,NOT RUN
+R050,Shadowsocks,P2,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,روش رمز ناسازگار خطای روشن,NOT RUN
+R051,WireGuard,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,handshake آزمایشگاهی و مسیر برگشت درست,NOT RUN
+R052,OpenVPN,P2,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,بازگشت تونل آزمایشگاهی بعد از قطع,NOT RUN
+R053,Subscription Import,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,ورودی بزرگ یا مقصد داخلی رد شود,NOT RUN
+R054,Subscription Update,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,خطای دریافت نسل سالم را حفظ کند,NOT RUN
+R055,Node Management,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,شناسه تکراری رد و حذف نود مورد استفاده مسدود,NOT RUN
+R056,Automatic Node Selection,P2,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,نوسان کوتاه موجب تعویض مکرر نشود,NOT RUN
+R058,Per-Domain VPN,P1,VPN,UNMAPPED,معیار اجرا نشده,NOT RUN,دامنه آزمایشی به مسیر انتخابی برای هر دو خانواده برسد,NOT RUN
+R063,Firewall Zones,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,ماتریس zone به zone با پیش‌فرض منع,NOT RUN
+R064,NAT,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,ترجمه مسیر برگشت IPv4 درست,NOT RUN
+R065,Port Forwarding,P1,حفاظت,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,فقط مقصد و پورت تعریف‌شده به سرویس آزمایشی برسد,NOT RUN
+R066,DHCP,P1,حفاظت,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,lease درست در subnet درست,NOT RUN
+R067,Static Leases,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,رزرو تکراری رد شود,NOT RUN
+R068,DNS Cache,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,انقضا و پاسخ منفی تست شود,NOT RUN
+R069,DNS-over-HTTPS,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,گواهی نامعتبر موجب fallback ناخواسته نشود,NOT RUN
+R070,DNS-over-TLS,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,خطای نام سرور موجب رد شود,NOT RUN
+R071,Ad Blocking,P2,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,لیست معتبر و استثنای محلی با محدودیت RAM,NOT RUN
+R072,Device Isolation,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,دو کلاینت جدا به یکدیگر نرسند,NOT RUN
+R073,Guest Network,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,مهمان به مدیریت دسترسی نداشته باشد,NOT RUN
+R074,IoT Network,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,فقط سرویس محلی مجاز برای IoT,NOT RUN
+R075,VLAN,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,نشت بین VLANهای داخلی صفر,NOT RUN
+R076,Access Control,P1,حفاظت,UNMAPPED,معیار اجرا نشده,NOT RUN,نقش مشاهده‌گر نتواند اعمال کند,NOT RUN
+R078,مصرف هر دستگاه,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,شمارش کلاینت با داده معلوم و چرخه DHCP,NOT RUN
+R079,مصرف هر WAN,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,تفکیک WAN با صفرشدن شمارنده بعد از راه‌اندازی,NOT RUN
+R080,سرعت لحظه‌ای,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,مشتق بایت بر زمان واقعی,NOT RUN
+R081,تاریخچه مصرف,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,انقضای داده و سقف ذخیره رعایت شود,NOT RUN
+R082,Uptime,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,زمان سیستم از uptime مستقل,NOT RUN
+R083,Latency,P1,پایش,scenarios.test.js,اثر تغییر یک ورودی بر نرخ و تأخیر محاسباتی دو لینک,PASS_PARTIAL,میانه و p95 هر WAN جدا,NOT RUN
+R084,Packet Loss,P1,پایش,scenarios.test.js,اثر تغییر یک ورودی بر نرخ و تأخیر محاسباتی دو لینک,PASS_PARTIAL,تعداد از دست رفته بر کل با پنجره مشخص,NOT RUN
+R085,Jitter,P1,پایش,scenarios.test.js,اثر تغییر یک ورودی بر نرخ و تأخیر محاسباتی دو لینک,PASS_PARTIAL,تعریف تغییر RTT متوالی و واحد ms,NOT RUN
+R087,CPU,P1,پایش,device.test.js,مقدار و واحد نمونه مصنوعی یا وضعیت فقدان و کهنگی,PASS_PARTIAL,اوج هر هسته ثبت شود,NOT RUN
+R088,RAM,P1,پایش,device.test.js,مقدار و واحد نمونه مصنوعی یا وضعیت فقدان و کهنگی,PASS_PARTIAL,MemAvailable و RSS مستقل,NOT RUN
+R089,Temperature,P1,پایش,device.test.js,مقدار و واحد نمونه مصنوعی یا وضعیت فقدان و کهنگی,PASS_PARTIAL,سنسور ناموجود صفر نشود,NOT RUN
+R090,Logs,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,چرخش لاگ با حذف کلید و توکن,NOT RUN
+R091,Alerts,P1,پایش,UNMAPPED,معیار اجرا نشده,NOT RUN,یک هشدار و یک رفع برای هر رخداد,NOT RUN
+R092,Persian/English,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,تعویض زبان با حفظ فرم,NOT RUN
+R093,RTL/LTR,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,IP و نسخه در RTL به ترتیب صحیح,NOT RUN
+R094,Responsive Design,P1,رابط,browser.test.js,عرض ۳۶۰ و ۳۹۰ و ۱۲۸۰، RTL و سرریز صفحه و عناصر منتخب,PASS_PARTIAL,بدون بریدگی در عرض ۳۶۰ و ۱۲۸۰,NOT RUN
+R095,Dashboard حرفه‌ای,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,نمایش سلامت و زمان آخرین نمونه,NOT RUN
+R096,مدیریت دستگاه‌ها,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,هویت مستعار و مسیر واقعی کلاینت,NOT RUN
+R097,مدیریت WAN,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,ذخیره آزمایشی و برگشت تغییر غلط,NOT RUN
+R098,مدیریت Cellular,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,نمایش کنترل فقط با capability معتبر,NOT RUN
+R099,Rule Editor,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,پیش‌نمایش تعارض و علت برنده,NOT RUN
+R100,VPN Dashboard,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,وضعیت نود و حالت بسته بدون راز,NOT RUN
+R101,Traffic Dashboard,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,بازه و واحد قابل تشخیص,NOT RUN
+R102,Diagnostics,P1,رابط,UNMAPPED,معیار اجرا نشده,NOT RUN,خروجی پاک‌سازی‌شده و بدون عملیات خودکار,NOT RUN
+R103,Backup/Restore,P1,رابط,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,نسخه ناسازگار رد و بازیابی ساختگی معتبر,NOT RUN
+R104,Update Management,P1,رابط,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,امضای نامعتبر یا target غلط رد شود,NOT RUN
+B04,QoS/SQM,P1,تکمیلی,UNMAPPED,معیار اجرا نشده,NOT RUN,بهبود p95 زیر بار و گزارش افت throughput نسبت به baseline,NOT RUN
+B05,Wi-Fi و Mesh,P2,تکمیلی,browser.test.js,نام و شاهد داخلی، وضعیت نامعلوم، نبود کنترل اعمال در نمای دستگاه,PASS_PARTIAL,تست تفکیک باند و association، منع Mesh فاقد شاهد,NOT RUN
+B09,مدیریت سهمیه,P1,تکمیلی,simulation.test.js / scenarios.test.js,اتمام بودجه و خرابی شمارنده موجب حذف مسیر هزینه‌دار,PASS_PARTIAL,اتمام بودجه 5G به deny یا مسیر مجاز منجر شود,NOT RUN

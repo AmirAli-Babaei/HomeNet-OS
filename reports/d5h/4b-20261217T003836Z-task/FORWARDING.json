@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "kind": "forwarding-lab",
+  "status": "PASS",
+  "id": "4b-20261217T003836Z-task",
+  "shutdown": "COPYTORAM_UNMOUNT_FAILED_CLEAN_RELEASE_UNKNOWN",
+  "negativeControls": 5,
+  "rows": [
+    {
+      "phase": "strict_healthy",
+      "family": 4,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "strict_healthy",
+      "family": 6,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "strict_outage",
+      "family": 4,
+      "expected": null,
+      "observed": null,
+      "received": 0,
+      "denied": 8
+    },
+    {
+      "phase": "strict_outage",
+      "family": 6,
+      "expected": null,
+      "observed": null,
+      "received": 0,
+      "denied": 8
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 4,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "strict_recovery",
+      "family": 6,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_healthy",
+      "family": 4,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_healthy",
+      "family": 6,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_outage",
+      "family": 4,
+      "expected": "FIBER",
+      "observed": "FIBER",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_outage",
+      "family": 6,
+      "expected": "FIBER",
+      "observed": "FIBER",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_recovery",
+      "family": 4,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    },
+    {
+      "phase": "preferred_recovery",
+      "family": 6,
+      "expected": "DSL",
+      "observed": "DSL",
+      "received": 8,
+      "denied": 0
+    }
+  ]
+}

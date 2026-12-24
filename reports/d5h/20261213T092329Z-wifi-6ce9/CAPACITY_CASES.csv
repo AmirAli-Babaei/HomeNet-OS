@@ -1,0 +1,8 @@
+id,change_A,single_Mbps,multi_Mbps,peer_bound_Mbps,delay_A_ms,delay_B_ms,flows_A,flows_B,result
+base,{},80,100,100,25,132,13,3,PASS
+R083-high-rtt,"{""rtt"":450}",80,100,100,465,132,13,3,PASS
+R085-jitter,"{""jitter"":95}",80,100,100,115,132,13,3,PASS
+R084-loss,"{""loss"":25}",60,80,80,25,132,12,4,PASS
+rate-drop,"{""degradation"":50}",40,60,60,35,132,11,5,PASS
+queue,"{""queue"":1000}",80,100,100,115,132,13,3,PASS
+link-down,"{""up"":false}",20,20,20,N/A,132,0,16,PASS

@@ -1,0 +1,12 @@
+key,subject,evidence_ref,context,required_evidence,model,current_build,exact_status,operation,grade,checked_Tehran
+B1a,پشتیبان تنظیمات,F222 F225 C-R103,عنوان و مؤلفه رابط,دامنه، استثناها، قالب، حفاظت و تطبیق نسخه,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+B1b,بازگردانی تنظیمات,F222 F225 C-R103,برچسب جداگانه تنظیمات,ماتریس سازگاری، رفتار رد فایل ناسازگار و شاهد بازخوانی مستقل,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+B2a,تصویر رسمی کارخانه,G2 H5 W03,کانال عمومی سازنده,تصویر کامل منطبق، منشأ نسخه و جدول SKU اپراتور,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+B2b,بسته رسمی به‌روزرسانی,F032 S05 C-R104 F225,اشاره به ارتقای محلی,نسخه پایه و مقصد، کامل یا افزایشی، فهرست اجزا و شرایط اعمال,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+B3,نسخه کامل همان دستگاه,F013 G4 H03,پوشش مستند در دست نیست,فهرست اجزای لازم، صحت خواندن مجدد، نسخه‌های مستقل و هش معتبر,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+B4,بازیابی مستقل از سیستم و پنل,C-B07 C-OEM G8,مسیر اثبات‌شده در دست نیست,رویه رسمی و شاهد بازگشت روی نمونه همسان پس از ازکارافتادن سیستم عادی,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+G1,سازگاری بازبینی سخت‌افزار,F357 F364 I05,نام مدل و برند تاریخی,شناسه عمومی PCB و تطبیق SKU و ساخت و حافظه با سند رسمی,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+G2,اصالت بسته,S05 KB11,منشأ منطبق اثبات نشده,کانال رسمی، مشخصات انتشار و digest معتبر از منشأ قابل اعتماد,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+G3,امضا و زنجیره اعتماد,S05 F052,وضعیت امضا نامعلوم,سند اعتبارسنجی زنجیره رسمی و انطباق نسخه هدف,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+G8,سیاست بازگشت نسخه,F048 G3 S05,محدودیت نسخه نامعلوم,حداقل نسخه مجاز و سیاست ضدبازگشت و قطع فرایند از سازنده,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13
+G6,حفظ کالیبراسیون و داده اختصاصی,F013 KB11 H6,دامنه نگهداری نامعلوم,تضمین رسمی تفکیک و حفظ داده همان واحد بدون انتقال بین دستگاه‌ها,D5H-EA62 Etisalat,UNKNOWN,UNKNOWN,BLOCKED,INFERRED,2026-12-13

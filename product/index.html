@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>HomeNet OS | مرکز مدیریت شبکه</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../lab/d5h-ui-v4-e41c/legacy.js"></script>
+  <script defer src="../lab/d5h-ui-v4-e41c/sample.js"></script>
+  <script defer src="../lab/d5h-ui-v4-e41c/contract.js"></script>
+  <script defer src="../lab/d5h-ui-v4-e41c/policy.js"></script>
+  <script defer src="../lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.js"></script>
+  <script defer src="d5h/snapshot.js"></script>
+  <script defer src="d5h/monitor-ui.js"></script>
+  <script defer src="gateway/evidence.js"></script>
+  <script defer src="gateway/ui.js"></script>
+  <script defer src="gateway/operational-ui.js"></script>
+  <script defer src="../lab/openwrt-policy-panel/bridge.js"></script>
+  <script defer src="capabilities.js"></script>
+  <script defer src="recorded-openwrt.js"></script>
+  <script defer src="panel.js"></script>
+  <script defer src="qos.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#overview" dir="ltr">HomeNet <strong>OS</strong></a>
+    <span id="source" class="badge">بدون برداشت دستگاه</span>
+  </header>
+  <div class="shell">
+    <nav aria-label="بخش‌های پنل">
+      <a href="#overview">نمای کلی</a>
+      <a href="#interfaces">رابط‌ها و اینترنت</a>
+      <a href="#monitor">پایش D5H</a>
+      <a href="#gateway">آزمایش Gateway</a>
+      <a href="#policy">سیاست و مسیر</a>
+      <a href="#results">نتایج اجرا</a>
+      <a href="#qos">کنترل سرعت</a>
+      <a href="#capabilities">پوشش قابلیت‌ها</a>
+    </nav>
+    <main>
+      <section id="overview" data-page>
+        <h1>مرکز مدیریت شبکه</h1>
+        <p>وضعیت رابط‌ها، تصمیم موتور سیاست و نتیجهٔ اجرای آن را از یک پنل بررسی کنید.</p>
+        <div class="grid">
+          <article><h2>وضعیت روتر</h2><p id="device-summary">برای دیدن وضعیت، برداشت دستگاه را بارگذاری کنید.</p><a href="#interfaces">رابط‌ها و شمارنده‌ها</a></article>
+          <article><h2>کنترل مسیر</h2><p>رفتار گوشی هنگام قطعی DSL را انتخاب و پیش‌نمایش کنید.</p><a href="#policy">سیاست مسیر</a></article>
+          <article><h2>اجرای آزمایشگاهی</h2><p id="result-summary">گزارش اجرا را برای تطبیق تصمیم و بسته وارد کنید.</p><a href="#results">شواهد اجرا</a></article>
+        </div>
+      </section>
+      <section id="interfaces" data-page hidden>
+        <h1>رابط‌ها و اینترنت</h1>
+        <label>برداشت JSON از Linux، OpenWrt یا D5H آزمایشی <input type="file" id="snapshot" accept=".json,application/json"></label>
+        <p id="device-status" role="status">هنوز فایلی وارد نشده است.</p>
+        <p>تازگی برداشت فایل D5H · <strong id="d5h-freshness">UNAVAILABLE</strong> (LIVE یعنی برداشت کمتر از دو دقیقه قبل)</p>
+        <p id="d5h-details">—</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول رابط‌ها"><table><thead><tr><th>رابط</th><th>وضعیت</th><th>مسیر پیش‌فرض</th><th>دریافت</th><th>ارسال</th></tr></thead><tbody id="links"></tbody></table></div>
+      </section>
+      <section id="monitor" data-page hidden>
+        <h1>پایش D5H</h1>
+        <p id="monitor-state" role="status">UNAVAILABLE</p>
+        <label>تاریخچه ذخیره‌شده <input id="monitor-history" type="file" accept=".json,application/json"></label>
+        <p id="monitor-wan">WAN: —</p>
+        <p id="monitor-clients">دستگاه‌های متصل: —</p>
+        <p id="monitor-dhcp">DHCP: UNAVAILABLE</p>
+        <p id="monitor-traffic">سرعت دانلود و آپلود: UNAVAILABLE</p>
+        <p id="monitor-usage">مصرف نشست، امروز و ماه جاری: UNAVAILABLE</p>
+        <p id="monitor-traffic-source">منبع شمارنده WAN: تأیید نشده</p>
+        <p id="monitor-last">آخرین برداشت: —</p>
+        <p id="monitor-uptime">مدت مشاهده اتصال: —</p>
+        <h2>تاریخچه سیگنال LTE</h2>
+        <svg id="monitor-signal-graph" viewBox="0 0 320 100" role="img" aria-label="نمودار RSRP LTE" width="320" height="100"></svg>
+        <div class="table-wrap"><table><thead><tr><th>زمان</th><th>RSRP (dBm)</th><th>RSRQ (dB)</th><th>SINR (dB)</th><th>تعداد دستگاه‌ها</th></tr></thead><tbody id="monitor-signal"></tbody></table></div>
+        <h2>تاریخچه ترافیک</h2><p id="monitor-traffic-graph">UNAVAILABLE — شمارنده تأییدشده در دسترس نیست.</p>
+        <h2>رویدادها</h2><ul id="monitor-events"></ul>
+      </section>
+      <section id="gateway" data-page hidden>
+        <h1>Gateway ایزوله</h1>
+        <article class="controls">
+          <h2>کنترل Gateway فعال</h2>
+          <label>کلید نشست محلی <input id="gw-token" type="password" autocomplete="off"></label>
+          <button id="gw-connect" type="button">اتصال به سرویس</button>
+          <p id="gw-live-status" role="status">UNAVAILABLE</p>
+          <label>سیاست مسیر <select id="gw-mode"><option value="failover">اولویت / Failover</option><option value="weighted">توزیع وزن</option><option value="strict">مسیر اجباری WAN1</option><option value="latency">کمترین تأخیر</option></select></label>
+          <label><input id="gw-wan1" type="checkbox" checked> WAN1</label><label><input id="gw-wan2" type="checkbox" checked> WAN2</label><label><input id="gw-wan3" type="checkbox" checked> WAN3</label>
+          <label>وزن WAN1 <input id="gw-weight1" type="number" min="1" max="100" value="2"></label><label>وزن WAN2 <input id="gw-weight2" type="number" min="1" max="100" value="1"></label><label>وزن WAN3 <input id="gw-weight3" type="number" min="1" max="100" value="1"></label>
+          <label>ترتیب WAN (مثال 1,2,3) <input id="gw-order" value="1,2,3"></label>
+          <label>سقف دانلود کلاینت .10 (kbit/s؛ صفر بدون سقف) <input id="gw-qos" type="number" min="0" max="100000" value="0"></label>
+          <label>سهمیه مشترک روزانه (بایت؛ صفر بدون سهمیه) <input id="gw-quota" type="number" min="0" max="1000000000" value="0"></label>
+          <label>سقف آپلود دستگاه (kbit/s) <input id="gw-upload" type="number" min="0" max="100000"></label>
+          <label>سقف دانلود گروه (kbit/s) <input id="gw-group" type="number" min="0" max="100000"></label>
+          <label>سهمیه ماهانه (بایت) <input id="gw-monthly" type="number" min="0" max="10000000000"></label>
+          <label>ساعت شروع UTC <input id="gw-start" type="number" min="0" max="23"></label>
+          <label>ساعت پایان UTC <input id="gw-end" type="number" min="1" max="24"></label>
+          <label>قواعد دستگاه و سرویس (JSON، فقط IPهای آزمایشگاه) <textarea id="gw-rules" rows="4"></textarea></label>
+          <button id="gw-apply" type="button" disabled>اعمال واقعی در مهمان</button>
+          <button id="gw-backup" type="button" disabled>دریافت پشتیبان تنظیمات Gateway</button>
+          <button id="gw-probe" type="button" disabled>آزمون مسیر</button><button id="gw-speed" type="button" disabled>آزمون سرعت</button><button id="gw-vpn" type="button" disabled>آزمون VPN ایزوله</button>
+          <pre id="gw-result" aria-live="polite">—</pre>
+          <pre id="gw-telemetry">—</pre>
+        </article>
+        <p id="gateway-status" role="status">UNAVAILABLE</p>
+        <label>شواهد اجرای مهمان <input id="gateway-evidence" type="file" accept=".json,application/json"></label>
+        <p>دامنه: شبکه مجازی QEMU؛ هیچ لینک فیزیکی D5H، فیبر یا DSL از این داده استنباط نمی‌شود.</p>
+        <div class="table-wrap"><table><thead><tr><th>آزمون</th><th>وضعیت</th></tr></thead><tbody id="gateway-results"></tbody></table></div>
+      </section>
+      <section id="policy" data-page hidden>
+        <h1>سیاست و مسیر</h1>
+        <article class="controls">
+          <label>رفتار گوشی هنگام قطع DSL <select id="mode"><option value="STRICT">توقف دسترسی</option><option value="PREFERRED">استفاده از فیبر</option></select></label>
+          <button id="export" type="button">دریافت طرح اجرای همین سیاست</button>
+        </article>
+        <p id="policy-status" role="status">پیش‌نمایش از موتور V4 محاسبه می‌شود.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول پیش‌نمایش"><table><thead><tr><th>وضعیت DSL</th><th>خانواده</th><th>تصمیم</th><th>مسیر</th></tr></thead><tbody id="plan"></tbody></table></div>
+        <p><a href="../lab/d5h-ui-v4-e41c/index.html">تنظیمات کامل مدل V4 و آزمایش زمان، سهمیه و Bonding</a></p>
+      </section>
+      <section id="results" data-page hidden>
+        <h1>نتایج اجرا</h1>
+        <label>گزارش نتیجهٔ آزمون مسیریابی <input type="file" id="report" accept=".json,application/json"></label>
+        <p id="result-status" role="status">هنوز گزارشی وارد نشده است.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول بسته‌ها"><table><thead><tr><th>سیاست</th><th>وضعیت DSL</th><th>خانواده</th><th>مسیر مورد انتظار</th><th>مسیر مشاهده‌شده</th><th>دریافت</th><th>رد</th></tr></thead><tbody id="flows"></tbody></table></div>
+      </section>
+      <section id="qos" data-page hidden>
+        <h1>کنترل سرعت و سقف گروه</h1>
+        <p>مقایسهٔ نرخ دریافت دو جریان هم‌زمان در Linux آزمایشگاهی با سقف محاسبه‌شدهٔ V4.</p>
+        <label>گزارش آزمون کنترل سرعت <input type="file" id="qos-report" accept=".json,application/json"></label>
+        <p id="qos-status" role="status">هنوز گزارشی وارد نشده است.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول سرعت"><table><thead><tr><th>حالت</th><th>جهت</th><th>سقف هر جریان</th><th>جریان اول</th><th>جریان دوم</th><th>مجموع</th></tr></thead><tbody id="qos-results"></tbody></table></div>
+        <p>اعداد بر حسب Mbps و نرخ دادهٔ دریافتی‌اند. ترافیک کنترلی TCP جدا از سقف UDP است.</p>
+      </section>
+      <section id="capabilities" data-page hidden>
+        <h1>پوشش قابلیت‌ها</h1>
+        <p>سطح پشتیبانی هر قابلیت به نسخهٔ سیستم‌عامل و سخت‌افزار هدف بستگی دارد.</p>
+        <label>گروه قابلیت <select id="category"><option value="all">همه</option></select></label>
+        <div class="grid" id="catalog"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

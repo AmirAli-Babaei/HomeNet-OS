@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "source": "d5h-webui",
+  "capturedAt": "2026-12-21T12:32:20.735Z",
+  "captureDomain": null,
+  "device": {
+    "model": "D5H-EA62",
+    "release": "130.4249.401.051"
+  },
+  "interfaces": [
+    {
+      "name": "cellular",
+      "kind": "cellular",
+      "protocol": null,
+      "state": "connected",
+      "up": null
+    }
+  ],
+  "cellular": {
+    "workMode": "LTE"
+  },
+  "radio": [
+    {
+      "mode": "5G",
+      "rsrp": null,
+      "rsrq": null,
+      "sinr": null,
+      "rssi": null
+    },
+    {
+      "mode": "4G",
+      "rsrp": -75,
+      "rsrq": -11,
+      "sinr": 10,
+      "rssi": -63
+    }
+  ],
+  "wifi": [],
+  "uptime": "4:56 hour",
+  "dhcp": {
+    "enabled": true
+  },
+  "capabilities": {
+    "identity": "CONFIRMED",
+    "network": "CONFIRMED",
+    "cellular": "CONFIRMED",
+    "signal": "CONFIRMED",
+    "wifi": "UNAVAILABLE",
+    "bands": "UNAVAILABLE",
+    "lan": "UNAVAILABLE",
+    "dhcp": "CONFIRMED",
+    "traffic": "UNAVAILABLE",
+    "logs": "BLOCKED",
+    "backup": "BLOCKED",
+    "login": "UNAVAILABLE"
+  },
+  "applied": false
+}

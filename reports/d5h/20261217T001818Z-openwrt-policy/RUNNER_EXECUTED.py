@@ -1,0 +1,177 @@
+from pathlib import Path
+import gzip
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+IMAGE = HERE.parent / 'openwrt-25.12.6-status/openwrt-x86-64.img.gz'
+SHA256 = 'f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499'
+QEMU = Path(os.environ['ProgramFiles']) / 'qemu/qemu-system-x86_64.exe'
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def write(path, data):
+    with path.open('x', encoding='utf-8', newline='\n') as stream:
+        stream.write(data)
+
+
+
+def validate_plan(plan):
+    expected=[(phase,family) for phase in ('healthy','outage','recovery') for family in (4,6)]
+    if [(r['phase'],r['family']) for r in plan]!=expected:
+        raise ValueError('Wrong test plan')
+    for row in plan:
+        blocked=row['phase']=='outage'
+        if (row['action'],row['decision'],row['wan'],row['tunnel']) != (
+                'drop' if blocked else 'accept','DENY' if blocked else 'ALLOW',None if blocked else 'DSL',None):
+            raise ValueError('Unexpected policy outcome')
+
+
+def guest_script(plan,nonce):
+    # All literals are local. Only the dedicated temporary table is changed.
+    lines=['set -eu','export LC_ALL=C',
+           "trap 'nft delete table inet hn_policy 2>/dev/null || true; poweroff' EXIT",
+           "n=0; until command -v nft >/dev/null && ubus list system | grep -qx system; do n=$((n+1)); [ $n -lt 25 ]; sleep 1; done",
+           '[ -z "$(ip -4 route show default)" ]','[ -z "$(ip -6 route show default)" ]',
+           '[ -z "$(ls /sys/class/net | grep -vE \x27^(lo|br-lan)$\x27)" ]',
+           f"printf '%s\\n' {nonce}_SAFE",
+           "ubus call system board | jsonfilter -e '@.release.version'",
+           'nft add table inet hn_policy',
+           "nft 'add chain inet hn_policy hn_output { type filter hook output priority -50; policy accept; }'"]
+    for row in plan:
+        family=row['family']
+        if family==4:
+            matcher='ip daddr 127.0.0.1 icmp type echo-request'
+            ping='ping -c 1 -W 1 127.0.0.1'
+        else:
+            matcher='ip6 daddr ::1 icmpv6 type echo-request'
+            ping='ping6 -c 1 -W 1 ::1'
+        marker=f"{nonce}_{row['phase']}_{family}"
+        lines.extend([f"printf '%s\\n' {marker}", "cat >/tmp/hn-apply.nft <<'HN_RULE'",
+                      'flush chain inet hn_policy hn_output',
+                      f'add rule inet hn_policy hn_output oifname "lo" {matcher} counter {row["action"]}',
+                      'HN_RULE','nft -c -f /tmp/hn-apply.nft','nft -f /tmp/hn-apply.nft',
+                      f'rc=0; {ping} || rc=$?', 'echo HN_PING_RC=$rc',
+                      'nft list chain inet hn_policy hn_output'])
+    lines.extend(['nft delete table inet hn_policy','tables="$(nft list tables)"',
+                  '! printf "%s\\n" "$tables" | grep -qx "table inet hn_policy"',
+                  f'printf "%s\\n" {nonce}_END'])
+    return '\n'.join(lines)+'\n'
+
+
+def verify(plan,nonce,data):
+    if not re.search(r'reboot:\s*Power down',data,re.I):
+        raise RuntimeError('No clean guest poweroff')
+    markers=[nonce+'_SAFE']+[f"{nonce}_{r['phase']}_{r['family']}" for r in plan]+[nonce+'_END']
+    matches=list(re.finditer(rf'^{nonce}_[a-zA-Z0-9_]+$',data,re.M))
+    if [m[0] for m in matches]!=markers:
+        raise RuntimeError('Missing or unordered serial evidence')
+    version=data[matches[0].end():matches[1].start()].strip()
+    if version!='25.12.6':
+        raise RuntimeError('Wrong OpenWrt version')
+    results=[]
+    for i,row in enumerate(plan,1):
+        block=data[matches[i].end():matches[i+1].start()]
+        rc=re.findall(r'^HN_PING_RC=(\d+)$',block,re.M)
+        hit=re.findall(r'counter packets (\d+) bytes (\d+) (accept|drop)',block)
+        expect='0' if row['action']=='accept' else '1'
+        if rc!=[expect] or len(hit)!=1 or hit[0][0]!='1' or int(hit[0][1])<=0 or hit[0][2]!=row['action']:
+            raise RuntimeError(f"Packet evidence differs from V4 for {row['phase']} IPv{row['family']}")
+        results.append({**row,'pingExit':int(rc[0]),'packets':int(hit[0][0]),'bytes':int(hit[0][1])})
+    return results
+
+def main():
+    if digest(IMAGE) != SHA256:
+        raise ValueError('Image checksum mismatch')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    report = ROOT / 'reports/d5h' / (stamp + '-openwrt-policy')
+    report.mkdir()
+    print('Evidence:', report, flush=True)
+    plan = json.loads(subprocess.check_output(
+        ['node', '--permission', '--allow-fs-read=.', str(HERE/'plan.cjs')], cwd=ROOT, timeout=30
+    ))
+    validate_plan(plan)
+    write(report/'PLAN.json',json.dumps(plan,ensure_ascii=False,indent=2)+'\n')
+    raw = report / 'boot-disk.img'
+    nonce = 'HN_' + secrets.token_hex(8)
+    try:
+        with gzip.open(IMAGE, 'rb') as source, raw.open('xb') as target:
+            shutil.copyfileobj(source, target)
+        args = ['-no-user-config','-nodefaults','-machine','pc','-accel','tcg',
+                '-m','512','-smp','2','-nic','none','-display','none','-monitor','none',
+                '-serial','stdio','-no-reboot','-boot','c',
+                '-drive','file=boot-disk.img,format=raw,if=ide,snapshot=on']
+        qemu_version = subprocess.check_output([QEMU,'--version'],text=True,timeout=10).splitlines()[0]
+        write(report/'launch.json',json.dumps({'qemu':qemu_version,'imageSHA256':SHA256,
+              'rawSHA256':digest(raw),'argv':args,'nonce':nonce},indent=2)+'\n')
+        p = subprocess.Popen([QEMU,*args],cwd=report,stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             creationflags=subprocess.CREATE_NO_WINDOW)
+        log=bytearray()
+        def copy_serial():
+            with (report/'serial.log').open('xb') as stream:
+                while chunk:=p.stdout.read1(8192):
+                    stream.write(chunk)
+                    stream.flush()
+                    log.extend(chunk)
+        reader=threading.Thread(target=copy_serial)
+        reader.start()
+        reason=None
+        command_sent=False
+        newline_sent=False
+        try:
+            begin=time.monotonic()
+            while p.poll() is None and time.monotonic()-begin<155:
+                data=bytes(log)
+                if not newline_sent and b'Please press Enter' in data:
+                    p.stdin.write(b'\n')
+                    p.stdin.flush()
+                    newline_sent=True
+                if not command_sent and re.search(rb'root@[^:\r\n]+:[^\r\n]*#',data):
+                    time.sleep(3)
+                    payload=guest_script(plan,nonce)
+                    write(report/'GUEST_TEST.sh',payload)
+                    script="cat >/tmp/hn-policy.sh <<'HN_EOF'\n"+payload+"HN_EOF\nsh /tmp/hn-policy.sh\n"
+                    if max(map(len,script.splitlines()))>=256:
+                        raise ValueError('Serial line exceeds the lab limit')
+                    for byte in script.encode():
+                        p.stdin.write(bytes([byte]))
+                        p.stdin.flush()
+                        time.sleep(.015)
+                    command_sent=True
+                time.sleep(.15)
+            if p.poll() is None:
+                reason='guest timeout'
+        finally:
+            if p.poll() is None:
+                p.kill()
+            p.wait(timeout=10)
+            reader.join(timeout=10)
+        output=bytes(log).decode('utf-8',errors='replace').replace('\r','')
+        data=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]','',output)
+        if reason or not command_sent or p.returncode!=0:
+            raise RuntimeError(f'{reason or "guest exited before collecting evidence"}, QEMU={p.returncode}')
+        results = verify(plan,nonce,data)
+        write(report/'result.json',json.dumps({'exit':p.returncode,'status':'PASS',
+              'defaults':[],'serialSHA256':digest(report/'serial.log'),'flows':results},indent=2)+'\n')
+        print('PASS: six kernel verdicts, firewall cleanup and guest power-off',flush=True)
+    finally:
+        if raw.exists():
+            raw.unlink()
+
+
+if __name__ == '__main__':
+    main()

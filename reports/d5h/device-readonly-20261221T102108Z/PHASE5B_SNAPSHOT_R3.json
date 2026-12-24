@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "source": "d5h-webui",
+  "capturedAt": "2026-12-21T12:17:35.165Z",
+  "captureDomain": null,
+  "device": {
+    "model": "D5H-EA62",
+    "release": "130.4249.401.051"
+  },
+  "interfaces": [
+    {
+      "name": "cellular",
+      "kind": "cellular",
+      "protocol": null,
+      "state": "connected",
+      "up": null
+    }
+  ],
+  "cellular": {
+    "workMode": "LTE"
+  },
+  "radio": [
+    {
+      "mode": "5G",
+      "rsrp": null,
+      "rsrq": null,
+      "sinr": null,
+      "rssi": null
+    },
+    {
+      "mode": "4G",
+      "rsrp": -75,
+      "rsrq": -11,
+      "sinr": 9,
+      "rssi": -64
+    }
+  ],
+  "wifi": [
+    {
+      "mode": "802.11a/n/ac/ax",
+      "channel": 48,
+      "bandwidth": "HT80",
+      "security": "WPA2-PSK",
+      "txPower": 20
+    },
+    {
+      "mode": "802.11b/g/n/ax",
+      "channel": 11,
+      "bandwidth": "HT20",
+      "security": "WPA2-PSK",
+      "txPower": 20
+    }
+  ],
+  "uptime": "4:41 hour",
+  "capabilities": {
+    "identity": "CONFIRMED",
+    "network": "CONFIRMED",
+    "cellular": "CONFIRMED",
+    "signal": "CONFIRMED",
+    "wifi": "CONFIRMED",
+    "bands": "UNAVAILABLE",
+    "lan": "UNAVAILABLE",
+    "dhcp": "UNAVAILABLE",
+    "traffic": "UNAVAILABLE",
+    "logs": "BLOCKED",
+    "backup": "BLOCKED",
+    "login": "UNAVAILABLE"
+  },
+  "applied": false
+}

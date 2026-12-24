@@ -1,0 +1,10 @@
+# Project-scoped Codex configuration.
+# Custom agents inherit parent-session permissions and MCP access.
+# Use Read-only for Phase 0. Use workspace-write only for approved local lab work.
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+
+[mcp_servers.openaiDeveloperDocs]
+url = "https://developers.openai.com/mcp"

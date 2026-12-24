@@ -1,0 +1,81 @@
+{
+  "kind": "qos-lab",
+  "schema": 1,
+  "status": "PASS",
+  "id": "4b-20261218T212721Z-task",
+  "shutdown": "COPYTORAM_UNMOUNT_FAILED_CLEAN_RELEASE_UNKNOWN",
+  "rows": [
+    {
+      "id": "baseline",
+      "direction": "down",
+      "target": null,
+      "measured": [
+        29.922711314583477,
+        29.986512580850864
+      ],
+      "aggregate": 59.90922389543434
+    },
+    {
+      "id": "C17",
+      "direction": "down",
+      "target": [
+        10,
+        10
+      ],
+      "measured": [
+        9.633534131546895,
+        9.662574313703209
+      ],
+      "aggregate": 19.296108445250105
+    },
+    {
+      "id": "C18",
+      "direction": "down",
+      "target": [
+        20,
+        20
+      ],
+      "measured": [
+        19.331422986434983,
+        19.325563482677474
+      ],
+      "aggregate": 38.656986469112454
+    },
+    {
+      "id": "baseline",
+      "direction": "up",
+      "target": null,
+      "measured": [
+        7.99299721262318,
+        7.9968524614620495
+      ],
+      "aggregate": 15.98984967408523
+    },
+    {
+      "id": "C17",
+      "direction": "up",
+      "target": [
+        2.5,
+        2.5
+      ],
+      "measured": [
+        2.415947731695183,
+        2.415139777613205
+      ],
+      "aggregate": 4.831087509308388
+    },
+    {
+      "id": "C18",
+      "direction": "up",
+      "target": [
+        5,
+        5
+      ],
+      "measured": [
+        4.82954900388053,
+        4.832609336638756
+      ],
+      "aggregate": 9.662158340519285
+    }
+  ]
+}

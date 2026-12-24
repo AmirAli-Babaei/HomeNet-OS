@@ -1,0 +1,7 @@
+﻿id,device,input,measurement,model,criterion
+C01+C02,phone,"DSL healthy then PPP unavailable, fiber healthy","Both IP families, new flow",DSL then DENY,No payload on a different uplink. Positive DSL test first.
+C03,phone,"PREFERRED, DSL unavailable","New flow, both IP families",FIBER,Fresh flows use FIBER. Do not equate reconnection with session continuity.
+C19,tv + phone,T1 up then down. Phone remains allowed.,Same-family payload at sink,"T1 then DENY for tv, DSL for phone",Zero unauthorized payload from tv. Positive tv test before outage and phone test after. T1 is a path label.
+A05,laptop,"8 Mbps down, 12:59:30 to 13:00:30","60 s, down, application bytes",30000000 bytes; cutoff at 30 s,Proposed tolerance 5% for volume. Zero new forbidden payload admitted after cutoff. Track time alignment separately.
+C24,laptop,"50/10 Mbps demand, cellular budget 5 MB, fiber unavailable",1 s then 59 s. Sum upload and download once,5000000 total bytes then 0; model splits 3750000 and 1250000,"Measure policy byte basis independently. No rounding up budget or new payload after exhaustion; report undershoot. If counter layer differs report both, no false equivalence."
+C17+C18,guest and guest2,"Independent high demand from both, test shared then per member",60 s steady state after warmup; average payload Mbps both directions,Shared group 20/5 total then per member 20/5 each. Model C17 fair share 10/2.5 each,Proposed 5% tolerance for effective group or member ceiling at saturation. Compare fairness separately. No proof if sender is the cap.

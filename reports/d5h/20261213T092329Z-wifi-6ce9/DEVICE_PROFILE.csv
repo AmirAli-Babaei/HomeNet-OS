@@ -1,0 +1,46 @@
+id,field,unit_or_type,current,observation,historical_ref,historical_context_only,historical_grade,reviewed_Tehran
+D01,Device identity,نام محصول,UNKNOWN,NOT RUN,I01,Product Model = Hardware Version = D5H-EA62,REPORTED,2026-12-13
+D02,Hardware version,برچسب نسخه سخت‌افزار,UNKNOWN,NOT RUN,I01,Product Model = Hardware Version = D5H-EA62,REPORTED,2026-12-13
+D03,Software version,نسخه,UNKNOWN,NOT RUN,I02,Software Version = 130.4249.401.051,REPORTED,2026-12-13
+D04,Modem version,نسخه,UNKNOWN,NOT RUN,I04,UNKNOWN,UNKNOWN,2026-12-13
+D05,Build information,نسخه,UNKNOWN,NOT RUN,I04,UNKNOWN,UNKNOWN,2026-12-13
+D06,PCB revision,بازبینی,UNKNOWN,NOT RUN,I05,UNKNOWN,UNKNOWN,2026-12-13
+D07,System status,وضعیت,UNKNOWN,NOT RUN,I06,در یک رخداد پنل و وای‌فای برقرار و اینترنت ناموفق,REPORTED,2026-12-13
+D08,Uptime,s,UNKNOWN,NOT RUN,T02,۱۰۶۰ ثانیه بدون گزارش reboot، هشدار Wake AP up for a thermal risk در uptime برابر 910.814 ثانیه,REPORTED,2026-12-13
+D09,CPU,هسته و فرکانس,UNKNOWN,NOT RUN,H01,T750 و سرنخ MT6890، چهار A55 تا ۲,REPORTED,2026-12-13
+D10,Memory,MiB,UNKNOWN,NOT RUN,H02,UNKNOWN,UNKNOWN,2026-12-13
+D11,Storage,GiB,UNKNOWN,NOT RUN,H03,UNKNOWN,UNKNOWN,2026-12-13
+D12,Temperature,°C,UNKNOWN,NOT RUN,H08,چراغ‌های SIM و 4G و Wi-Fi سبز، 5G و SYS آبی، هشدار گرما,REPORTED,2026-12-13
+D13,Network registration,وضعیت,UNKNOWN,NOT RUN,R01,چراغ و سابقه APN همراه اول، تغییر فیلد انتخاب از خالی به پر,REPORTED,2026-12-13
+D14,LTE status,وضعیت,UNKNOWN,NOT RUN,R08,4G RSRP −78 dBm، SINR 4 dB، 5G RSRP −107 dBm، SINR 12 dB,REPORTED,2026-12-13
+D15,5G NSA,حالت انتخابی,UNKNOWN,NOT RUN,R02,NSA Only / Auto(NSA/SA) / Cell Selection Auto Select در تصاویر مجزا,REPORTED,2026-12-13
+D16,5G SA,حالت انتخابی,UNKNOWN,NOT RUN,R02,NSA Only / Auto(NSA/SA) / Cell Selection Auto Select در تصاویر مجزا,REPORTED,2026-12-13
+D17,Carrier aggregation,ترکیب,UNKNOWN,NOT RUN,R06,UNKNOWN,UNKNOWN,2026-12-13
+D18,Supported bands,باند,UNKNOWN,NOT RUN,R04,فهرست W5 دانش‌نامه,REPORTED,2026-12-13
+D19,Active bands,باند,UNKNOWN,NOT RUN,R05,روایت B1 همراه n78، همسایه‌ها دو B3، دو B7 و سه B40,REPORTED,2026-12-13
+D20,Band selector,باند,UNKNOWN,NOT RUN,R03,F339 n78 و B1/B3/B5/B7/B42، F359 n78 و B3/B7,REPORTED,2026-12-13
+D21,Cellular statistics,نرخ طبق گزارش,UNKNOWN,NOT RUN,R11,B3+n78 با ۳۰ و ۲۵ MB/s، M07 با B1+B3+B7+B40+n78 برابر ۷۰ Mbps,REPORTED,2026-12-13
+D22,Signal quality,طبق سنجه,UNKNOWN,NOT RUN,R07,RSRP حدود −۸۵ و SINR حدود ۶,REPORTED,2026-12-13
+D23,RSRP,dBm,UNKNOWN,NOT RUN,R08 R09,4G RSRP −78 dBm، SINR 4 dB، 5G RSRP −107 dBm، SINR 12 dB / 4G RSRP −80 dBm، SINR 5 dB، 5G RSRP −107 dBm، SINR 14 dB,REPORTED,2026-12-13
+D24,RSRQ,dB,UNKNOWN,NOT RUN,R10,UNKNOWN,UNKNOWN,2026-12-13
+D25,SINR,dB,UNKNOWN,NOT RUN,R08 R09,4G RSRP −78 dBm، SINR 4 dB، 5G RSRP −107 dBm، SINR 12 dB / 4G RSRP −80 dBm، SINR 5 dB، 5G RSRP −107 dBm، SINR 14 dB,REPORTED,2026-12-13
+D26,RSSI,dBm,UNKNOWN,NOT RUN,R10,UNKNOWN,UNKNOWN,2026-12-13
+D27,Channel bandwidth,MHz,UNKNOWN,NOT RUN,R06,UNKNOWN,UNKNOWN,2026-12-13
+D28,Ethernet port status,Mbps,UNKNOWN,NOT RUN,H06,دو گیگابیتی و یک ۲٫۵ در برخی فروشگاه‌ها,REPORTED,2026-12-13
+D29,LAN,نقش,UNKNOWN,NOT RUN,N02,سرنخ قابلیت و dual-channel,REPORTED,2026-12-13
+D30,WAN,نوع,UNKNOWN,NOT RUN,N01,نمایش مسیر پیش‌فرض و همسایگان,REPORTED,2026-12-13
+D31,Wi-Fi standards,استاندارد,UNKNOWN,NOT RUN,H05,پنل دو باند و AX,REPORTED,2026-12-13
+D32,IPv4,وضعیت,UNKNOWN,NOT RUN,N03,ادعا در تحقیق پیشین,REPORTED,2026-12-13
+D33,IPv6,وضعیت,UNKNOWN,NOT RUN,N03 UI-18,ادعا در تحقیق پیشین / نام فناوری در رابط هست. عملکرد شبکه نیازمند مدرک جداست.,REPORTED,2026-12-13
+D34,DHCP,وضعیت,UNKNOWN,NOT RUN,N04 UI-10,موفقیت DNS در یک بازه و منوی DHCP / عنوان منو دیده شده است.,REPORTED,2026-12-13
+D35,DNS,وضعیت,UNKNOWN,NOT RUN,N04,موفقیت DNS در یک بازه و منوی DHCP,REPORTED,2026-12-13
+D36,VLAN,عنوان,UNKNOWN,NOT RUN,UI-17,نام VLAN و شناسهٔ آن دیده می‌شود. قابلیت تفکیک WAN اثبات نشده است.,REPORTED,2026-12-13
+D37,Bridge,عنوان,UNKNOWN,NOT RUN,UI-16,یک کنترل با برچسب BridgeMode وجود دارد. نقش پورت و نوع پل مشخص نیست.,REPORTED,2026-12-13
+D38,Routing,عنوان,UNKNOWN,NOT RUN,UI-11,مسیر منطقی را نباید با نقش فیزیکی پورت‌ها برابر گرفت.,REPORTED,2026-12-13
+D39,Firewall,عنوان,UNKNOWN,NOT RUN,UI-20,در متن رابط نام فیلتر حالت‌مند دیده می‌شود.,REPORTED,2026-12-13
+D40,VPN,عنوان,UNKNOWN,NOT RUN,UI-25,برچسب‌های عبور IPSec، PPTP و L2TP نشان‌دهندهٔ کلاینت VPN یا Xray نیستند.,REPORTED,2026-12-13
+D41,Configuration backup,عنوان,UNKNOWN,NOT RUN,UI-14,عبارت Backup Configuration File و مؤلفهٔ رابط دیده شده‌اند. پوشش نسخه یا وجود دکمه در دستگاه فعلی نامعلوم است.,REPORTED,2026-12-13
+D42,Configuration restore,عنوان,UNKNOWN,NOT RUN,UI-15,عبارت Restore Configuration File به تنظیمات مربوط است. شاهد احیای مستقل نیست.,REPORTED,2026-12-13
+D43,Firmware update,عنوان,UNKNOWN,NOT RUN,UI-30,اشاره به ارتقای محلی، مجوز نصب یا گواه سازگاری نیست.,REPORTED,2026-12-13
+D44,Panel branding,برند,UNKNOWN,NOT RUN,I03,Etisalat,REPORTED,2026-12-13
+D45,OS and kernel,نسخه,UNKNOWN,NOT RUN,S01,UNKNOWN,UNKNOWN,2026-12-13

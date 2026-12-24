@@ -1,0 +1,147 @@
+{
+ "run_id": "20261213T044703Z-night-8bd71f",
+ "started_utc": "2026-12-13T04:47:03Z",
+ "deadline_utc": "2026-12-13T06:47:03Z",
+ "checkpoint_utc": "2026-12-13T05:01:30Z",
+ "quota_status": "QUOTA_UNAVAILABLE",
+ "completed": [
+  "مبنا تا ردیابی",
+  "محاسبات مدل و حساسیت و کنترل‌های مخالف"
+ ],
+ "counts": {
+  "T": 16,
+  "X": 16,
+  "mutations": 16,
+  "grid": 64,
+  "supplement": 20,
+  "boolean_combinations": 32768
+ },
+ "pending": [
+  "معماری",
+  "ممیزی و تحویل"
+ ],
+ "blocked": [
+  "تماس دستگاه",
+  "پشتیبان عملی",
+  "بازیابی مستقل",
+  "ساخت و نصب"
+ ],
+ "next_action": "تهیه قراردادها و معماری قابل ارزیابی",
+ "files": [
+  {
+   "name": "ACCEPTANCE_PLAN.csv",
+   "bytes": 6019,
+   "sha256": "a5ea02bed91709b97688725541fdeeadb527e0f7e49cbb068e8d52546b7a8b72"
+  },
+  {
+   "name": "BASE_START.csv",
+   "bytes": 10838,
+   "sha256": "f63a4521c04a824bd5bd509666bd4e1f4d98d6df1c510149be615abc5561fbff"
+  },
+  {
+   "name": "CP_01.json",
+   "bytes": 1083,
+   "sha256": "f4e4002088fc525f209cd7fe1538e73519cbc952cb62835904119337d6d6fea8"
+  },
+  {
+   "name": "CP_02.json",
+   "bytes": 1543,
+   "sha256": "1f216e96fb8c7f9c2b353e0c59d28426cf895a28e23491f4cdfefcc7a3726c44"
+  },
+  {
+   "name": "CP_03.json",
+   "bytes": 1932,
+   "sha256": "3a7310206b39c96998bd5f716a44f4f89243b4b324da38f98b4d7f5a2672294e"
+  },
+  {
+   "name": "CP_04.json",
+   "bytes": 2359,
+   "sha256": "1ea1793c02ca267577cda7985581be0dc4cbec132a62e066c82a820eeb5f269e"
+  },
+  {
+   "name": "CP_05.json",
+   "bytes": 2720,
+   "sha256": "b663a647ee441becf26d44a9f0f2da92464b98a44cee37c1726aaff35e766d57"
+  },
+  {
+   "name": "CP_06.json",
+   "bytes": 3338,
+   "sha256": "57fbf9dcbd5aa8da813389a4cdc766cb509e1797aeb96a90cf3692bb5c4297c2"
+  },
+  {
+   "name": "EVIDENCE_FA.md",
+   "bytes": 7451,
+   "sha256": "5d5e178a3292d43ce057a2ac70899940504bf66b2316099d36c27a134e92936b"
+  },
+  {
+   "name": "FACT_REVIEW.csv",
+   "bytes": 18850,
+   "sha256": "9e0e8ce3250476e1133826d3978db6e3f942ccd48e443287669a535a3d6edaaa"
+  },
+  {
+   "name": "GRID.csv",
+   "bytes": 9904,
+   "sha256": "430a741af12d34483775acb6f538a4c9d0191858d0560a8340586d3a10f9529b"
+  },
+  {
+   "name": "INVARIANTS.csv",
+   "bytes": 391,
+   "sha256": "a1ffc791dbd45189518569f7d99fbcecdf0a3f820bbac1ef8f140f2834f3593f"
+  },
+  {
+   "name": "LAB_CASES.json",
+   "bytes": 51141,
+   "sha256": "74179893e72310ff505890a490f226d10f5fb7cb2c94da3e6dda38ad26cccec2"
+  },
+  {
+   "name": "LAB_RESULTS.csv",
+   "bytes": 4906,
+   "sha256": "b8614db7993d7172025ca2c061bb0c91bb41cdfff573fa7175f8524e49f3dee6"
+  },
+  {
+   "name": "MODEL_FA.md",
+   "bytes": 10833,
+   "sha256": "1ca2b268f57559efa612a50f9e5daa773bc1e37f4b08252a572b9ba568fbc01c"
+  },
+  {
+   "name": "RECOVERY_FA.md",
+   "bytes": 12433,
+   "sha256": "7571e8be5698010607c64006619d8bf1321d87777b6ee9a7f9a0da1079ba2574"
+  },
+  {
+   "name": "RECOVERY_PRELIM_FA.md",
+   "bytes": 566,
+   "sha256": "5f154c32d1acf1d1585b75e30fd689f0f9ccce5aa20290f22c7153df13e49ab7"
+  },
+  {
+   "name": "RUN.md",
+   "bytes": 2707,
+   "sha256": "eafa963356afa48fb512dacf7fe74503d4f8a78cf6a37b3a8c99d4159b50ce43"
+  },
+  {
+   "name": "SCOPE_PROPOSAL_FA.md",
+   "bytes": 7173,
+   "sha256": "f3546bf01e4a443a9b3c9521e3d41ba8662f53f07dcbde72f6400921d3fb07ce"
+  },
+  {
+   "name": "SENSITIVITY.csv",
+   "bytes": 2322,
+   "sha256": "68f5d9babfd988b771f745f54b26dd3ee1d1e4399485b72febee42944c682711"
+  },
+  {
+   "name": "SUPPLEMENT.csv",
+   "bytes": 3997,
+   "sha256": "b7ece8c80c56657b71c09aed816b54cd303a716c75fee2063e293a849eb47df8"
+  },
+  {
+   "name": "TIMELINE.csv",
+   "bytes": 3979,
+   "sha256": "c4dac7237559617d82daabf977bff5aa5a4cee5fad5251130ab069d7957f0080"
+  },
+  {
+   "name": "TRACE.csv",
+   "bytes": 50117,
+   "sha256": "d9d06fcea2acd257d51c87a5437426d2649c6f686993dac25d6c408c7d4cb94f"
+  }
+ ]
+}

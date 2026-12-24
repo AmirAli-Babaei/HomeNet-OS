@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>نمای کلی | HomeNet OS</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="legacy.js"></script>
+  <script defer src="sample.js"></script>
+  <script defer src="contract.js"></script>
+  <script defer src="policy.js"></script>
+  <script defer src="bandwidth.js"></script>
+  <script defer src="preview.js"></script>
+  <script defer src="experiment.js"></script>
+  <script defer src="capacity.js"></script>
+  <script defer src="metadata.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">پرش به محتوای اصلی</a>
+  <div id="shade" hidden></div>
+  <aside id="rail" aria-label="فهرست بخش‌ها">
+    <div class="brand">
+      <svg width="37" height="37" viewBox="0 0 42 42" fill="none" aria-hidden="true">
+        <path d="M5 33V17L21 5l16 12v16" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M13 34V21l8-6 8 6v13l-8-6Z" fill="currentColor"/>
+      </svg>
+      <b dir="ltr">HomeNet <span>OS</span></b>
+      <button id="close" class="square" aria-label="بستن فهرست"></button>
+    </div>
+    <nav id="nav" aria-label="بخش‌ها"></nav>
+    <div class="rail-foot">
+      <b>محیط آفلاین</b>
+      <small>همهٔ ورودی‌ها ساختگی‌اند و با بستن صفحه پاک می‌شوند.</small>
+      <bdi>PHASE 04A / LAB_ONLY</bdi>
+    </div>
+  </aside>
+  <div id="shell">
+    <header>
+      <div class="toolbar">
+        <button id="menu" class="square" aria-label="باز کردن فهرست" aria-expanded="false" aria-controls="rail"></button>
+        <span class="trail">آزمایشگاه شبکه <span aria-hidden="true">/</span> <b id="crumb"></b></span>
+        <span class="lab" dir="ltr">LAB ONLY</span>
+        <button id="reset" title="بازنشانی همهٔ داده‌های نمونه" aria-label="بازنشانی همهٔ داده‌های نمونه"></button>
+        <button id="theme" class="square"></button>
+      </div>
+    </header>
+    <main id="content" tabindex="-1">
+      <div class="intro"><div><h1 id="title"></h1><p id="subtitle"></p></div><div id="picker"></div></div>
+      <div id="view"><p>برای نمایش مدل، جاوااسکریپت و فایل‌های محلی لازم‌اند.</p></div>
+    </main>
+    <footer>مدل آزمایشگاهی <bdi>INFERRED</bdi> · سازگاری سخت‌افزار <bdi>UNKNOWN</bdi> · هیچ تغییری روی شبکه انجام نمی‌شود. <bdi>applied = false</bdi></footer>
+    <div id="notice" role="alert"></div>
+    <div id="announce" class="sr" role="status"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+id,changed_field,original_json,changed_json,base_expected,changed_expected,actual,model_check,rationale,model_reason,product_test
+M-T01,health.dsl.up,true,false,dsl,fiber,fiber,PASS,اولویت دوم بعد از حذف DSL,اولین مسیر مجاز,NOT RUN
+M-T02,health.fiber.up,true,false,fiber,deny,deny,PASS,مجوز سلولی وجود ندارد,فاقد مسیر مجاز,NOT RUN
+M-T03,cell_permission,false,true,deny,cell,cell,PASS,مجوز و بودجه کافی,اولین مسیر مجاز,NOT RUN
+M-T04,health.fiber.carrier,true,false,fiber,dsl,dsl,PASS,حذف فوری در قطع حامل,اولین مسیر مجاز,NOT RUN
+M-T05,cell_permission,true,false,dsl,dsl,dsl,PASS,نتیجه ثابت، DSL همچنان ترجیح دارد,اولین مسیر مجاز,NOT RUN
+M-T06,tunnel_up,false,true,deny,vpn@fiber,vpn@fiber,PASS,ترجیح اول تونل سالم,اولین مسیر مجاز,NOT RUN
+M-T07,tunnel_up,true,false,vpn@fiber,deny,deny,PASS,خروج مستقیم مجاز نیست,تونل لازم قطع است,NOT RUN
+M-T08,local_allowed,true,false,local,deny,deny,PASS,از دست دادن اختیار محلی,منع مهمان,NOT RUN
+M-T09,local_allowed,false,true,deny,local,local,PASS,نقش اکنون مجاز است,مدیر مجاز,NOT RUN
+M-T10,resolver_ok,false,true,deny,dsl,dsl,PASS,رفع مانع حل‌کننده,اولین مسیر مجاز,NOT RUN
+M-T11,ip,"""v6""","""v4""",deny,vpn@fiber,vpn@fiber,PASS,خانواده تحت پوشش,اولین مسیر مجاز,NOT RUN
+M-T12,health.fiber.up,false,true,deny,fiber,fiber,PASS,اولین مسیر سالم,اولین مسیر مجاز,NOT RUN
+M-T13,previous,"{""wan"": ""fiber"", ""kind"": ""established"", ""until_s"": 60, ""vpn"": false}",null,fiber,dsl,dsl,PASS,جریان تازه پس از بازگشت,اولین مسیر مجاز,NOT RUN
+M-T14,previous,null,"{""wan"": ""fiber"", ""kind"": ""established"", ""until_s"": 60, ""vpn"": false}",dsl,fiber,fiber,PASS,حفظ اتصال پیشین,حفظ وابستگی سالم,NOT RUN
+M-T15,probe_target,"""dsl""","""fiber""",fail,ok,ok,PASS,مسیر پاسخ با هدف جدید منطبق است,پاسخ منطبق,NOT RUN
+M-T16,counter_ok,true,false,cell,dsl,dsl,PASS,حذف مجوز B با شمارنده نامعتبر,اولین مسیر مجاز,NOT RUN

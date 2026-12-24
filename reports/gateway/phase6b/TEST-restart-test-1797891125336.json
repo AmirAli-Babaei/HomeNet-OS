@@ -1,0 +1,48 @@
+{
+  "source": "isolated-linux-namespaces",
+  "results": [
+    {
+      "name": "auth",
+      "status": "PASS",
+      "evidence": "unauthenticated rejected"
+    },
+    {
+      "name": "service",
+      "status": "PASS",
+      "evidence": "0b6ce62a-56e0-4f7d-bbe9-0f62b292fa16"
+    },
+    {
+      "name": "persisted_config",
+      "status": "PASS",
+      "evidence": {
+        "revision": 60,
+        "priorRev": 57,
+        "priorBoot": "cc972e44-cce9-4647-ba5b-80fc9c69491f",
+        "bootId": "0b6ce62a-56e0-4f7d-bbe9-0f62b292fa16",
+        "totals": {
+          "up": 398178,
+          "down": 11300682
+        }
+      }
+    },
+    {
+      "name": "dashboard_config_backup",
+      "status": "PASS",
+      "evidence": {
+        "revision": 61
+      }
+    },
+    {
+      "name": "dashboard_real_apply",
+      "status": "PASS",
+      "evidence": {
+        "revision": 61,
+        "selected": [
+          2,
+          3
+        ]
+      }
+    }
+  ],
+  "log": "D:\\HomeNet OS\\reports\\gateway\\phase6b\\operational-1797891099268.serial.log"
+}

@@ -1,0 +1,47 @@
+# Local secrets and runtime state
+.codex/
+private-d5h-extract/
+*.pem
+*.key
+.env
+.env.*
+!*.example
+**/gateway.running
+**/__pycache__/
+*.pyc
+# Generated virtual-machine disks, installer media, and per-run boot images
+lab/gateway-qemu/*.qcow2
+lab/gateway-qemu/*.iso
+lab/gateway-qemu/*.part
+lab/gateway-qemu/*.prefix
+lab/gateway-qemu/vmlinuz
+lab/gateway-qemu/initrd-auto.gz
+lab/gateway-qemu/update-*/
+lab/gateway-qemu/phase6b/deploy-*/
+lab/gateway-qemu/phase6c/run-*/
+lab/gateway-qemu/phase6c/*.qcow2
+# Logs and live captures may contain local paths, network identifiers, or sessions
+*.log
+*.pcap
+*.pcapng
+*.har
+*.dmp
+*.sqlite
+*.sqlite3
+*.db
+*.p12
+*.pfx
+*.kdbx
+*.ovpn
+*.mobileconfig
+*.conf.backup
+*credentials*
+*credential*
+*secrets*
+*token*
+**/backup-backup.tar.gz
+**/syslog-cpe_syslog.tar.gz
+reports/**/*.launch.json
+reports/**/launch-*.json
+reports/d5h/*live*/
+reports/d5h/device-readonly-*/evidence/

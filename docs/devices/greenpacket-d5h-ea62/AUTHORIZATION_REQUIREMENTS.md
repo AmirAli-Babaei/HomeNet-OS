@@ -1,0 +1,11 @@
+# Authorization requirements
+
+WIFI-01 is a separate, owner-directed authorization for ordinary browser observation of D5H-A only. It applies only if the active AGENTS.md and PROJECT_STATE.md both enable it and OWNER_WEBUI_READ_ONLY_FA.md is present. No repeated approval is required within its scope. It does not activate HARDWARE_TEST_PLAN.md. The requirements below remain applicable to the separate hardware audit.
+
+## Earlier hardware audit baseline
+
+At the time of this earlier proposal the status was LAB_ONLY. AGENTS.md forbids any modem connection and local network scan until the owner explicitly changes docs/ai-engineering/PROJECT_STATE.md and approves a written hardware test plan. The existing PROJECT_STATE.md additionally says physical access must have returned and that a change to Hardware Lab requires written approval, a recovery checklist and a separate plan. Super Admin is not proof of lower-level or recovery access. The present user request expressly prohibits all device tests now.
+
+Minimum preparation for the first audit: (1) owner confirms physical access and exact target, (2) owner reviews/approves the named written plan and its selected test IDs, operator, time window and target, (3) owner completes and approves a recovery/incident checklist, (4) owner explicitly changes PROJECT_STATE.md to a state that actually permits the narrowly defined audit. An approval message alone is not the required file change. The owner must resolve the policy transition: retaining unqualified LAB_ONLY does not itself permit hardware access, and any proposed exception must be consistent with AGENTS.md and the state document. This draft proposes a future scoped transition but does not enact it. If conditions or permission conflicts persist, stop.
+
+Approval does not permit diagnostic actions, configuration changes, backup/export, firmware installation, auth bypass, or destructive operations; those need separate decisions and the applicable recovery gate. The proposed patch has placeholders and is intentionally not approval. Project rules require a new Git branch/worktree for implementation and independent review for each implementation change; this workspace currently has no Git repository, so resolve repository location before implementation. These deliverables are planning documents, not implementation.
