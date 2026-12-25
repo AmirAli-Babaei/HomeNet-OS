@@ -441,15 +441,16 @@ class Core:
         self.install(config)
         if self.stale:
             cmd('conntrack', '-F', ns=self.ns, check=False)
-        if redo or old is None or old['dns'] != config['dns']:
+        if redo or not self.dns_ready or old is None or old['dns'] != config['dns']:
+            self.dns_ready = False
             for tid in (0, *self.tunnels):
                 self.dns_start(tid)
-        self.stale = False
+        self.dns_ready, self.stale, failed = True, False, None
         for tid, t in wanted.items():
             if tid not in self.tunnels:
                 try:
                     self.tunnel_start(t)
-                except Exception:
+                except Exception as e:
                     # A half-built tunnel would look started to the next attempt,
                     # and a failing cleanup must not mask the original error or
                     # leave state that breaks the rollback install.
@@ -459,14 +460,18 @@ class Core:
                         self.tunnels.pop(tid, None)
                         self.tunnel_health.pop(tid, None)
                         stop(self.dns.pop(tid, None))
-                    raise
+                    # The other tunnels and the speed limits do not wait for this one.
+                    failed = failed or e
         if self.dataplane.tc(config) != getattr(self, 'shaped', None):
             self.shape(config)
+        if failed:
+            raise failed
         self.unfinished = False
 
     active = None
     unfinished = False  # a rollback failed halfway: a tunnel or the shaping may not match the policy
     stale = False  # connections, and after a failure DNS, may still follow the policy before this one
+    dns_ready = False
     retry_at, retry_wait = 0, 1
 
     def incomplete(self):
@@ -659,7 +664,9 @@ class Core:
     def close(self):
         try:
             self.account()
-            self.save()
+            # A service that keeps failing to start must not write to flash each time.
+            if self.dirty:
+                self.save()
         finally:
             for tid in list(self.tunnels):
                 self.tunnel_stop(tid)
