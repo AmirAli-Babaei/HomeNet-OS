@@ -78,10 +78,12 @@ function buildProfileImportPayload(selection, opts = {}) {
 async function refreshAndSelect(state, fetchText, probeOnce, opts = {}) {
   const id = validateTunnelId(opts.id);
   const dns = validateDnsList(opts.dns);
-  const ref = await refresh(state, fetchText, opts);
+  const nowFn = typeof opts.nowMs === 'function' ? opts.nowMs : null;
+  const nowMs = nowFn ? nowFn() : (Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now());
+  const ref = await refresh(state, fetchText, { ...opts, nowMs });
   const { vless, skippedNonVless } = filterVlessNodes(ref.state.nodes);
-  const probes = vless.length ? await runProbes(vless, probeOnce, opts) : new Map();
-  const sel = selectFastest(vless, probes, opts);
+  const probes = vless.length ? await runProbes(vless, probeOnce, { ...opts, nowMs: nowFn || (() => nowMs) }) : new Map();
+  const sel = selectFastest(vless, probes, { ...opts, nowMs: nowFn ? nowFn() : nowMs });
   const selection = { ...sel, skippedNonVless };
   const payload = buildProfileImportPayload(selection, { id, dns });
 
