@@ -135,6 +135,8 @@ class Lab:
                    f'--listen-address={DNS}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66',
                    # Like a real server: an absent AAAA is "no data", neither REFUSED nor NXDOMAIN.
                    '--local=/vpn.lab.test/',
+                   # The health probe asks for the root name servers and accepts only NOERROR.
+                   '--dns-rr=.,2,00',
                    '--log-queries', f'--log-facility={self.dnslog}', f'--pid-file={WORK}/dns.pid')
         self.speed = []
         self.speed_servers()
