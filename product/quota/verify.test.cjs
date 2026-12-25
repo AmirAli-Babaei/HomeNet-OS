@@ -3,7 +3,13 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const {readArchive,extract,assess,verify,compareAllocation} = require('./verify.cjs');
 
-const files = readArchive();
+// The raw guest logs of this run are private evidence and are not in the repository.
+let files = null;
+try { files = readArchive(); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+if (!files) {
+  test('archived C24 evidence',{skip:'local-only raw logs are absent from this checkout'},() => {});
+  return;
+}
 const {nonce} = JSON.parse(files.launch);
 const original = extract(files.guest,nonce);
 const validTime = {
