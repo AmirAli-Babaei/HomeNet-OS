@@ -422,7 +422,7 @@ def _(b):
         out['singleKbit'] = []
         for i in (1, 2, 3):
             b.set(devices=[device(1, 10)], rules=[rule(1, 'forced', i)])
-            out['singleKbit'].append(round(l.iperf()))
+            out['singleKbit'].append(round(rate(l.iperf, lambda x: x < .8 * links[i - 1], lambda x: x > 1.05 * links[i - 1])))
         b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[3])])
         assert b.until(lambda: c.up == [3], 30)
         for name, down in (('bondedDownKbit', True), ('bondedUpKbit', False)):
