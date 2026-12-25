@@ -531,6 +531,21 @@ class Controller(unittest.TestCase):
             hn_core.Core.end_orphans()
         self.assertEqual(sorted(killed), [11, 12])
 
+    def test_late_answers_do_not_end_a_busy_tunnel(self):
+        key = 'A' * 43 + '='
+        self.core.profiles[1] = {'type': 'wireguard', 'name': 't', 'privateKey': key, 'publicKey': key, 'presharedKey': None, 'addresses': ['10.9.0.2/32'], 'ipv6': None,
+                                 'dns': ['10.9.0.1'], 'host': '198.51.100.1', 'port': 51820, 'keepalive': 25, 'mtu': 1420}
+        with mock.patch.object(hn_core.Core, 'wireguard'), mock.patch.object(hn_core.Core, 'dns_start'), \
+                mock.patch.object(hn_core.Core, 'measure', lambda c: {'w1': 10.0, 'w2': 10.0, 'w3': 10.0, 't1': self.answer}):
+            self.answer = 10.0
+            self.core.apply(base(vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}), self.core.revision)
+            self.core.tick()
+            seen = []
+            for self.answer in (None, None, None, 900.0, None, None, None, None):
+                self.core.tick()
+                seen.append(self.core.up)
+        self.assertEqual(seen, [[1]] * 7 + [[]])
+
     def test_tick_repairs_a_missing_hook(self):
         self.apply()
         self.k.t[4]['filter']['FORWARD'] = []

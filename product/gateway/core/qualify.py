@@ -686,7 +686,7 @@ def _(b):
     out['dnsWithTunnel'], log = query('llup'), l.dnslog.read_text()
     assert f'llup.gateway.lab from {XRAY_EXIT}' in log or 'llup' not in log, log
     c.tunnels[3]['process'].kill()
-    for _i in range(3):
+    for _i in range(c.TUNNEL_FAILURES + 1):
         c.tunnel_health[3].update(False)
     c.install(c.config)
     assert c.up == []
