@@ -70,8 +70,10 @@ class Router:
         if all(n in up for n in self.seconds()):
             return False
         rows = {**{n: r for n, r in self.six.items() if n not in self.s['lans']}, **up}
+        parts = lambda row: [(x.get('address'), x.get('mask')) for x in row.get('ipv6-prefix-assignment') or []]
         for n in self.s['lans']:
-            if not rows[n].get('ipv6-prefix-assignment') and n in self.six:
+            # The router's own ULA stays; only a prefix nobody had before is news.
+            if n in self.six and set(parts(rows[n])) <= set(parts(self.six[n])):
                 rows[n] = {**rows[n], 'ipv6-prefix-assignment': self.six[n].get('ipv6-prefix-assignment')}
         try:
             return self.layout(list(rows.values())) == self.core.p

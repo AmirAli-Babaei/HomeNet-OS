@@ -139,6 +139,17 @@ class Service(unittest.TestCase):
         self.dump = both(six(False), wan4='10.64.0.77')  # a new IPv4 address counts either way
         self.assertIn('reclaim', self.step())
 
+    def test_lost_ipv6_leaves_the_own_prefix_of_the_lan(self):
+        own = {'address': 'fd00:1::', 'mask': 64, 'local-address': {'address': 'fd00:1::1', 'mask': 64}}
+        self.dump['interface'][0]['ipv6-prefix-assignment'].insert(0, own)
+        self.dump['interface'].append({'interface': 'wan6', 'up': True, 'l3_device': 'ccmni0', 'ipv6-address': [{'address': '2001:db8:9::9', 'mask': 64}]})
+        self.step()
+        self.dump = dump()
+        self.dump['interface'][0]['ipv6-prefix-assignment'] = [own]
+        self.assertEqual(self.step(), ['tick'])
+        self.dump['interface'][0]['ipv6-prefix-assignment'] = [{**own, 'address': 'fd00:2::', 'local-address': {'address': 'fd00:2::1', 'mask': 64}}]
+        self.assertIn('reclaim', self.step())
+
     def test_ipv4_on_another_device_while_ipv6_is_down(self):
         self.dump['interface'].append({'interface': 'wan6', 'up': True, 'l3_device': 'ccmni0', 'ipv6-address': [{'address': '2001:db8:9::9', 'mask': 64}]})
         self.step()
