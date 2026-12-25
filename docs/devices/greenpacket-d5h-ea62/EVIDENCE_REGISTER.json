@@ -301,6 +301,47 @@
       ],
       "observed_at": null,
       "notes": "SDK and matching official image still to be requested."
+    },
+    {
+      "id": "D5H-F27",
+      "claim": "Live read-only WebUI (2026-12-25) confirmed simultaneous 5G+4G (NSA) active connection with Auto(NSA/SA) mode, Lock Band listing 5G N78 and 4G B3/B7, and 5G/4G RSRP/SINR readouts.",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/webui-readonly-2026-12-25.md"
+      ],
+      "observed_at": "2026-12-25",
+      "notes": "Momentary values only (5G RSRP -102 dBm / SINR 17-19 dB; 4G RSRP -75 to -76 dBm / SINR 7-10 dB). RSRQ/RSSI/bandwidth/CA label not shown on Home; no cell IDs recorded."
+    },
+    {
+      "id": "D5H-F28",
+      "claim": "Live WebUI Route Information displayed kernel IPv4 routes over interfaces ccmni1 and br-lan; Multi-APN listed 4 profiles (Class IDs 0,1,7,8; VLAN IDs 0,0,1,1; Class 8 active; nat/tr069 modes).",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/webui-readonly-2026-12-25.md"
+      ],
+      "observed_at": "2026-12-25",
+      "notes": "IP addresses omitted. Interface names match the cautious xtables COMMON profile assumptions, but kernel config remains UNKNOWN and installable stays false."
+    },
+    {
+      "id": "D5H-F29",
+      "claim": "Live WebUI WLAN Status displayed dual-band Wi-Fi 6: 5 GHz 802.11a/n/ac/ax (Ch 48, HT80, 20 dBm, 2.401 Gb/s, WPA2-PSK AES) and 2.4 GHz 802.11b/g/n/ax (Ch 11, HT20, 20 dBm, 573 Mb/s, WPA2-PSK AES), 5G Prefer disabled, WPS enabled.",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/webui-readonly-2026-12-25.md"
+      ],
+      "observed_at": "2026-12-25",
+      "notes": "SSIDs and keys omitted. Observed rates match 2x2 AX capabilities; physical radio chip/wiring remains governed by D5H-F08."
+    },
+    {
+      "id": "D5H-F30",
+      "claim": "Live WebUI inspection showed no CPU/RAM/temperature readout in ordinary menus, SPI Firewall/UPnP/NTP (+0330) enabled, DMZ/DDNS/TR-069 periodic inform/URL filtering disabled, SIP UNREGISTERING, and several static-JS endpoints (VPN, IP/Port filter, engineer radio, PIN/PLMN, battery, FTP/HTTP/OTA) absent from visible menus.",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/webui-readonly-2026-12-25.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_WEBUI_API_MAP.md"
+      ],
+      "observed_at": "2026-12-25",
+      "notes": "Menu absence only; static JS endpoint presence does not prove server-side support or permission. Hidden UI was not unhidden or probed."
     }
   ],
   "recovery_gates": [
