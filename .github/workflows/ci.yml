@@ -103,7 +103,8 @@ jobs:
               product/subscription/probe.test.cjs \
               product/subscription/select-refresh.test.cjs \
               product/subscription/tcp-probe.test.cjs \
-              product/subscription/core-bridge.test.cjs
+              product/subscription/core-bridge.test.cjs \
+              product/subscription/engine-router.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
