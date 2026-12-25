@@ -214,7 +214,8 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     rows = ['iifname "lo" accept', 'ct state established,related accept', 'ct state invalid drop']
     if xr:
         rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
-    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport {{ 53, {DNS_OUT + 1}-{DNS_OUT + 8} }} accept',
+    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 accept',
+             f'iifname {lans} ct status dnat meta l4proto {{ tcp, udp }} th dport {DNS_OUT + 1}-{DNS_OUT + 8} accept',
              f'iifname {lans} icmp type echo-request limit rate 20/second accept',
              *(f'iifname "{x.dev}" {p} dport {port} accept' for x in (*platform.zones, *platform.wans) for p, port in x.services),
              'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',

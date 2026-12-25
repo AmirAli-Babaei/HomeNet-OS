@@ -97,6 +97,9 @@ class Render(unittest.TestCase):
         self.assertNotIn('kill_switch', up)
         self.assertIn('ip saddr 10.200.0.10 ct mark set 17 goto steer', up)
         self.assertIn('redirect to :5301', up)
+        self.assertIn('meta l4proto { tcp, udp } th dport 53 accept', up)
+        self.assertIn('ct status dnat meta l4proto { tcp, udp } th dport 5301-5308 accept', up)
+        self.assertNotIn('{ 53, 5301-5308 }', up)
         for text in (up, down):
             self.assertIn('comment "unknown6"', text)
 

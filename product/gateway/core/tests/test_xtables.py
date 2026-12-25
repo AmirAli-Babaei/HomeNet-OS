@@ -39,6 +39,10 @@ class Xtables(unittest.TestCase):
             self.assertIn(f'-s {ip} -p udp --dport 53 -j DROP', down['HN_ADMIT'])
             self.assertIn(f'-s {ip} -g HN_M17', up['HN_SELECT'])
             self.assertTrue(any('--to-ports 5301' in r for r in up['HN_DNAT']))
+            for proto in ('udp', 'tcp'):
+                self.assertIn(f'-i hnlan -p {proto} --dport 53 -j ACCEPT', up['HN_IN'])
+                self.assertIn(f'-i hnlan -m conntrack --ctstate DNAT -p {proto} --dport 5301:5308 -j ACCEPT', up['HN_IN'])
+                self.assertNotIn(f'-i hnlan -p {proto} --dport 5301:5308 -j ACCEPT', up['HN_IN'])
         self.assertIn('HN_KNOWN', down)
 
     def test_accounting_precedes_tproxy(self):
