@@ -183,7 +183,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
         rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
     for d in c['devices']:
         t = dns_tunnel(c, d['id'], up)
-        if t:
+        if t and not d['blocked']:
             rows += [f'iifname {lans} {m} meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + t}' for m in matches(d, 'saddr')]
     gt = dns_tunnel(c, None, up)
     if gt:
@@ -214,7 +214,10 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     rows = ['iifname "lo" accept', 'ct state established,related accept', 'ct state invalid drop']
     if xr:
         rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
-    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport {{ 53, {DNS_OUT + 1}-{DNS_OUT + 8} }} accept',
+    # Tunnel DNS ports are reachable only via the nat_in redirect (ct status dnat);
+    # direct LAN access to DNS_OUT+1..+8 would bypass per-device DNS policy.
+    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 accept',
+             f'iifname {lans} ct status dnat meta l4proto {{ tcp, udp }} th dport {DNS_OUT + 1}-{DNS_OUT + 8} accept',
              f'iifname {lans} icmp type echo-request limit rate 20/second accept',
              *(f'iifname "{x.dev}" {p} dport {port} accept' for x in (*platform.zones, *platform.wans) for p, port in x.services),
              'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',

@@ -116,5 +116,44 @@ class GlobalVpnDns(unittest.TestCase):
         self.assertNotIn('HN_DNS_GLOBAL', xt_rules(base(), up=[1]))
 
 
+class DnsOutAccess(unittest.TestCase):
+    """Tunnel DNS ports (5301-5308) only via redirect; blocked devices get no DNS steering."""
+
+    def test_nft_dns_out_requires_dnat(self):
+        local = chain(nft(base()), 'local_in')
+        self.assertIn('meta l4proto { tcp, udp } th dport 53 accept', local)
+        self.assertIn('ct status dnat meta l4proto { tcp, udp } th dport 5301-5308 accept', local)
+        # No plain accept covering the tunnel DNS range.
+        self.assertNotIn('th dport { 53, 5301-5308 }', local)
+        for line in local.splitlines():
+            if '5301-5308' in line:
+                self.assertIn('ct status dnat', line)
+
+    def test_xtables_dns_out_requires_dnat(self):
+        for fam in (4, 6):
+            rows = xt_rules(base(), fam=fam)['HN_IN']
+            self.assertTrue(any('-p udp --dport 53 -j ACCEPT' in x and 'DNAT' not in x for x in rows))
+            self.assertTrue(any('-m conntrack --ctstate DNAT -p udp --dport 5301:5308 -j ACCEPT' in x for x in rows))
+            self.assertTrue(any('-m conntrack --ctstate DNAT -p tcp --dport 5301:5308 -j ACCEPT' in x for x in rows))
+            for x in rows:
+                if '5301:5308' in x:
+                    self.assertIn('--ctstate DNAT', x)
+
+    def test_blocked_device_gets_no_dns_redirect(self):
+        c = base(rules=GLOBAL_VPN)
+        c['devices'][0]['blocked'] = True
+        nat = chain(nft(c, up=[1]), 'nat_in')
+        self.assertNotIn('ip saddr 10.200.0.10 meta l4proto', nat)
+        self.assertNotIn('ip6 saddr fd42:6:200::10 meta l4proto', nat)
+        # Unblocked device still gets its per-device redirect (regression guard).
+        nat = chain(nft(base(rules=GLOBAL_VPN), up=[1]), 'nat_in')
+        self.assertIn('ip saddr 10.200.0.10 meta l4proto { tcp, udp } th dport 53 redirect to :5301', nat)
+        for fam, ip in ((4, '10.200.0.10'), (6, 'fd42:6:200::10')):
+            dnat = xt_rules(c, fam=fam, up=[1])['HN_DNAT']
+            self.assertFalse(any(f'-s {ip}' in x and '5301' in x for x in dnat))
+            dnat = xt_rules(base(rules=GLOBAL_VPN), fam=fam, up=[1])['HN_DNAT']
+            self.assertTrue(any(f'-s {ip}' in x and '5301' in x for x in dnat))
+
+
 if __name__ == '__main__':
     unittest.main()

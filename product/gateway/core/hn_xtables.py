@@ -175,7 +175,7 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     for z in zones:
         for d in c['devices']:
             t, m = dns_tunnel(c, d['id'], up), match(d['id'])
-            if t and m:
+            if t and m and not d['blocked']:
                 rows += dns(f'-i {z.dev} {m}', f'REDIRECT --to-ports {DNS_OUT + t}')
         if gt:
             # Global VPN catch-all for unregistered clients; registered/exempt return
@@ -199,7 +199,9 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     rows = ['-i lo -j ACCEPT', '-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT', '-m conntrack --ctstate INVALID -j DROP']
     for z in zones:
         rows += [f'-i {z.dev} -m mark --mark {VPN + t} -j ACCEPT' for t in xr]
-        rows += [f'-i {z.dev} -p {p} --dport {port} -j ACCEPT' for p in ('udp', 'tcp') for port in (53, f'{DNS_OUT + 1}:{DNS_OUT + 8}')]
+        # Tunnel DNS ports only via the nat redirect (DNAT); direct access bypasses DNS policy.
+        rows += [f'-i {z.dev} -p {p} --dport 53 -j ACCEPT' for p in ('udp', 'tcp')]
+        rows += [f'-i {z.dev} -m conntrack --ctstate DNAT -p {p} --dport {DNS_OUT + 1}:{DNS_OUT + 8} -j ACCEPT' for p in ('udp', 'tcp')]
         rows.append(f'-i {z.dev} -p {"icmp --icmp-type" if v4 else "ipv6-icmp --icmpv6-type"} echo-request -m limit --limit 20/second -j ACCEPT')
     rows += own_services(platform)
     if not v4:
