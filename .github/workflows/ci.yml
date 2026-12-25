@@ -14,10 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -62,10 +62,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -99,10 +99,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -113,3 +113,23 @@ jobs:
 
       - name: Validate rendered nftables rulesets with nft -c
         run: python -B product/gateway/core/check_nft_syntax.py --run-nft --sudo
+
+  xtables-syntax-check:
+    name: xtables syntax check (iptables-legacy-restore --test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install iptables, ipset, and iproute2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends iptables ipset iproute2
+
+      - name: Validate rendered xtables rulesets inside disposable netns
+        run: python -B product/gateway/core/check_xtables_syntax.py --run-iptables --sudo

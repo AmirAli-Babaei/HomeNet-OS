@@ -44,6 +44,10 @@ def _gateway(row, version):
 def platform(name, dump, wans, lans=('lan',)):
     """dump: "ubus call network.interface dump". wans, lans: netifd interface names in
     order; a WAN may be a pair such as ('wan', 'wan6')."""
+    if not lans:
+        raise ValueError('NO_LAN_INTERFACE')
+    if not wans:
+        raise ValueError('NO_WAN_INTERFACE')
     profile, rows = PROFILES[name], {r['interface']: r for r in dump['interface']}
 
     def live(interface):
