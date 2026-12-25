@@ -28,7 +28,6 @@ async function withTimeout(promise, timeoutMs) {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error('probe-timeout')), timeoutMs);
-    if (timer.unref) timer.unref();
   });
   try {
     return await Promise.race([promise, timeout]);
