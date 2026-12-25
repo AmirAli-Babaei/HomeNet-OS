@@ -1,0 +1,5 @@
+# Runs after 20-firewall. A new cellular address or delegated IPv6 prefix changes the layout;
+# the service compares it with the one in use and rebuilds only if it differs.
+case "$ACTION" in ifup|ifupdate|ifdown) ;; *) exit 0 ;; esac
+[ -e /etc/homenet/enabled ] || exit 0
+/etc/init.d/homenet-core reload

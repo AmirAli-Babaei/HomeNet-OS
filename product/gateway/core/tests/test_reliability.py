@@ -11,6 +11,10 @@ import hn_core
 import hn_health
 import hn_probe
 
+# CI discovers this directory only; the OpenWrt package keeps its tests beside its files.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'openwrt' / 'tests'))
+from test_openwrt import Package, Service, Settings, Setup  # noqa: E402,F401
+
 
 def bare_core():
     core = object.__new__(hn_core.Core)

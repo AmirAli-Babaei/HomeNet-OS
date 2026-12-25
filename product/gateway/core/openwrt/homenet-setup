@@ -1,0 +1,93 @@
+#!/bin/sh
+# homenet-setup check|enable|disable. The package does nothing until "enable" has passed "check".
+# "disable" returns the router to the firewall, DNS and kernel settings it had before.
+# HN_ROOT: prefix for every path, for the tests. HN_READY_SECONDS: how long "enable" waits.
+r=${HN_ROOT:-}
+lib=$r/usr/lib/homenet etc=$r/etc/homenet run=$r/var/run/hn-core init=$r/etc/init.d proc=$r/proc/sys/net
+back=$etc/restore
+say() { echo "homenet: $*"; }
+
+check() {
+  python3 "$lib/hn_router.py" --check || return 1
+  sh "$lib/hn-preflight.sh" > "$run.preflight" || return 1
+  awk '
+    BEGIN {
+      split("IP_NF_MANGLE IP6_NF_MANGLE IP6_NF_NAT NETFILTER_XT_CONNMARK NETFILTER_XT_SET NETFILTER_XT_MATCH_STATISTIC NETFILTER_XT_MATCH_ADDRTYPE NETFILTER_XT_TARGET_TCPMSS IP_SET_LIST_SET IP_SET_BITMAP_PORT IFB NET_CLS_U32 NET_CLS_MATCHALL NET_ACT_MIRRED NET_SCH_INGRESS NET_SCH_HTB NET_SCH_FQ_CODEL", k, " ")
+      split("ip6tables ipset tc ip conntrack dnsmasq python3 ubus", p, " ")
+    }
+    { v[$1] = $2 }
+    END {
+      # "unknown" counts as missing: the kernel must prove what the policy needs.
+      for (i in k) if (v[k[i]] != "y" && v[k[i]] != "m") { print "homenet: kernel option " k[i] ": " (v[k[i]] == "" ? "unknown" : v[k[i]]); bad = 1 }
+      for (i in p) if (v[p[i]] != "yes") { print "homenet: program missing: " p[i]; bad = 1 }
+      if (v["iptables"] != "yes" && v["iptables-legacy"] != "yes") { print "homenet: program missing: iptables"; bad = 1 }
+      if (v["hw_nat"] != "not_loaded" || v["mtk_warp"] != "not_loaded") { print "homenet: hardware offload is active: traffic would bypass every policy"; bad = 1 }
+      exit bad
+    }' "$run.preflight"
+}
+
+sysctls() { (cd "$proc" && ls ipv4/ip_forward ipv6/conf/all/forwarding ipv4/conf/all/src_valid_mark ipv4/conf/*/rp_filter); }
+
+announce() {
+  while read -r n; do
+    uci -q del_list "dhcp.$n.dhcp_option=6,0.0.0.0"
+    uci add_list "dhcp.$n.dhcp_option=6,0.0.0.0" || return 1
+  done < "$back/lans"
+}
+
+enable() {
+  [ -e "$etc/enabled" ] && { say 'already enabled'; return 0; }
+  check || { say 'refused, nothing was changed'; return 1; }
+  # Left over from an interrupted run: the older copy is the true one.
+  if [ ! -e "$back/complete" ]; then
+    rm -rf "$back"; mkdir -p "$back" || return 1
+    sysctls | while read -r f; do echo "$f $(cat "$proc/$f")"; done > "$back/sysctl"
+    uci -q get 'dhcp.@dnsmasq[0].port' > "$back/port"
+    for n in $(python3 "$lib/hn_router.py" --lans); do
+      # The router stays the DNS server that DHCP announces; dnsmasq stops saying so once its port is 0.
+      uci -q get "dhcp.$n" >/dev/null && ! uci -q get "dhcp.$n.dhcp_option" | grep -Eq '(^| )(6|option:dns-server),' && echo "$n"
+    done > "$back/lans"
+    touch "$back/complete" || return 1
+  fi
+  touch "$etc/enabled" &&
+  uci set 'dhcp.@dnsmasq[0].port=0' &&
+  announce &&
+  uci commit dhcp && "$init/dnsmasq" restart && "$init/homenet-core" enable && "$init/homenet-core" start || { disable; say 'failed, rolled back'; return 1; }
+  i=${HN_READY_SECONDS:-90}
+  while [ "$i" -gt 0 ]; do
+    [ -e "$run/ready" ] && { say ready; return 0; }
+    sleep 1; i=$((i - 1))
+  done
+  disable; say 'not ready in time, rolled back'
+  return 1
+}
+
+disable() {
+  [ -e "$etc/enabled" ] || [ -d "$back" ] || { say 'not enabled'; return 0; }
+  bad=0
+  rm -f "$etc/enabled"
+  # Held until the previous firewall is back, so there is no moment without any.
+  sh "$lib/hn-guard.sh" on || bad=1
+  pid=$(cat "$run/pid" 2>/dev/null)
+  "$init/homenet-core" disable; "$init/homenet-core" stop
+  i=30
+  while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ $i -gt 0 ]; do sleep 1; i=$((i - 1)); done
+  [ -n "$pid" ] && [ $i = 0 ] && kill -9 "$pid"
+  for p in $(pgrep -f -- "$run/(dns|xray)[0-9]\.(conf|json)"); do kill "$p"; done
+  sh "$lib/hn-guard.sh" clean || bad=1
+  if [ -e "$back/complete" ]; then
+    while read -r f v; do [ -e "$proc/$f" ] && echo "$v" > "$proc/$f"; done < "$back/sysctl"
+    port=$(cat "$back/port")
+    if [ -n "$port" ]; then uci set "dhcp.@dnsmasq[0].port=$port"; else uci -q delete 'dhcp.@dnsmasq[0].port'; fi
+    while read -r n; do uci -q del_list "dhcp.$n.dhcp_option=6,0.0.0.0"; done < "$back/lans"
+    uci commit dhcp || bad=1
+  fi
+  "$init/dnsmasq" restart || bad=1
+  "$init/firewall" restart || bad=1
+  [ $bad = 0 ] || { say 'rollback incomplete: LAN traffic stays blocked, SSH works. Run "homenet-setup disable" again'; return 1; }
+  sh "$lib/hn-guard.sh" off || return 1
+  rm -rf "$back"
+  say 'disabled, the previous firewall is active'
+}
+
+case "$1" in check|enable|disable) "$1" ;; *) echo 'usage: homenet-setup check|enable|disable' >&2; exit 2 ;; esac
