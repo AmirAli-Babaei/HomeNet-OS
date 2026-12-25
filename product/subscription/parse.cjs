@@ -10,6 +10,40 @@ function decodeMaybeBase64(text){
   } catch {}
   return t;
 }
+function parseLegacySs(raw, name) {
+  const body = raw.slice('ss://'.length).split('#')[0];
+  if (!body || body.includes('@')) return null;
+  try {
+    const decoded = Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8');
+    const at = decoded.lastIndexOf('@');
+    if (at <= 0) return { protocol: 'ss', name, host: null, port: null, raw, valid: false, error: 'bad-ss-endpoint' };
+    const userinfo = decoded.slice(0, at);
+    const endpoint = decoded.slice(at + 1);
+    const sep = userinfo.indexOf(':');
+    if (sep <= 0 || sep === userinfo.length - 1) {
+      return { protocol: 'ss', name, host: null, port: null, raw, valid: false, error: 'missing-credentials' };
+    }
+    const u = new URL('http://' + endpoint);
+    const port = u.port ? Number(u.port) : null;
+    const valid = !!(u.hostname && Number.isInteger(port) && port >= 1 && port <= 65535);
+    return { protocol: 'ss', name, host: valid ? u.hostname : null, port: valid ? port : null, raw, valid, ...(valid ? {} : { error: 'bad-ss-endpoint' }) };
+  } catch {
+    return { protocol: 'ss', name, host: null, port: null, raw, valid: false, error: 'bad-ss-base64' };
+  }
+}
+function dedupeNodes(nodes) {
+  const seen = new Set();
+  const out = [];
+  for (const n of nodes || []) {
+    if (!n || !n.valid) continue;
+    const key = `${n.protocol}|${(n.host || '').toLowerCase()}|${n.port ?? ''}|${n.raw}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(n);
+    }
+  }
+  return out;
+}
 function parseNode(line){
   const raw = line.trim();
   if (!raw) return null;
@@ -31,12 +65,19 @@ function parseNode(line){
       return {protocol, name: name || j.ps || null, host, port, raw, valid, ...(valid ? {} : {error:'bad-vmess-endpoint'})};
     } catch { return {protocol, name, host:null, port:null, raw, valid:false, error:'bad-vmess-json'}; }
   }
+  if (protocol === 'ss') {
+    const legacy = parseLegacySs(raw, name);
+    if (legacy) return legacy;
+  }
   try {
     const u = new URL(raw);
     const port = u.port ? Number(u.port) : null;
     const validPort = port === null || (Number.isInteger(port) && port >= 1 && port <= 65535);
-    const valid = !!(u.hostname && validPort);
-    return {protocol, name, host: u.hostname || null, port: validPort ? port : null, raw, valid, ...(valid ? {} : {error:'bad-endpoint'})};
+    const needsUser = protocol === 'trojan' || protocol === 'hysteria2' || protocol === 'ss' || protocol === 'tuic';
+    const hasCreds = (!needsUser || !!u.username) && (protocol !== 'tuic' || !!u.password);
+    const valid = !!(u.hostname && validPort && hasCreds);
+    const error = !u.hostname || !validPort ? 'bad-endpoint' : 'missing-credentials';
+    return {protocol, name, host: u.hostname || null, port: validPort ? port : null, raw, valid, ...(valid ? {} : {error})};
   } catch { return {protocol, name, host:null, port:null, raw, valid:false, error:'bad-url'}; }
 }
 function parseSubscription(text){
@@ -44,4 +85,4 @@ function parseSubscription(text){
   const nodes = decoded.split(/\r?\n/).map(parseNode).filter(Boolean);
   return {nodes, valid: nodes.filter(n=>n.valid), invalid: nodes.filter(n=>!n.valid)};
 }
-module.exports = {parseSubscription, parseNode, PROTOCOLS};
+module.exports = {parseSubscription, parseNode, dedupeNodes, PROTOCOLS};
