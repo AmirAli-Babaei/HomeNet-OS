@@ -108,6 +108,12 @@ jobs:
             echo "product/subscription not present on this branch; skipping."
           fi
 
+      - name: Run geo-profile Node.js tests when present
+        run: |
+          if [ -f product/subscription/geo-profile.test.cjs ]; then
+            node --test product/subscription/geo-profile.test.cjs
+          fi
+
   nft-syntax-check:
     name: nftables syntax check (nft -c)
     runs-on: ubuntu-latest
