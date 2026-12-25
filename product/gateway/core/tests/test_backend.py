@@ -601,6 +601,21 @@ class Controller(unittest.TestCase):
                 seen.append(self.core.up)
         self.assertEqual(seen, [[1]] * 7 + [[]])
 
+    def test_tunnel_that_delivers_data_is_alive(self):
+        core = self.core
+        core.profiles[1], core.tunnels[1] = {'port': 443}, {'type': 'vless', 'process': mock.Mock(pid=77)}
+        row = 'ESTAB 0 0 10.1.1.1:5000 198.51.100.1:443 users:(("xray",pid=%d,fd=9)) cubic bytes_received:%d segs_in:9 lastsnd:4 lastrcv:%d lastack:4'
+        for rows, alive in (([row % (77, 900000, 40)], True), ([row % (77, 900000, 1600)], False), ([row % (77, 5000, 40)], False),
+                            ([row % (78, 900000, 40)], False), ([row % (77, 5000, 40), row % (77, 70000, 0)], True), ([], False),
+                            ([(row % (77, 900000, 1)).replace(' lastrcv:1', '')], True)):
+            with self.subTest(rows), mock.patch.object(hn_core, 'cmd', return_value=types.SimpleNamespace(stdout='\n'.join(rows))):
+                self.assertIs(core.receiving(1), alive)
+        with mock.patch.object(hn_core, 'cmd', side_effect=FileNotFoundError):
+            self.assertIs(core.receiving(1), False)
+        core.tunnels[1]['process'] = None
+        self.assertIs(core.receiving(1), False)
+        core.tunnels.clear()
+
     def test_tick_repairs_a_missing_hook(self):
         self.apply()
         self.k.t[4]['filter']['FORWARD'] = []

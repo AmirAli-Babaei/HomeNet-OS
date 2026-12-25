@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import signal
 import subprocess
 import time
@@ -618,7 +619,8 @@ class Core:
         # encrypted or dropped either way.
         judge = self.uplink is None or self.rtt[f'w{self.uplink}'] is not None
         for tid, h in self.tunnel_health.items() if judge else ():
-            if not h.update(self.rtt.get(f't{tid}') is not None) and self.uplink:
+            alive = self.rtt.get(f't{tid}') is not None or h.ok and self.receiving(tid)
+            if not h.update(alive) and self.uplink:
                 self.tunnel_unhealthy(tid)
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
@@ -633,6 +635,22 @@ class Core:
                 self.install(self.config)
         if self.dirty >= self.SAVE_BYTES or self.dirty and time.monotonic() - self.saved_at >= self.SAVE_SECONDS:
             self.save()
+
+    def receiving(self, tid):
+        """Whether bulk data came out of this Xray tunnel just now. On a full link the probe is late while
+        the tunnel works. The size excludes handshakes: a server without internet completes those as well."""
+        run = self.tunnels[tid]
+        if run['process'] is None:
+            return False
+        try:
+            r = cmd('ss', '-HtnpiO', 'state', 'established', 'dport', '=', f':{self.profiles[tid]["port"]}', ns=self.ns, check=False, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):  # no such program: only the probe counts
+            return False
+        for line in r.stdout.splitlines():
+            size, age = re.search(r'\bbytes_received:(\d+)', line), re.search(r'\blastrcv:(\d+)', line)
+            if f'pid={run["process"].pid},' in line and size and int(size[1]) >= 65536 and (not age or int(age[1]) < 1500):
+                return True
+        return False
 
     def tunnel_unhealthy(self, tid, now=None):
         run = self.tunnels.get(tid)
