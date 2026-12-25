@@ -77,7 +77,8 @@ def parse_vless(link, name, dns):
     try:
         u = urlsplit(link.strip())
         port = u.port
-        q = {k: v[-1] for k, v in parse_qs(u.query, strict_parsing=True).items()}
+        raw_q = parse_qs(u.query, strict_parsing=True)
+        q = {k: v[-1] for k, v in raw_q.items()}
     except ValueError:
         raise ValueError('INVALID_VLESS_LINK') from None
     need(u.scheme == 'vless' and u.username and integer(port, 1, 65535), 'INVALID_VLESS_LINK')
@@ -93,9 +94,9 @@ def parse_vless(link, name, dns):
     need(security in ('reality', 'tls'), 'ENCRYPTION_REQUIRED')
     flow = q.get('flow', '')
     need(flow in ('', 'xtls-rprx-vision') and (not flow or transport == 'raw'), 'UNSUPPORTED_FLOW')
-    # Old links disable certificate checks this way; reject case-insensitively.
-    q_lower = {k.lower(): v for k, v in q.items()}
-    need(q_lower.get('allowinsecure', '0').lower() in ('0', 'false'), 'INSECURE_TLS_REFUSED')
+    # Old links disable certificate checks this way; reject any insecure value case-insensitively.
+    insecure_vals = [v for k, vals in raw_q.items() if k.lower() == 'allowinsecure' for v in vals]
+    need(all(v.lower() in ('0', 'false') for v in insecure_vals), 'INSECURE_TLS_REFUSED')
     p = {'type': 'vless', 'name': name, 'host': host(u.hostname), 'port': port, 'dns': dns, 'uuid': ident,
          'transport': transport, 'security': security, 'flow': flow, 'sni': host(q.get('sni') or u.hostname),
          'fingerprint': q.get('fp', 'chrome'), 'path': q.get('path', '/'), 'httpHost': q.get('host', ''),

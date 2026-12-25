@@ -146,3 +146,31 @@ jobs:
 
       - name: Validate rendered xtables rulesets inside disposable netns
         run: python -B product/gateway/core/check_xtables_syntax.py --run-iptables --sudo
+
+  shellcheck:
+    name: ShellCheck lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Ensure shellcheck is installed
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends shellcheck
+          fi
+          shellcheck --version
+
+      - name: Check read-only preflight script (warning level)
+        run: shellcheck -S warning product/gateway/core/hn-preflight.sh
+
+      - name: Check LF lab and core entry shell scripts (error level)
+        run: |
+          shellcheck -S error \
+            product/gateway/core/entry.sh \
+            lab/gateway-qemu/core/hn-loader.sh \
+            lab/kernel419/build-image.sh \
+            lab/kernel419/guest-init.sh \
+            lab/kernel419/lab.sh \
+            lab/kernel419/run.sh

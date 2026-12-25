@@ -1,29 +1,104 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{Duplex}=require('node:stream');
+const test=require('node:test'),assert=require('node:assert/strict'),{Duplex}=require('node:stream'),http=require('node:http');
 const {serve,rpc}=require('../core-host.cjs');
 const tokens={admin:'a'.repeat(48),viewer:'v'.repeat(48)};
+const SAMPLE_UUID='6f9619ff-8b86-4011-b42d-00c04fc964ff';
+const SAMPLE_VLESS=`vless://${SAMPLE_UUID}@edge.example.com:443?type=tcp&security=reality&pbk=${'A'.repeat(43)}&sid=ab12&sni=example.com#Tehran%0AEdge`;
+const SAMPLE_TROJAN='trojan://super-secret-pass@other.example.com:443#Other';
+const SAMPLE_SUB_B64=Buffer.from([SAMPLE_VLESS,SAMPLE_TROJAN,'not-a-valid-line'].join('\n'),'utf8').toString('base64');
 async function withServer(fn){
   const seen=[];const server=serve(async(op,input)=>{seen.push([op,input]);return op==='confirm'?{ok:false,error:'NOTHING_TO_CONFIRM'}:{ok:true,result:{revision:1}};},tokens);
-  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
-  const call=(path,{token,body,headers={}}={})=>fetch(url+path,{method:body===undefined?'GET':'POST',headers:{...(token?{authorization:'Bearer '+token}:{}),'content-type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)});
-  try{await fn(call,seen);}finally{server.closeAllConnections();server.close();}
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port,url='http://127.0.0.1:'+port;
+  const call=(path,{token,body,rawBody,headers={}}={})=>fetch(url+path,{method:body===undefined&&rawBody===undefined?'GET':'POST',headers:{...(token?{authorization:'Bearer '+token}:{}),'content-type':'application/json',...headers},body:rawBody!==undefined?rawBody:body===undefined?undefined:JSON.stringify(body)});
+  try{await fn(call,seen,port);}finally{server.closeAllConnections();server.close();}
+}
+function rawHostRequest(port,host){
+  return new Promise((ok,no)=>{
+    const req=http.request({hostname:'127.0.0.1',port,path:'/api/status',method:'GET',headers:{host,authorization:'Bearer '+tokens.admin}},res=>{let d='';res.on('data',c=>d+=c);res.on('end',()=>ok({status:res.statusCode,body:d}));});
+    req.on('error',no);req.end();
+  });
 }
 test('roles: viewer reads, only admin changes',()=>withServer(async(call,seen)=>{
   assert.equal((await call('/api/status')).status,401);
   assert.equal((await call('/api/status',{token:'x'})).status,401);
   assert.equal((await (await call('/api/status',{token:tokens.viewer})).json()).role,'viewer');
-  for(const p of ['config','confirm','revert','restore','profile-import','profile-remove','lab-outage','lab-profile'])assert.equal((await call('/api/'+p,{token:tokens.viewer,body:{}})).status,403,p);
+  for(const p of ['config','confirm','revert','restore','profile-import','profile-remove','subscription-preview','subscription-import','lab-outage','lab-profile'])assert.equal((await call('/api/'+p,{token:tokens.viewer,body:{}})).status,403,p);
   assert.equal(seen.length,1);
   assert.equal((await call('/api/config',{token:tokens.admin,body:{config:{},revision:1}})).status,200);
 }));
 test('only listed fields reach the guest, and op cannot be overridden',()=>withServer(async(call,seen)=>{
   await call('/api/config',{token:tokens.admin,body:{config:{a:1},revision:3,op:'shutdown',id:9,fault:true}});
-  assert.deepEqual(seen,[['apply',{config:{a:1},revision:3}]]);
+  await call('/api/profile-import',{token:tokens.admin,body:{id:2,name:'x',text:'vless://x',dns:['1.1.1.1'],op:'shutdown',extra:true}});
+  await call('/api/profile-remove',{token:tokens.admin,body:{id:2,op:'shutdown',extra:true}});
+  assert.deepEqual(seen,[
+    ['apply',{config:{a:1},revision:3}],
+    ['profile-import',{id:2,name:'x',text:'vless://x',dns:['1.1.1.1']}],
+    ['profile-remove',{id:2}],
+  ]);
 }));
-test('foreign origin, unknown routes and guest refusals',()=>withServer(async(call)=>{
+test('foreign origin, bad host, unknown routes and guest refusals',()=>withServer(async(call,_seen,port)=>{
   assert.equal((await call('/api/status',{token:tokens.admin,headers:{origin:'http://evil.example'}})).status,403);
+  const badHost=await rawHostRequest(port,'evil.example:80');
+  assert.equal(badHost.status,403);assert.equal(JSON.parse(badHost.body).error,'ORIGIN');
   assert.equal((await call('/../core-host.cjs',{token:tokens.admin})).status,404);
   const r=await call('/api/confirm',{token:tokens.admin,body:{revision:1}});assert.equal(r.status,409);assert.equal((await r.json()).error,'NOTHING_TO_CONFIRM');
+}));
+test('request validation: json content-type, malformed json, array body and body limit',()=>withServer(async(call,seen)=>{
+  const ct=await call('/api/config',{token:tokens.admin,rawBody:'{}',headers:{'content-type':'text/plain'}});
+  assert.equal(ct.status,415);assert.equal((await ct.json()).error,'JSON_REQUIRED');
+  const badJson=await call('/api/config',{token:tokens.admin,rawBody:'{bad'});
+  assert.equal(badJson.status,400);assert.equal((await badJson.json()).error,'INVALID_REQUEST');
+  const arr=await call('/api/config',{token:tokens.admin,rawBody:'[1,2]'});
+  assert.equal(arr.status,400);assert.equal((await arr.json()).error,'INVALID_REQUEST');
+  const big=await call('/api/config',{token:tokens.admin,rawBody:JSON.stringify({text:'a'.repeat(132000)})});
+  assert.equal(big.status,400);assert.equal((await big.json()).error,'BODY_LIMIT');
+  assert.equal(seen.length,0);
+}));
+test('static assets serve with strict security headers',()=>withServer(async(call)=>{
+  for(const [p,ct] of [['/','text/html; charset=utf-8'],['/panel.css','text/css; charset=utf-8'],['/panel.js','text/javascript; charset=utf-8']]){
+    const r=await call(p);assert.equal(r.status,200,p);
+    assert.equal(r.headers.get('content-type'),ct);
+    assert.equal(r.headers.get('x-content-type-options'),'nosniff');
+    assert.match(r.headers.get('content-security-policy')??'',/script-src 'self'/);
+    assert.match(r.headers.get('content-security-policy')??'',/connect-src 'self'/);
+  }
+}));
+test('subscription-preview parses offline without leaking raw links or calling guest',()=>withServer(async(call,seen)=>{
+  const empty=await call('/api/subscription-preview',{token:tokens.admin,body:{text:'   '}});
+  assert.equal(empty.status,400);assert.equal((await empty.json()).error,'EMPTY_SUBSCRIPTION');
+  const r=await call('/api/subscription-preview',{token:tokens.admin,body:{text:SAMPLE_SUB_B64}});
+  assert.equal(r.status,200);
+  const raw=await r.text(),data=JSON.parse(raw);
+  assert.equal(seen.length,0);
+  assert.equal(data.total,3);
+  assert.equal(data.vlessCount,1);
+  assert.equal(data.skippedNonVless,1);
+  assert.equal(data.invalidCount,1);
+  assert.equal(data.role,'admin');
+  assert.deepEqual(data.nodes,[{index:0,name:'Tehran Edge',host:'edge.example.com',port:443}]);
+  assert.ok(!raw.includes(SAMPLE_UUID));
+  assert.ok(!raw.includes('vless://'));
+  assert.ok(!raw.includes('trojan://'));
+  assert.ok(!raw.includes('super-secret-pass'));
+}));
+test('subscription-import validates input and forwards sanitized profile-import payload',()=>withServer(async(call,seen)=>{
+  const empty=await call('/api/subscription-import',{token:tokens.admin,body:{text:'',index:0,id:1,dns:['1.1.1.1']}});
+  assert.equal(empty.status,400);assert.equal((await empty.json()).error,'EMPTY_SUBSCRIPTION');
+  const noVless=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_TROJAN,index:0,id:1,dns:['1.1.1.1']}});
+  assert.equal(noVless.status,400);assert.equal((await noVless.json()).error,'NO_VLESS_NODE');
+  const badIdx=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:5,id:1,dns:['1.1.1.1']}});
+  assert.equal(badIdx.status,400);assert.equal((await badIdx.json()).error,'INVALID_SUBSCRIPTION_INDEX');
+  const floatIdx=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0.5,id:1,dns:['1.1.1.1']}});
+  assert.equal(floatIdx.status,400);assert.equal((await floatIdx.json()).error,'INVALID_SUBSCRIPTION_INDEX');
+  const badId=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:9,dns:['1.1.1.1']}});
+  assert.equal(badId.status,400);assert.equal((await badId.json()).error,'INVALID_TUNNEL_ID');
+  const badDns=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:1,dns:['not-an-ip']}});
+  assert.equal(badDns.status,400);assert.equal((await badDns.json()).error,'INVALID_DNS');
+  assert.equal(seen.length,0);
+  const ok=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:3,dns:['1.1.1.1','9.9.9.9'],op:'shutdown',extra:true}});
+  assert.equal(ok.status,200);
+  const body=await ok.json();assert.equal(body.role,'admin');assert.equal(body.revision,1);
+  assert.deepEqual(seen,[['profile-import',{id:3,name:'Tehran Edge',text:SAMPLE_VLESS,dns:['1.1.1.1','9.9.9.9']}]]);
 }));
 test('guessing is throttled',()=>withServer(async(call)=>{
   for(let i=0;i<20;i++)assert.equal((await call('/api/status',{token:'bad'})).status,401);
