@@ -26,3 +26,12 @@
 - Merge فقط با تأیید انسانی (طبق مأموریت HN-N3 و AGENTS.md).
 
 - `GET /api/audit` (admin): لاگ حسابرسی حافظه‌ای رویدادهای backup-export/preview/restore بدون راز (حداکثر ۲۰۰ رویداد).
+
+## Stretch (ادامه HN-N3)
+- `GET /api/config/history` (viewer+): تاریخچه نسخه‌ها + آخرین نسخه مطمئن (LKG)؛ هنگام pending، LKG نسخه قبلی تاریخچه است؛ محتوای کانفیگ قدیمی اگر مهمان بدهد فقط redacted، وگرنه `UNAVAILABLE` (ساخته نمی‌شود).
+- `POST /api/backup-compatibility` (admin): بررسی سازگاری بدون تغییر وضعیت — integrity SHA-256، schema بسته/کانفیگ، اعتبارسنجی، digest متا، هشدار revision قدیمی/نبود راز؛ بسته رمزنگاری‌شده ناسازگار اعلام می‌شود.
+- `GET /api/diagnostics/export` (admin): بسته تشخیصی بدون راز (revision/digest/تاریخچه/خلاصه دستگاه/audit/کانفیگ redacted)؛ `containsSecrets:false`.
+- `GET /api/devices` (viewer+): فهرست دستگاه و خلاصه سیاست فقط از کانفیگ فعال؛ وضعیت زنده `UNAVAILABLE` (Mock به‌جای واقعی نیست).
+- `redactSecrets`: ماسک کلیدهای راز + لینک‌های vless/vmess/trojan/ss/hysteria2/tuic + UUID + Bearer در هر جای ساختار.
+- پنل: نمایش LKG، نتیجه سازگاری در پیش‌نمایش، دکمه بسته تشخیصی، همگام‌سازی چندتبی (BroadcastChannel + focus/visibility؛ پیش‌نویس کثیف هرگز بی‌صدا بازنویسی نمی‌شود و پرچم قدیمی می‌خورد).
+- تست: `node --test product/gateway/core/core-host-stretch.test.cjs` (۵ تست)؛ مجموع چهار فایل تست ۳۴ پاس.

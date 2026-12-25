@@ -4,13 +4,17 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
 const {stripSecrets}=require('../backup.cjs');
-const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig}=require('../config-backup.cjs');
+const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary}=require('../config-backup.cjs');
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
   'GET /api/status':['status','viewer',[]],
   'GET /api/config/active':['config-active','viewer',[]],
   'GET /api/audit':['audit','admin',[]],
+  'GET /api/config/history':['config-history','viewer',[]],
+  'GET /api/devices':['devices','viewer',[]],
+  'GET /api/diagnostics/export':['diagnostics-export','admin',[]],
+  'POST /api/backup-compatibility':['backup-compatibility','admin',['bundle']],
   'POST /api/config':['apply','admin',['config','revision','confirmSeconds']],
   'POST /api/confirm':['confirm','admin',['revision']],
   'POST /api/revert':['revert','admin',[]],
@@ -75,6 +79,25 @@ function serve(request,tokens){
       if(op==='audit')return reply(200,{events:[...audit].reverse(),role:who});
       if(op==='config-active'){
         try{const a=await activeConfig();return reply(200,{schemaVersion:a.config.schema??null,revision:a.revision,config:who==='admin'?a.config:stripSecrets(a.config),digest:configDigest(a.config),validation:validateGatewayConfig(a.config),applyStatus:a.pending?'pending':'applied',role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
+
+      if(op==='config-history'){
+        try{const a=await activeConfig();return reply(200,{...summarizeConfigHistory(a),role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
+      if(op==='devices'){
+        try{const a=await activeConfig();return reply(200,{revision:a.revision,...devicePolicySummary(a.config),role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
+      if(op==='backup-compatibility'){
+        if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
+        try{const a=await activeConfig();const report=checkBackupCompatibility(input.bundle,{config:a.config,revision:a.revision});logAudit('backup-compatibility',who,{revision:a.revision,compatible:report.compatible});return reply(200,{...report,role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
+      if(op==='diagnostics-export'){
+        try{const a=await activeConfig();logAudit('diagnostics-export',who,{revision:a.revision});
+          return reply(200,{generatedAt:new Date().toISOString(),containsSecrets:false,revision:a.revision,schemaVersion:a.config.schema??null,digest:configDigest(a.config),validation:validateGatewayConfig(a.config),applyStatus:a.pending?'pending':'applied',history:summarizeConfigHistory(a),devices:devicePolicySummary(a.config),wans:Array.isArray(a.wans)?redactSecrets(a.wans):'UNAVAILABLE',tunnels:Array.isArray(a.tunnels)?a.tunnels.map(t=>({id:t.id??null,name:t.name??null,type:t.type??null,healthy:t.healthy??null})):'UNAVAILABLE',config:redactSecrets(a.config),audit:[...audit].reverse(),role:who});}
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='backup-export'){

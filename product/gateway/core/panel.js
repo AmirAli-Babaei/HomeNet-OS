@@ -22,13 +22,13 @@
   const tunnelName=id=>status.tunnels.find(t=>t.id===id)?.name??'تونل '+id;
   async function act(fn,done){
     if(busy)return;busy=true;sync();
-    try{const v=await fn();if(v?.config){status=v;}if(done)say(done);return true;}
+    try{const v=await fn();if(v?.config){status=v;staleDraft=false;announce();}if(done)say(done);return true;}
     catch(e){say(errors[e.message]??'انجام نشد ('+e.message+')',12000);return false;}
     finally{busy=false;sync();}
   }
   function sync(){
     if(!status)return;
-    const pending=status.pendingSeconds!==null;$('bar').hidden=!changed()||pending||!admin();$('apply').disabled=$('discard').disabled=busy;
+    const pending=status.pendingSeconds!==null;$('bar').hidden=!changed()||pending||!admin();$('bar').firstChild.textContent=staleDraft?'هشدار: تنظیمات سرور از جای دیگری عوض شده و پیش‌نویس شما قدیمی است.':'تغییرات ذخیره‌نشده دارید.';$('apply').disabled=$('discard').disabled=busy;
     $('confirm').hidden=!pending;if(pending){$('confirm-text').textContent=`تنظیمات جدید فعال است. اگر تا ${status.pendingSeconds} ثانیه تأیید نکنید، خودکار به حالت قبل برمی‌گردد.`;$('confirm-yes').disabled=$('confirm-no').disabled=busy||!admin();}
     $('badge').textContent=status.selected.length?'اینترنت وصل است':'اینترنت قطع است';$('badge').className='badge '+(status.selected.length?'ok':'bad');
   }
@@ -48,18 +48,36 @@
   // Backup: the server builds the bundle from the ACTIVE config; the browser
   // sends no entries. Restore needs a successful preview plus confirm().
   let backup=null;
+  // Multi-tab sync: other tabs announce revision changes; a clean draft
+  // follows the server, a dirty draft is kept and flagged stale (never
+  // silently overwritten).
+  let staleDraft=false;
+  const channel=('BroadcastChannel' in globalThis)?new BroadcastChannel('homenet-panel'):null;
+  const announce=()=>{try{channel?.postMessage({type:'revision',revision:status?.revision});}catch{}};
+  async function refreshFromServer(){
+    if(!status||busy)return;const dirty=changed();
+    try{const s=await api('status');if(busy)return;const moved=s.revision!==status.revision;status=s;
+      if(moved&&dirty){staleDraft=true;say('تنظیمات از تب یا کاربر دیگری تغییر کرده است (نسخهٔ '+s.revision+'). پیش‌نویس شما دست نخورده مانده؛ قبل از اعمال، «لغو» را بزنید یا با دقت بازبینی کنید.',15000);}
+      else if(moved){draft=clone(s.config);staleDraft=false;}
+      if(moved&&!dirty||tab==='status'&&!$('view').contains(document.activeElement))draw();sync();}
+    catch{$('badge').textContent='ارتباط با سرویس قطع است';$('badge').className='badge bad';}
+  }
+  if(channel)channel.onmessage=e=>{if(e.data?.type==='revision'&&status&&e.data.revision!==status.revision)refreshFromServer();};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromServer();});
+  globalThis.addEventListener('focus',refreshFromServer);
   const download=(obj,name)=>{const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
   const bval=v=>v===undefined?'—':typeof v==='string'?v:JSON.stringify(v);
   const codeText=v=>h('code',{dir:'ltr'},String(v));
   const subName=s=>({wan:'خط‌های اینترنت',devices:'دستگاه‌ها',groups:'گروه‌ها',rules:'مسیرها',vpn:'VPN',tunnels:'تونل‌ها',firewall:'فایروال',dns:'DNS',time:'زمان',unknownDevices:'دستگاه‌های ناشناس',config:'تنظیمات کلی'}[s]??String(s));
   const warnText=w=>({SECRET_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',SECRETS_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',OLD_BACKUP:'این پشتیبان قدیمی است.',SCHEMA_MIGRATED:'قالب پشتیبان به نسخهٔ جدید تبدیل می‌شود.'}[typeof w==='string'?w:w?.code]??String(typeof w==='string'?w:w?.message??w?.code??w));
   const previewErr=e=>errors[typeof e==='string'?e:e?.code??e?.error]??String(typeof e==='string'?e:e?.message??e?.code??'خطای نامشخص');
+  const exportDiagnostics=()=>act(async()=>{const r=await api('diagnostics-export');download(r,'homenet-diagnostics.json');say('بستهٔ تشخیصی بدون راز دانلود شد · نسخه: '+r.revision,10000);return null;});
   const exportBackup=()=>act(async()=>{const r=await api('backup-export',{});download(r.bundle,'homenet-backup.json');const b=r.bundle??{};say(`پشتیبان از تنظیمات فعال ساخته شد · نسخه: ${r.revision??b.revision??'؟'} · ساخته‌شده: ${fmtDate(b.createdAt??r.createdAt)} · نسخهٔ قالب: ${b.schemaVersion??b.schema??r.schemaVersion??'؟'}`,12000);return null;});
   async function previewBackupFile(e){
     const file=e.target.files?.[0];e.target.value='';if(!file)return;backup=null;
     let bundle;try{const parsed=JSON.parse(await file.text());bundle=parsed&&typeof parsed==='object'&&parsed.bundle&&typeof parsed.bundle==='object'?parsed.bundle:parsed;}
     catch{say(errors.INVALID_BUNDLE,12000);draw();return;}
-    const ok=await act(async()=>{backup={bundle,preview:await api('backup-preview',{bundle})};return null;});
+    const ok=await act(async()=>{const preview=await api('backup-preview',{bundle});let compatibility=null;try{compatibility=await api('backup-compatibility',{bundle});}catch{}backup={bundle,preview,compatibility};return null;});
     draw();if(ok&&backup)$('backup-preview-title')?.focus();
   }
   async function restoreBackup(){
@@ -80,6 +98,7 @@
       h('h3',{id:'backup-preview-title',tabindex:'-1'},'پیش‌نمایش بازگردانی پشتیبان'),
       h('p',{class:'dim'},`نسخهٔ پشتیبان: ${p.backupRevision??'؟'} · نسخهٔ فعلی هنگام پیش‌نمایش: ${p.currentRevision??status.revision} · نسخهٔ قالب بسته: ${p.schemaVersion??'؟'} · نسخهٔ قالب تنظیمات: ${p.configSchema??'؟'}${p.createdAt?' · ساخته‌شده: '+fmtDate(p.createdAt):''}`),
       p.affectedSubsystems?.length?h('p',{},'بخش‌های درگیر: '+p.affectedSubsystems.map(subName).join('، ')):null,
+      backup.compatibility?h('p',{class:backup.compatibility.compatible?'ok':'bad'},backup.compatibility.compatible?'سازگاری پشتیبان با این Gateway تأیید شد.':'این پشتیبان با Gateway فعلی سازگار نیست: '+(backup.compatibility.errors??[]).join('، ')):null,
       p.warnings?.length?h('div',{class:'notice',role:'alert'},h('span',{},'هشدار: '+p.warnings.map(warnText).join(' '))):null,
       p.errors?.length?h('div',{class:'notice',role:'alert'},h('span',{},'خطا: '+p.errors.map(previewErr).join(' '))):null,
       stale?h('p',{class:'bad'},errors.BACKUP_STALE):null,
@@ -136,8 +155,10 @@
     security:['فایروال و DNS',()=>{const fw=draft.firewall;return [h('h2',{},'مسدودسازی'),...fw.blocks.map(b=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(b.device)),removeBtn(fw.blocks,b,'مسدودسازی')),h('div',{class:'grid'},choose('دستگاه',b.device,deviceOptions(),v=>{b.device=v;}),...service(b),input('مقصد (خالی یعنی همه)',b,'destination',{ltr:true,nullable:true})))),add('افزودن مسدودسازی',()=>fw.blocks.push({device:draft.devices[0]?.id??null,protocol:null,port:null,destination:null})),
       h('h2',{},'بازکردن پورت'),...fw.forwards.map(p=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(p.device)),removeBtn(fw.forwards,p,'پورت')),h('div',{class:'grid'},choose('خط',p.wan,WAN.map((n,i)=>[i+1,n]),v=>{p.wan=v;}),choose('پروتکل',p.protocol,[['tcp','TCP'],['udp','UDP']],v=>{p.protocol=v;}),input('پورت بیرونی',p,'port',{type:'number',min:1}),choose('دستگاه',p.device,draft.devices.map(d=>[d.id,d.name]),v=>{p.device=v;}),input('پورت دستگاه',p,'toPort',{type:'number',min:1})))),draft.devices.length?add('افزودن پورت',()=>fw.forwards.push({wan:1,protocol:'tcp',port:8080,device:draft.devices[0].id,toPort:8080})):empty('برای بازکردن پورت، اول یک دستگاه اضافه کنید.'),
       h('div',{class:'card'},h('h2',{},'DNS'),h('div',{class:'grid'},h('label',{},'سرورهای DNS',h('input',{dir:'ltr',value:draft.dns.upstreams.join(', '),disabled:!admin(),oninput:e=>{draft.dns.upstreams=e.target.value.split(/[\s,]+/).filter(Boolean);sync();}})),tick('همهٔ درخواست‌های DNS از Gateway بگذرند',draft.dns.enforce,v=>{draft.dns.enforce=v;})),h('label',{},'دامنه‌های مسدود (هر خط یکی)',h('textarea',{dir:'ltr',disabled:!admin(),oninput:e=>{draft.dns.blocked=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);sync();}},draft.dns.blocked.join('\n'))))];}],
-    history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),fmtDate(r.at),admin()?h('button',{type:'button',onclick:async()=>{if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
+    history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision+(status.pendingSeconds!==null?' (در انتظار تأیید)':'')),
+        h('p',{class:'dim'},status.pendingSeconds!==null&&status.history.length?'آخرین نسخهٔ مطمئن (LKG): '+status.history[status.history.length-1].revision+' — تغییر فعلی هنوز تأیید نشده است.':'آخرین نسخهٔ مطمئن (LKG): '+status.revision+' — همین تنظیمات فعال تأییدشده است.'),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),fmtDate(r.at),admin()?h('button',{type:'button',onclick:async()=>{if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
       h('div',{class:'card'},h('h2',{},'پشتیبان'),admin()?[h('p',{class:'dim'},'پشتیبان روی سرور از تنظیمات فعال ساخته می‌شود. انتخاب فایل فقط پیش‌نمایش نشان می‌دهد و چیزی را تغییر نمی‌دهد؛ بازگردانی بعد از پیش‌نمایش و با تأیید شما انجام می‌شود.'),h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:exportBackup},'دریافت پشتیبان امن (SHA-256)'),h('label',{for:'backup-file'},'انتخاب فایل پشتیبان برای پیش‌نمایش',h('input',{id:'backup-file',type:'file',accept:'.json,application/json',disabled:busy,onchange:previewBackupFile}))),backupPreview()]:empty('پشتیبان‌گیری، پیش‌نمایش و بازگردانی فقط برای مدیر است.')),
+      admin()?h('div',{class:'card'},h('h2',{},'تشخیص و پشتیبانی'),h('p',{class:'dim'},'بستهٔ تشخیصی شامل نسخه، تاریخچه، خلاصهٔ دستگاه‌ها و لاگ حسابرسی است؛ رازها (گذرواژه، کلید، لینک اشتراک) حذف شده‌اند.'),h('button',{type:'button',disabled:busy,onclick:exportDiagnostics},'دریافت بستهٔ تشخیصی (بدون راز)')):null,
       h('div',{class:'card'},choose('منطقهٔ زمانی سهمیه و ساعت مجاز',draft.time.utcOffsetMinutes,[...new Map([[210,'تهران (+3:30)'],[0,'UTC'],[draft.time.utcOffsetMinutes,null]].map(([v,t])=>[v,t])).keys()].map(v=>[v,v===210?'تهران (+3:30)':v===0?'UTC':v+' دقیقه']),v=>{draft.time.utcOffsetMinutes=v;}))]],
   };
   function draw(){
@@ -149,9 +170,5 @@
   $('discard').addEventListener('click',()=>{draft=clone(status.config);sync();draw();});
   $('confirm-yes').addEventListener('click',()=>act(()=>api('confirm',{revision:status.revision}),'تنظیمات ذخیره شد.').then(draw));
   $('confirm-no').addEventListener('click',async()=>{if(await act(()=>api('revert',{}),'به تنظیمات قبل برگشت.')){draft=clone(status.config);sync();draw();}});
-  setInterval(async()=>{
-    if(!status||busy)return;const dirty=changed();
-    try{const s=await api('status');if(busy)return;const moved=s.revision!==status.revision;status=s;if(moved&&!dirty)draft=clone(s.config);if(moved&&!dirty||tab==='status'&&!$('view').contains(document.activeElement))draw();sync();}
-    catch{$('badge').textContent='ارتباط با سرویس قطع است';$('badge').className='badge bad';}
-  },3000);
+  setInterval(refreshFromServer,3000);
 })();
