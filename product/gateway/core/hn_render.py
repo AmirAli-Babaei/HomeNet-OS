@@ -92,9 +92,11 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     # 1. Admission: spoofing, blocked devices, firewall blocks, DNS of a dead tunnel.
     rows = [f'iifname != {lans} return']
     for z in platform.zones:
-        rows += [f'iifname "{z.dev}" ip saddr 0.0.0.0 udp dport 67 return',
+        rows += [f'iifname "{z.dev}" ip saddr 0.0.0.0 ip daddr 255.255.255.255 udp sport 68 udp dport 67 return',
                  f'iifname "{z.dev}" ip saddr != {z.net4} counter drop comment "spoof4"',
                  f'iifname "{z.dev}" ip6 saddr != {braces([*z.nets6, "fe80::/10", "::"])} counter drop comment "spoof6"']
+    # Link-local/unspecified IPv6 sources are only for ND/DHCPv6, never DNS (AUDIT F4).
+    rows.append('ip6 saddr { fe80::/10, :: } meta l4proto { tcp, udp } th dport 53 counter drop comment "link_local_dns"')
     known4 = [d['ipv4'] for d in c['devices']]
     known6 = [d['ipv6'] for d in c['devices'] if d['ipv6']] + ['fe80::/10', '::']
     if c['unknownDevices'] == 'block':
@@ -188,9 +190,9 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
 
     # 4. DNS steering and port forwards.
     rows = []
-    for f in c['firewall']['forwards']:
-        if forward_allowed(c, f, alive, up):
-            rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
+    allowed_forwards = [f for f in c['firewall']['forwards'] if forward_allowed(c, f, alive, up)]
+    for f in allowed_forwards:
+        rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
     for d in c['devices']:
         t = dns_tunnel(c, d['id'], up)
         if t:
@@ -219,16 +221,22 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     for dev, mark in paths:
         rows += [f'iifname {lans} oifname "{dev}" ct mark {mark} counter accept comment "up_{dev}"',
                  f'iifname "{dev}" oifname {lans} ct state established,related ct mark {mark} counter accept comment "down_{dev}"']
-    rows += [f'iifname {wans} oifname {lans} ct status dnat accept', 'counter drop comment "forward_denied"']
+    for f in allowed_forwards:
+        rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" oifname {lans} ct status dnat ip daddr {devices[f["device"]]["ipv4"]} {f["protocol"]} dport {f["toPort"]} accept comment "forward_dnat"')
+    rows.append('counter drop comment "forward_denied"')
     chain('forwarding', 'type filter hook forward priority filter; policy drop;', rows)
+    lan4 = braces(z.net4 for z in platform.zones)
+    lan6 = braces(g for z in platform.zones for g in z.nets6)
     rows = ['iifname "lo" accept', 'ct state established,related accept', 'ct state invalid drop']
     if xr:
         rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
-    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 accept',
+    rows += [f'iifname {lans} ip saddr {lan4} meta l4proto {{ tcp, udp }} th dport 53 accept',
+             f'iifname {lans} ip6 saddr {lan6} meta l4proto {{ tcp, udp }} th dport 53 accept',
              f'iifname {lans} ct status dnat meta l4proto {{ tcp, udp }} th dport {DNS_OUT + 1}-{DNS_OUT + 8} accept',
              f'iifname {lans} icmp type echo-request limit rate 20/second accept',
              *(f'iifname "{x.dev}" {p} dport {port} accept' for x in (*platform.zones, *platform.wans) for p, port in x.services),
-             'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',
+             f'iifname {lans} icmpv6 type {{ nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert }} accept',
+             f'iifname {wans} icmpv6 type {{ nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert }} accept',
              f'iifname {lans} icmpv6 type echo-request limit rate 20/second accept', 'counter drop comment "input_denied"']
     chain('local_in', 'type filter hook input priority filter; policy drop;', rows)
     L.append('}')
