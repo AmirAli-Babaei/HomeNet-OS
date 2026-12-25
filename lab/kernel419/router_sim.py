@@ -304,6 +304,7 @@ def disable_brings_everything_back(s):
     assert not differ, differ
     rules = [x for x in now['routing'][0].splitlines() + now['routing'][1].splitlines() if x[0].isdigit() and ':' in x.split()[0] and 'lookup 1' in x]
     assert not rules, rules
+    assert not Path('/etc/uci-defaults/95-homenet-restore').exists()
     assert not cmd('pgrep', '-f', 'hn-core/dns', check=False).stdout
     s.works('10.101.1.7', 'fd42:6:1::7')
 

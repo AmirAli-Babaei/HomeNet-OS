@@ -4,6 +4,7 @@ LAN traffic is held by hn-guard.sh from before the network starts until the core
 ready, and again whenever the core has to be rebuilt or stops. LAB_ONLY: refuses to run
 while the device profile is not installable, except in the isolated lab."""
 import json
+import os
 from pathlib import Path
 import re
 import signal
@@ -18,7 +19,7 @@ from hn_core import Core, DataplaneError, cmd
 HERE = Path(__file__).resolve().parent
 ETC, LAB = Path('/etc/homenet'), Path('/etc/homenet-gateway-lab')
 RUN = Path('/var/run/hn-core')  # OpenWrt 23.05 has no /run
-LOOK_SECONDS = 30  # a missed hotplug event costs at most this long
+LOOK_SECONDS, WAIT_SECONDS = 30, 5  # a missed hotplug event costs at most this long; the second while nothing runs yet
 NOT_READY = (ValueError, KeyError, TypeError, RuntimeError, OSError, subprocess.SubprocessError)
 
 
@@ -56,13 +57,38 @@ def lock(file):
 class Router:
     def __init__(self, s):
         self.s, self.core, self.changed, self.looked, self.reason = s, None, True, 0, None
+        self.six = {}  # last rows that carried IPv6: second interfaces such as wan6, and the LANs
+
+    def layout(self, rows):
+        return hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'])
+
+    def seconds(self):
+        return [n for w in self.s['wans'] if not isinstance(w, str) for n in w[1:]]
+
+    def only_lost_ipv6(self, up):
+        """IPv6 of a link that went down is no reason to interrupt IPv4. The prefix it gave the LAN goes with it."""
+        if all(n in up for n in self.seconds()):
+            return False
+        rows = {**{n: r for n, r in self.six.items() if n not in self.s['lans']}, **up}
+        parts = lambda row: [(x.get('address'), x.get('mask')) for x in row.get('ipv6-prefix-assignment') or []]
+        for n in self.s['lans']:
+            # The router's own ULA stays; only a prefix nobody had before is news.
+            if n in self.six and set(parts(rows[n])) <= set(parts(self.six[n])):
+                rows[n] = {**rows[n], 'ipv6-prefix-assignment': self.six[n].get('ipv6-prefix-assignment')}
+        try:
+            return self.layout(list(rows.values())) == self.core.p
+        except NOT_READY:  # for example IPv4 came back on another device
+            return False
 
     def look(self):
         """The layout netifd reports now, or None while an interface is not ready."""
         try:
             dump = json.loads(cmd('ubus', 'call', 'network.interface', 'dump'))
-            found = hn_openwrt.platform(self.s['profile'], dump, self.s['wans'], self.s['lans'])
-            reason = None
+            found, reason = self.layout(dump['interface']), None
+            up = {r['interface']: r for r in dump['interface'] if r.get('up')}
+            if self.core and found != self.core.p and self.only_lost_ipv6(up):
+                return self.core.p
+            self.six = {n: up[n] for n in (*self.s['lans'], *self.seconds()) if n in up}
         except NOT_READY as e:
             found, reason = None, f'{type(e).__name__} {str(e)[:200]}'
         if reason and reason != self.reason:
@@ -88,12 +114,12 @@ class Router:
         print('HN_CORE_READY', flush=True)
 
     def step(self):
-        if self.changed or self.core is None or time.monotonic() - self.looked >= LOOK_SECONDS:
+        if self.changed or time.monotonic() - self.looked >= (LOOK_SECONDS if self.core else WAIT_SECONDS):
             self.changed, self.looked = False, time.monotonic()
             if self.core is None:
                 guard('on')  # again each time: another firewall program may have removed it
             found = self.look()
-            # With an interface down, a running core keeps its layout: its own health checks handle that.
+            # With a whole link down, a running core keeps its layout: its own health checks handle that.
             if found and (self.core is None or found != self.core.p):
                 self.replace(found)
         if self.core:
@@ -127,7 +153,7 @@ def main(argv):
     RUN.mkdir(mode=0o711, parents=True, exist_ok=True)
     (ETC / 'state').mkdir(mode=0o700, exist_ok=True)
     held = lock(RUN / 'lock')
-    (RUN / 'pid').write_text(str(hn_core.os.getpid()))
+    (RUN / 'pid').write_text(str(os.getpid()))
     try:
         while not stopping:
             router.step()
