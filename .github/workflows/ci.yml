@@ -116,6 +116,7 @@ jobs:
             node --test \
               product/subscription/config-render.test.cjs \
               product/subscription/parse.test.cjs \
+              product/subscription/pipeline.test.cjs \
               product/subscription/probe.test.cjs \
               product/subscription/select-refresh.test.cjs \
               product/subscription/tcp-probe.test.cjs \
