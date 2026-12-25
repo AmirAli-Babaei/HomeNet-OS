@@ -122,9 +122,21 @@ jobs:
               product/subscription/tcp-probe.test.cjs \
               product/subscription/core-bridge.test.cjs \
               product/subscription/engine-router.test.cjs \
-              product/subscription/geo-profile.test.cjs
+              product/subscription/geo-profile.test.cjs \
+              product/subscription/hn-n2-profile-parser.test.cjs \
+              product/subscription/hn-n2-compat-render.test.cjs \
+              product/subscription/hn-n2-health-probe.test.cjs \
+              product/subscription/hn-n2-selection-failover.test.cjs \
+              product/subscription/hn-n2-lifecycle-manager.test.cjs \
+              product/subscription/hn-n2-security-reliability.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
+          fi
+
+      - name: Run HN-N2 subscription scalability benchmark (10..10000 profiles)
+        run: |
+          if [ -f product/subscription/hn-n2-benchmark.cjs ]; then
+            node product/subscription/hn-n2-benchmark.cjs
           fi
 
   nft-syntax-check:
