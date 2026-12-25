@@ -9,6 +9,15 @@ import socket
 import sys
 import time
 
+QUESTION = bytes.fromhex('00 0002 0001')  # root, NS, IN
+
+
+def matches_response(reply, ident):
+    """Require a DNS query response with the original root/NS/IN question."""
+    return (len(reply) >= 12 + len(QUESTION) and reply[:2] == ident
+            and reply[2] & 0xF8 == 0x80 and reply[4:6] == b'\x00\x01'
+            and reply[12:17] == QUESTION)
+
 
 def probe(job, sock_factory=socket.socket, clock=time.monotonic, urandom=os.urandom):
     # Each server gets an equal share of a one-second round. The deadline is
@@ -25,14 +34,14 @@ def probe(job, sock_factory=socket.socket, clock=time.monotonic, urandom=os.uran
                 deadline = start + budget
                 s.settimeout(budget)
                 s.connect((server, job.get('port', 53)))
-                s.send(ident + bytes.fromhex('01000001000000000000' '00' '0002' '0001'))
+                s.send(ident + bytes.fromhex('01000001000000000000') + QUESTION)
                 while True:
                     remaining = deadline - clock()
                     if remaining <= 0:
                         break
                     s.settimeout(remaining)
                     reply = s.recv(4096)
-                    if reply[:2] == ident and len(reply) > 2 and reply[2] & 0x80:
+                    if matches_response(reply, ident):
                         return round((clock() - start) * 1000, 2)
         except OSError:
             continue
