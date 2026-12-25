@@ -3,10 +3,8 @@ import hashlib
 from pathlib import Path
 import struct
 import gzip
-import subprocess
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 ISO = HERE / 'debian-13.8.0-amd64-netinst.iso'
 EXPECTED = '3770c7a54890f7574a68a8b402e553806a81d6bccfb379554caad3a9a857931e'
 
@@ -63,10 +61,9 @@ def main():
     with ISO.open('rb') as image:
         kernel = extract(image, 'install.amd/vmlinuz')
         initrd = extract(image, 'install.amd/initrd.gz')
-    files = {'preseed.cfg': (HERE / 'preseed.cfg').read_bytes(),
-             'hn-gateway.py': (ROOT / 'product/gateway/gateway.py').read_bytes(),
-             'hn-gateway.service': (HERE / 'hn-gateway.service').read_bytes(),
-             'hn-policy.json': subprocess.check_output(['node','-e',"console.log(JSON.stringify(require('./product/gateway/core-bridge.cjs').policyPlan()))"],cwd=ROOT)}
+    files = {'preseed.cfg': (HERE / 'preseed.cfg').read_bytes().replace(b'\r\n', b'\n'),
+             **{name: (HERE / 'core' / name).read_bytes().replace(b'\r\n', b'\n')
+                for name in ('hn-loader.sh', 'hn-loader.service', 'hn-core.service')}}
     for name, data in [('vmlinuz', kernel), ('initrd-auto.gz', initrd + gzip.compress(cpio(files), mtime=0))]:
         with (HERE / name).open('xb') as f:
             f.write(data)

@@ -1,0 +1,233 @@
+"""Render nftables and tc input from validated configuration. Pure.
+
+Connection marks: 1..3 select a WAN, 17..24 select a VPN tunnel (16 + id)."""
+from hn_config import in_hours
+from hn_platform import LAB
+from hn_vpn import DNS_OUT, TPROXY
+
+VPN = 16
+
+
+def braces(items):
+    return '{ ' + ', '.join(items) + ' }'
+
+
+def quoted(items):
+    return braces(f'"{x}"' for x in items)
+
+
+def matches(device, direction):
+    out = [f'ip {direction} {device["ipv4"]}']
+    if device['ipv6']:
+        out.append(f'ip6 {direction} {device["ipv6"]}')
+    return out
+
+
+def svc(row):
+    if row['port'] is not None:
+        return f'{row["protocol"]} dport {row["port"]} '
+    return f'meta l4proto {row["protocol"]} ' if row['protocol'] else ''
+
+
+def restricted(config):
+    """Any per-device policy that an unlisted IPv6 address could sidestep."""
+    return config['unknownDevices'] == 'block' or bool(config['rules']) or any(b['device'] for b in config['firewall']['blocks']) or any(
+        d['blocked'] or d['hours'] != [0, 24] or d['group'] or any(d[k] for k in ('downKbit', 'upKbit', 'dailyBytes', 'monthlyBytes')) for d in config['devices'])
+
+
+def ordered_rules(config):
+    return sorted(config['rules'], key=lambda r: (r['device'] is None, r['port'] is None, r['protocol'] is None))
+
+
+def dns_tunnel(config, device_id, up):
+    """Tunnel for a device whose whole traffic requires VPN: id, None if down, False if not VPN."""
+    for r in ordered_rules(config):
+        if r['device'] in (device_id, None) and r['port'] is None and r['protocol'] is None:
+            return next((t for t in r['tunnels'] if t in up), None) if r['action'] == 'vpn' else False
+    return False
+
+
+def remaining(row, used_day, used_month):
+    out = {}
+    if row['dailyBytes']:
+        out['day'] = max(0, row['dailyBytes'] - used_day)
+    if row['monthlyBytes']:
+        out['month'] = max(0, row['monthlyBytes'] - used_month)
+    return out
+
+
+def nft(config, alive, up, profiles, usage, hour, platform=LAB):
+    """alive: healthy WANs in preference order. up: healthy tunnel ids.
+    usage(key, period) returns the bytes already used, e.g. usage('d1', 'day')."""
+    c, L = config, []
+    lans = quoted(z.dev for z in platform.zones)
+    wans = quoted(w.dev for w in platform.wans)
+    wg = [t for t in up if profiles[t]['type'] == 'wireguard']
+    xr = [t for t in up if profiles[t]['type'] == 'vless']
+    devices = {d['id']: d for d in c['devices']}
+
+    def chain(name, hook, rows):
+        L.append(f'chain {name} {{ {hook}')
+        L.extend('  ' + r for r in rows)
+        L.append('}')
+
+    L += ['table inet hn_core', 'delete table inet hn_core', 'table inet hn_core {']
+    entities = [('d', d) for d in c['devices']] + [('g', g) for g in c['groups']]
+    for kind, row in entities:
+        k = f'{kind}{row["id"]}'
+        L += [f'counter {k}_up {{ }}', f'counter {k}_down {{ }}']
+        for period, left in remaining(row, usage(k, 'day'), usage(k, 'month')).items():
+            if left:
+                L.append(f'quota {k}_{period} {{ over {left} bytes }}')
+
+    # 1. Admission: spoofing, blocked devices, firewall blocks, DNS of a dead tunnel.
+    rows = [f'iifname != {lans} return']
+    for z in platform.zones:
+        rows += [f'iifname "{z.dev}" ip saddr 0.0.0.0 udp dport 67 return',
+                 f'iifname "{z.dev}" ip saddr != {z.net4} counter drop comment "spoof4"',
+                 f'iifname "{z.dev}" ip6 saddr != {braces([z.net6, "fe80::/10", "::"])} counter drop comment "spoof6"']
+    known4 = [d['ipv4'] for d in c['devices']]
+    known6 = [d['ipv6'] for d in c['devices'] if d['ipv6']] + ['fe80::/10', '::']
+    if c['unknownDevices'] == 'block':
+        rows.append((f'ip saddr != {braces(known4)} ' if known4 else 'meta nfproto ipv4 ') + 'counter drop comment "unknown4"')
+    if restricted(c):
+        rows.append(f'ip6 saddr != {braces(known6)} counter drop comment "unknown6"')
+    for d in c['devices']:
+        for m in matches(d, 'saddr'):
+            if d['blocked']:
+                rows.append(m + ' counter drop comment "blocked"')
+            elif dns_tunnel(c, d['id'], up) is None:
+                rows.append(m + ' meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
+    for b in c['firewall']['blocks']:
+        dest = b['destination']
+        for m in matches(devices[b['device']], 'saddr') if b['device'] else ['']:
+            if dest:
+                family = 'ip6' if ':' in dest else 'ip'
+                if m and not m.startswith(family + ' '):
+                    continue
+                m += f' {family} daddr {dest}'
+            rows.append(f'{m} {svc(b)}counter drop comment "firewall"'.strip())
+    chain('admit', 'type filter hook prerouting priority -155; policy accept;', rows)
+
+    # 2. Route selection, pinned to the connection.
+    rows = [f'iifname "{w.dev}" ct mark 0 ct mark set {i}' for i, w in enumerate(platform.wans, 1)]
+    rows += [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return', 'ct mark != 0 goto steer']
+    for r in ordered_rules(c):
+        for m in matches(devices[r['device']], 'saddr') if r['device'] else ['']:
+            head = f'{m} {svc(r)}'.strip()
+            if r['action'] == 'vpn':
+                t = next((t for t in r['tunnels'] if t in up), None)
+                rows.append(f'{head} ct mark set {VPN + t} goto steer' if t else f'{head} counter drop comment "kill_switch"')
+            elif r['wan'] in alive:
+                rows.append(f'{head} ct mark set {r["wan"]} goto steer')
+            elif r['action'] == 'forced':
+                rows.append(f'{head} counter drop comment "forced_wan_down"')
+    pool = alive if c['wan']['mode'] != 'strict' else [i for i in alive if i == c['wan']['order'][0]]
+    if not pool:
+        rows.append('counter drop comment "no_wan"')
+    elif c['wan']['mode'] == 'weighted' and len(pool) > 1:
+        parts, at = [], 0
+        for i in pool:
+            w = c['wan']['weights'][i - 1]
+            parts.append(f'{at}-{at + w - 1} : {i}' if w > 1 else f'{at} : {i}')
+            at += w
+        rows.append(f'ct mark set numgen random mod {at} map {braces(parts)} goto steer')
+    else:
+        rows.append(f'ct mark set {pool[0]} goto steer')
+    steer = ['meta mark set ct mark']
+    for t in xr:
+        steer += [f'ct mark {VPN + t} meta nfproto ipv4 meta l4proto {{ tcp, udp }} tproxy ip to 127.0.0.1:{TPROXY + t} accept',
+                  f'ct mark {VPN + t} meta nfproto ipv6 meta l4proto {{ tcp, udp }} tproxy ip6 to [::1]:{TPROXY + t} accept',
+                  f'ct mark {VPN + t} counter drop comment "xray_other_protocol"']
+    chain('steer', '', steer)
+    chain('select', 'type filter hook prerouting priority -150; policy accept;', rows)
+
+    # 3. Accounting, quota and schedule. Hooks chosen so proxied traffic counts too.
+    for direction in ('up', 'down'):
+        for kind, row in reversed(entities):
+            k, body = f'{kind}{row["id"]}', []
+            if kind == 'd' and not in_hours(row['hours'], hour):
+                body.append('counter drop comment "schedule"')
+            for period, left in remaining(row, usage(k, 'day'), usage(k, 'month')).items():
+                body.append(f'quota name "{k}_{period}" counter drop comment "quota"' if left else 'counter drop comment "quota"')
+            if kind == 'd' and row['group']:
+                body.append(f'jump g{row["group"]}_{direction}_chain')
+            body.append(f'counter name "{k}_{direction}"')
+            chain(f'{k}_{direction}_chain', '', body)
+    up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
+    down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
+                 f'ip6 saddr {braces([z.gw6 for z in platform.zones] + ["fe80::/10"])} return']
+    for d in c['devices']:
+        up_rows += [f'{m} jump d{d["id"]}_up_chain' for m in matches(d, 'saddr')]
+        down_rows += [f'{m} jump d{d["id"]}_down_chain' for m in matches(d, 'daddr')]
+    chain('account_up', 'type filter hook prerouting priority -145; policy accept;', up_rows)
+    chain('account_down', 'type filter hook postrouting priority -145; policy accept;', down_rows)
+
+    # 4. DNS steering and port forwards.
+    rows = []
+    for f in c['firewall']['forwards']:
+        rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
+    for d in c['devices']:
+        t = dns_tunnel(c, d['id'], up)
+        if t:
+            rows += [f'iifname {lans} {m} meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + t}' for m in matches(d, 'saddr')]
+    if c['dns']['enforce']:
+        rows.append(f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 redirect to :53')
+    chain('nat_in', 'type nat hook prerouting priority dstnat; policy accept;', rows)
+    outside = quoted([w.dev for w in platform.wans] + [f'hnwg{t}' for t in wg])
+    chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [f'oifname {outside} masquerade'])
+
+    # 5. Default-deny forwarding: the egress must equal the selected path.
+    rows = ['ct state invalid drop', 'tcp flags syn tcp option maxseg size set rt mtu']
+    paths = [(w.dev, i) for i, w in enumerate(platform.wans, 1)] + [(f'hnwg{t}', VPN + t) for t in wg]
+    for dev, mark in paths:
+        rows += [f'iifname {lans} oifname "{dev}" ct mark {mark} counter accept comment "up_{dev}"',
+                 f'iifname "{dev}" oifname {lans} ct state established,related ct mark {mark} counter accept comment "down_{dev}"']
+    rows += [f'iifname {wans} oifname {lans} ct status dnat accept', 'counter drop comment "forward_denied"']
+    chain('forwarding', 'type filter hook forward priority filter; policy drop;', rows)
+    rows = ['iifname "lo" accept', 'ct state established,related accept', 'ct state invalid drop']
+    if xr:
+        rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
+    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport {{ 53, {DNS_OUT + 1}-{DNS_OUT + 8} }} accept',
+             f'iifname {lans} icmp type echo-request limit rate 20/second accept',
+             'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',
+             f'iifname {lans} icmpv6 type echo-request limit rate 20/second accept', 'counter drop comment "input_denied"']
+    chain('local_in', 'type filter hook input priority filter; policy drop;', rows)
+    L.append('}')
+    return '\n'.join(L) + '\n'
+
+
+def tc(config, platform=LAB):
+    """Per-device leaves inside group classes, on one IFB per direction."""
+    if not any(r[k] for r in config['devices'] + config['groups'] for k in ('downKbit', 'upKbit')):
+        return []
+    ceiling, out = 10_000_000, []
+    for ifb, key, match in (('hnifbd', 'downKbit', 'dst_ip'), ('hnifbu', 'upKbit', 'src_ip')):
+        out.append(f'qdisc add dev {ifb} root handle 1: htb default fff')
+
+        def klass(parent, ident, rate, leaf):
+            # quantum bounds keep HTB fair and quiet across 64 kbit .. 10 Gbit.
+            quantum = min(60000, max(1514, rate * 125 // 10 // 8))
+            floor = rate if not leaf else max(64, rate // 10)
+            out.append(f'class add dev {ifb} parent {parent} classid {ident} htb rate {floor}kbit ceil {rate}kbit quantum {quantum}')
+            if leaf:
+                # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
+                target = max(5000, 1514 * 8 * 1500 // rate)
+                out.append(f'qdisc add dev {ifb} parent {ident} fq_codel target {target}us interval {95000 + target}us')
+        klass('1:', '1:1', ceiling, False)
+        klass('1:1', '1:fff', ceiling, True)
+        caps = {g['id']: g[key] or ceiling for g in config['groups']}
+        for g, rate in caps.items():
+            klass('1:1', f'1:{0x200 + g:x}', rate, False)
+        for d in config['devices']:
+            cap = min(d[key] or ceiling, caps.get(d['group'], ceiling))
+            ident = f'1:{0x300 + d["id"]:x}'
+            klass(f'1:{0x200 + d["group"]:x}' if d['group'] else '1:1', ident, cap, True)
+            for proto, ip in (('ip', d['ipv4']), ('ipv6', d['ipv6'])):
+                if ip:
+                    out.append(f'filter add dev {ifb} parent 1: protocol {proto} prio {1 if proto == "ip" else 2} flower {match} {ip} classid {ident}')
+    for z in platform.zones:
+        out += [f'qdisc add dev {z.dev} clsact',
+                f'filter add dev {z.dev} egress matchall action mirred egress redirect dev hnifbd',
+                f'filter add dev {z.dev} ingress matchall action mirred egress redirect dev hnifbu']
+    return out

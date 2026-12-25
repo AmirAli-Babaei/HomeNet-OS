@@ -45,3 +45,6 @@ reports/**/*.launch.json
 reports/**/launch-*.json
 reports/d5h/*live*/
 reports/d5h/device-readonly-*/evidence/
+
+# Core lab runs: raw serial logs and payload images
+lab/gateway-qemu/core/logs/

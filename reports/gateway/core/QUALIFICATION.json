@@ -1,0 +1,188 @@
+{
+  "source": "isolated-linux-namespaces",
+  "at": "2026-12-25T05:14:02.948Z",
+  "passed": 14,
+  "tests": [
+    {
+      "name": "routing_and_failover",
+      "status": "PASS",
+      "evidence": {
+        "v4": "10.101.1.1",
+        "v6": "fd42:6:1::1",
+        "forced": "10.102.1.1",
+        "forced6": "fd42:6:2::1",
+        "detectSeconds": 2.5
+      },
+      "seconds": 12.8
+    },
+    {
+      "name": "established_connection_leaves_dead_wan",
+      "status": "PASS",
+      "evidence": [
+        "10.101.1.1",
+        "10.101.1.1",
+        "TIMEOUT",
+        "10.102.1.1"
+      ],
+      "seconds": 4.5
+    },
+    {
+      "name": "weighted_and_latency",
+      "status": "PASS",
+      "evidence": {
+        "distribution": {
+          "10.102.1.1": 15,
+          "10.101.1.1": 19,
+          "10.103.1.1": 14
+        },
+        "rtt": {
+          "1": 24.258289769999998,
+          "2": 12.306248079861,
+          "3": 0.24310999425469998
+        }
+      },
+      "seconds": 0.8
+    },
+    {
+      "name": "transaction_rollback",
+      "status": "PASS",
+      "evidence": "fault, unconfirmed change and history restore all return to the old path",
+      "seconds": 2.5
+    },
+    {
+      "name": "firewall_and_zones",
+      "status": "PASS",
+      "evidence": {
+        "internet": "10.101.1.1",
+        "lan": null
+      },
+      "seconds": 17.5
+    },
+    {
+      "name": "dns",
+      "status": "PASS",
+      "evidence": {
+        "blocked": "RCODE3",
+        "sub": "RCODE3",
+        "other": "198.18.9.10",
+        "hardcoded": "RCODE3",
+        "v6": "RCODE3"
+      },
+      "seconds": 3.6
+    },
+    {
+      "name": "qos_device_group_both_directions",
+      "status": "PASS",
+      "evidence": {
+        "baseline": 38957276.35242194,
+        "down1": 1747.0216148473912,
+        "up1": 916.192699199271,
+        "together": [
+          1310.4821474902303,
+          4194.144622504345
+        ],
+        "down1v6": 1747.0204505703189
+      },
+      "seconds": 19.6
+    },
+    {
+      "name": "quota_accounting_schedule",
+      "status": "PASS",
+      "evidence": {
+        "countedFor100K": 106348,
+        "totalAtLimit300000": 293251
+      },
+      "seconds": 15.3
+    },
+    {
+      "name": "vpn_xray",
+      "status": "PASS",
+      "evidence": {
+        "raw": {
+          "tcp": "198.18.8.3",
+          "udp": "198.18.8.3",
+          "other": "10.101.1.1"
+        },
+        "xhttp": {
+          "tcp": "198.18.8.3",
+          "udp": "198.18.8.3",
+          "other": "10.101.1.1"
+        },
+        "mbps": 338
+      },
+      "seconds": 4.9
+    },
+    {
+      "name": "bonding_mptcp",
+      "status": "PASS",
+      "evidence": {
+        "singleKbit": [
+          3494,
+          5590,
+          7687
+        ],
+        "bondedDownKbit": 15726,
+        "bondedUpKbit": 15152,
+        "sameConnectionKbitPerSecond": [
+          9429,
+          22020,
+          16776,
+          9437,
+          3146,
+          11541,
+          4192,
+          7340,
+          9437,
+          9444,
+          9430,
+          9437,
+          8389,
+          10486
+        ]
+      },
+      "seconds": 39.5
+    },
+    {
+      "name": "vpn_wireguard",
+      "status": "PASS",
+      "evidence": {
+        "v4": "10.250.1.2",
+        "v6": "fd42:6:251::2",
+        "tcp": "10.250.1.2",
+        "other": "10.101.1.1",
+        "secondsToRecoverAfterWanLoss": 3.5,
+        "cleartextPacketsDuringOutage": 0
+      },
+      "seconds": 34.4
+    },
+    {
+      "name": "vpn_xray_survives_wan_loss",
+      "status": "PASS",
+      "evidence": {
+        "single_lost_seconds": 2.5,
+        "single_returned_seconds": 0.5,
+        "bonded_lost_seconds": 3,
+        "bonded_returned_seconds": 0.5
+      },
+      "seconds": 16.5
+    },
+    {
+      "name": "policy_change_cuts_established_flow",
+      "status": "PASS",
+      "evidence": [
+        "10.101.1.1",
+        "CUT"
+      ],
+      "seconds": 2.7
+    },
+    {
+      "name": "restart_recovery",
+      "status": "PASS",
+      "evidence": {
+        "revision": 6,
+        "dayBytes": 11001
+      },
+      "seconds": 12.2
+    }
+  ]
+}

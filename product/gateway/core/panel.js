@@ -1,0 +1,95 @@
+'use strict';
+(()=>{
+  const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v));
+  let key='',status=null,draft=null,tab='status',busy=false,messageTimer;
+  const WAN=['5G (D5H)','فیبر','DSL'];
+  const errors={AUTH_REQUIRED:'کلید نشست درست نیست.',TOO_MANY_ATTEMPTS:'تلاش زیاد بود؛ یک دقیقه صبر کنید.',ADMIN_REQUIRED:'این کار کلید مدیر می‌خواهد.',REVISION_CONFLICT:'تنظیمات از جای دیگری تغییر کرده است. «لغو» را بزنید و دوباره ویرایش کنید.',CONFIRM_PENDING:'اول تغییر قبلی را نگه دارید یا برگردانید.',INVALID_ADDRESS:'آدرس دستگاه باید در شبکهٔ خانه یا مهمان باشد.',DUPLICATE_ADDRESS:'دو دستگاه یک آدرس دارند.',INVALID_LIMIT:'سرعت باید صفر یا دست‌کم ۶۴ کیلوبیت باشد و سهمیه منفی نباشد.',INVALID_SCHEDULE:'ساعت شروع و پایان درست نیست.',INVALID_NAME:'نام خالی یا خیلی بلند است.',INVALID_DOMAIN:'نام یکی از دامنه‌ها درست نیست.',INVALID_DNS:'آدرس سرور DNS درست نیست.',INVALID_BLOCK:'برای مسدودسازی، دستگاه، پورت یا مقصد را مشخص کنید.',INVALID_SERVICE:'برای پورت، پروتکل TCP یا UDP را انتخاب کنید.',INVALID_DESTINATION:'مقصد باید مثل 203.0.113.0/24 باشد.',INVALID_RULE:'یکی از قواعد مسیر کامل نیست.',UNKNOWN_TUNNEL:'قاعده به تونلی اشاره می‌کند که در تنظیمات نیست.',PROFILE_IN_USE:'اول تونل را از تنظیمات بردارید و اعمال کنید.',BOND_NEEDS_VLESS:'ترکیب خط‌ها فقط با تونل VLESS کار می‌کند.',WG_HOOKS_REFUSED:'فایل WireGuard دستور اجرایی دارد و پذیرفته نشد.',WG_FULL_TUNNEL_REQUIRED:'فایل WireGuard باید 0.0.0.0/0 را در AllowedIPs داشته باشد.',VPN_DNS_REQUIRED:'سرور DNS تونل مشخص نیست.',ENCRYPTION_REQUIRED:'لینک VLESS باید TLS یا REALITY داشته باشد.',INSECURE_TLS_REFUSED:'این لینک بررسی گواهی را خاموش کرده و پذیرفته نشد.',GUEST_TIMEOUT:'سرویس به‌موقع پاسخ نداد.',SERIAL_CLOSED:'ماشین مجازی خاموش شده است.'};
+  const say=(t,ms=6000)=>{clearTimeout(messageTimer);$('message').textContent=t;if(ms)messageTimer=setTimeout(()=>{$('message').textContent='';},ms);};
+  function h(tag,props={},...kids){
+    const e=document.createElement(tag);
+    for(const [k,v] of Object.entries(props)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k in e&&typeof v!=='string')e[k]=v;else e.setAttribute(k,v);}
+    e.append(...kids.flat().filter(x=>x!==null&&x!==undefined));return e;
+  }
+  async function api(name,payload){
+    const r=await fetch('/api/'+name,{method:payload===undefined?'GET':'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'});
+    const v=await r.json();if(!r.ok)throw Error(v.error);return v;
+  }
+  const admin=()=>status.role==='admin',changed=()=>JSON.stringify(draft)!==JSON.stringify(status.config);
+  const size=n=>{const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1000&&i<4){n/=1000;i++;}return `\u2066${n.toFixed(i&&n<100?1:0)} ${u[i]}\u2069`;};
+  const deviceName=id=>id===null?'همهٔ دستگاه‌ها':draft.devices.find(d=>d.id===id)?.name??'؟';
+  const tunnelName=id=>status.tunnels.find(t=>t.id===id)?.name??'تونل '+id;
+  async function act(fn,done){
+    if(busy)return;busy=true;sync();
+    try{const v=await fn();if(v?.config){status=v;}if(done)say(done);return true;}
+    catch(e){say(errors[e.message]??'انجام نشد ('+e.message+')',12000);return false;}
+    finally{busy=false;sync();}
+  }
+  function sync(){
+    if(!status)return;
+    const pending=status.pendingSeconds!==null;$('bar').hidden=!changed()||pending||!admin();$('apply').disabled=$('discard').disabled=busy;
+    $('confirm').hidden=!pending;if(pending){$('confirm-text').textContent=`تنظیمات جدید فعال است. اگر تا ${status.pendingSeconds} ثانیه تأیید نکنید، خودکار به حالت قبل برمی‌گردد.`;$('confirm-yes').disabled=$('confirm-no').disabled=busy||!admin();}
+    $('badge').textContent=status.selected.length?'اینترنت وصل است':'اینترنت قطع است';$('badge').className='badge '+(status.selected.length?'ok':'bad');
+  }
+  // Form helpers bound to the draft.
+  const input=(label,obj,k,o={})=>h('label',{},label,h('input',{type:o.type??'text',value:String(obj[k]===null?'':o.show?o.show(obj[k]):obj[k]),...(o.min!==undefined?{min:String(o.min)}:{}),...(o.type==='number'?{step:o.step??'1'}:{}),...(o.ltr||o.type==='number'?{dir:'ltr'}:{}),disabled:!admin(),oninput:e=>{const v=e.target.value.trim();obj[k]=o.parse?o.parse(v):o.type==='number'?(v===''?(o.empty??0):Number(v)):(v===''&&o.nullable?null:v);sync();}}));
+  const choose=(label,value,options,set,redraw=true)=>h('label',{},label,h('select',{disabled:!admin(),onchange:e=>{set(options[e.target.selectedIndex][0]);sync();if(redraw)draw();}},options.map(([v,t])=>h('option',{selected:v===value},t))));
+  const tick=(label,value,set)=>h('label',{class:'check'},h('input',{type:'checkbox',checked:value,disabled:!admin(),onchange:e=>{set(e.target.checked);sync();}}),label);
+  const add=(text,fn)=>admin()?h('button',{type:'button',onclick:()=>{fn();sync();draw();}},text):null;
+  const removeBtn=(list,row,label,after)=>admin()?h('button',{type:'button',class:'danger','aria-label':'حذف '+label,onclick:()=>{list.splice(list.indexOf(row),1);after?.();sync();draw();}},'حذف'):null;
+  const nextId=(list,max)=>{for(let i=1;i<=max;i++)if(!list.some(x=>x.id===i))return i;throw Error('LIMIT');};
+  const empty=t=>h('p',{class:'dim'},t);
+  const table=(heads,rows)=>h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},heads.map(x=>h('th',{scope:'col'},x)))),h('tbody',{},rows.map(r=>h('tr',{},r.map(c=>h('td',{},c)))))));
+  const deviceOptions=()=>[[null,'همهٔ دستگاه‌ها'],...draft.devices.map(d=>[d.id,d.name])];
+  const service=(r)=>[choose('پروتکل',r.protocol,[[null,'همه'],['tcp','TCP'],['udp','UDP']],v=>{r.protocol=v;if(!v)r.port=null;}),input('پورت (خالی یعنی همه)',r,'port',{type:'number',min:1,empty:null})];
+  const limitFields=r=>[input('سقف دانلود (Mbit/s)',r,'downKbit',{type:'number',min:0,step:'any',show:v=>v/1000,parse:v=>Math.round(Number(v)*1000)}),input('سقف آپلود (Mbit/s)',r,'upKbit',{type:'number',min:0,step:'any',show:v=>v/1000,parse:v=>Math.round(Number(v)*1000)}),
+    input('سهمیهٔ روزانه (GB)',r,'dailyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)}),input('سهمیهٔ ماهانه (GB)',r,'monthlyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)})];
+  const views={
+    status:['وضعیت',()=>{
+      const use=(k,p)=>(status.usage[p][k]??[0,0]);
+      return [h('div',{class:'card'},h('h2',{},'خط‌های اینترنت'),table(['خط','وضعیت','تأخیر','دریافت','ارسال',''],status.wans.map(w=>{const on=status.config.wan.enabled[w.id-1];return [WAN[w.id-1],h('span',{class:on&&w.healthy?'ok':'bad'},!on?'خاموش':w.healthy?(status.uplink===w.id?'سالم، خط اصلی':'سالم'):'قطع'),w.rttMs===null||w.rttMs===undefined?'—':h('bdi',{},w.rttMs.toFixed(1)+' ms'),size(w.rxBytes),size(w.txBytes),
+          admin()?h('div',{class:'row'},h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:true}),'قطعی آزمایشی شروع شد.')},'قطع آزمایشی'),h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:false}),'خط آزاد شد.')},'وصل')):''];}))),
+        h('div',{class:'card'},h('h2',{},'تونل‌ها'),status.tunnels.length?table(['نام','نوع','وضعیت','تأخیر'],status.tunnels.map(t=>[t.name,t.type==='vless'?'VLESS':'WireGuard',h('span',{class:t.healthy?'ok':'bad'},t.healthy?'سالم':t.running?'در حال اتصال یا قطع':'خاموش'),t.rttMs?h('bdi',{},t.rttMs.toFixed(1)+' ms'):'—'])):empty('هنوز تونلی اضافه نشده است.')),
+        h('div',{class:'card'},h('h2',{},'مصرف دستگاه‌ها'),status.config.devices.length?table(['دستگاه','دانلود امروز','آپلود امروز','مجموع این ماه'],status.config.devices.map(d=>[d.name,size(use('d'+d.id,'today')[1]),size(use('d'+d.id,'today')[0]),size(use('d'+d.id,'thisMonth').reduce((a,b)=>a+b,0))])):empty('برای دیدن مصرف، دستگاه‌ها را در بخش «دستگاه‌ها» اضافه کنید.')),
+        h('div',{class:'card'},h('h2',{},'رویدادها'),table(['زمان','رویداد'],status.events.slice(-8).reverse().map(e=>[new Date(e.at).toLocaleString('fa-IR'),h('bdi',{},e.event+(e.wans?` WAN[${e.wans}] VPN[${e.tunnels}]`:''))])))];
+    }],
+    devices:['دستگاه‌ها',()=>[...draft.devices.map(d=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},d.name),removeBtn(draft.devices,d,d.name,()=>{draft.rules=draft.rules.filter(r=>r.device!==d.id);for(const k of ['blocks','forwards'])draft.firewall[k]=draft.firewall[k].filter(r=>r.device!==d.id);})),
+        h('div',{class:'grid'},input('نام',d,'name'),input('IPv4',d,'ipv4',{ltr:true}),input('IPv6 (اختیاری)',d,'ipv6',{ltr:true,nullable:true}),choose('گروه',d.group,[[null,'بدون گروه'],...draft.groups.map(g=>[g.id,g.name])],v=>{d.group=v;}),...limitFields(d),input('ساعت شروع مجاز',d.hours,0,{type:'number',min:0}),input('ساعت پایان مجاز',d.hours,1,{type:'number',min:1}),tick('دسترسی کاملاً بسته',d.blocked,v=>{d.blocked=v;})))),
+      draft.devices.length?null:empty('هنوز دستگاهی اضافه نشده است.'),
+      add('افزودن دستگاه',()=>{const id=nextId(draft.devices,200);let n=10;while(draft.devices.some(d=>d.ipv4==='10.200.0.'+n))n++;draft.devices.push({id,name:'دستگاه '+id,ipv4:'10.200.0.'+n,ipv6:'fd42:6:200::'+n,group:null,downKbit:0,upKbit:0,dailyBytes:0,monthlyBytes:0,hours:[0,24],blocked:false});}),
+      h('div',{class:'card'},choose('دستگاه‌های ناشناس',draft.unknownDevices,[['allow','اجازهٔ اینترنت دارند'],['block','مسدود باشند']],v=>{draft.unknownDevices=v;})),
+      h('h2',{},'گروه‌ها'),...draft.groups.map(g=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},g.name),removeBtn(draft.groups,g,g.name,()=>{for(const d of draft.devices)if(d.group===g.id)d.group=null;})),h('div',{class:'grid'},input('نام',g,'name'),...limitFields(g)))),
+      add('افزودن گروه',()=>{const id=nextId(draft.groups,50);draft.groups.push({id,name:'گروه '+id,downKbit:0,upKbit:0,dailyBytes:0,monthlyBytes:0});}),
+      empty('صفر یعنی بدون محدودیت. سقف و سهمیهٔ گروه بین همهٔ اعضایش مشترک است.')]],
+    routes:['مسیرها',()=>{const w=draft.wan;return [h('div',{class:'card'},h('h2',{},'روش استفاده از خط‌ها'),h('div',{class:'grid'},choose('روش',w.mode,[['failover','به ترتیب اولویت'],['weighted','تقسیم بین خط‌ها'],['latency','کمترین تأخیر'],['strict','فقط خط اول']],v=>{w.mode=v;}),...w.order.map((id,i)=>choose('اولویت '+(i+1),id,[1,2,3].map(x=>[x,WAN[x-1]]),v=>{const j=w.order.indexOf(v);w.order[j]=id;w.order[i]=v;})),...(w.mode==='weighted'?WAN.map((n,i)=>input('سهم '+n,w.weights,i,{type:'number',min:1})):[]),...WAN.map((n,i)=>tick(n+' فعال',w.enabled[i],v=>{w.enabled[i]=v;})))),
+      h('h2',{},'قواعد'),...draft.rules.map(r=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(r.device)),removeBtn(draft.rules,r,'قاعده')),h('div',{class:'grid'},choose('دستگاه',r.device,deviceOptions(),v=>{r.device=v;}),
+        choose('مسیر',r.action,[['preferred','ترجیحاً از خط'],['forced','فقط از خط'],['vpn','فقط از VPN']],v=>{if(v==='vpn'&&!draft.vpn.tunnels.length){say('اول در بخش VPN یک تونل اضافه کنید.');return;}r.action=v;r.wan=v==='vpn'?null:r.wan??1;r.tunnels=v==='vpn'?[draft.vpn.tunnels[0].id]:[];}),
+        r.action==='vpn'?choose('تونل اصلی',r.tunnels[0],draft.vpn.tunnels.map(t=>[t.id,tunnelName(t.id)]),v=>{r.tunnels=[v,...r.tunnels.slice(1).filter(x=>x!==v)];}):choose('خط',r.wan,WAN.map((n,i)=>[i+1,n]),v=>{r.wan=v;}),
+        r.action==='vpn'?choose('تونل پشتیبان',r.tunnels[1]??null,[[null,'ندارد؛ با قطع تونل اینترنت بسته شود'],...draft.vpn.tunnels.filter(t=>t.id!==r.tunnels[0]).map(t=>[t.id,tunnelName(t.id)])],v=>{r.tunnels=v?[r.tunnels[0],v]:[r.tunnels[0]];}):null,...service(r)))),
+      add('افزودن قاعده',()=>draft.rules.push({device:draft.devices[0]?.id??null,action:'preferred',wan:1,tunnels:[],protocol:null,port:null})),empty('قاعدهٔ یک دستگاه یا پورت مشخص بر قاعدهٔ کلی مقدم است.')];}],
+    vpn:['VPN',()=>{const f={name:'',text:'',dns:''};return [...status.tunnels.map(t=>{const c=draft.vpn.tunnels.find(x=>x.id===t.id);return h('div',{class:'card'},h('div',{class:'head'},h('h3',{},t.name+' · '+(t.type==='vless'?'VLESS':'WireGuard')),h('bdi',{class:'dim'},t.host+':'+t.port)),h('div',{class:'row'},
+        tick('فعال',!!c?.enabled,v=>{if(!c)draft.vpn.tunnels.push({id:t.id,enabled:v,bond:false});else c.enabled=v;draw();}),c&&t.type==='vless'?tick('ترکیب سرعت همهٔ خط‌ها (سرور باید MPTCP داشته باشد)',c.bond,v=>{c.bond=v;}):null,
+        c?(admin()?h('button',{type:'button',class:'danger',onclick:()=>{if(draft.rules.some(r=>r.tunnels.includes(t.id))){say('یک قاعدهٔ مسیر از این تونل استفاده می‌کند؛ اول آن را عوض کنید.');return;}draft.vpn.tunnels=draft.vpn.tunnels.filter(x=>x!==c);sync();draw();}},'برداشتن از تنظیمات'):null):admin()?h('button',{type:'button',class:'danger',onclick:()=>{if(confirm('کلید این تونل برای همیشه پاک شود؟'))act(()=>api('profile-remove',{id:t.id}),'تونل پاک شد.').then(draw);}},'پاک کردن کلید'):null));}),
+      admin()?h('form',{class:'card',onsubmit:async e=>{e.preventDefault();const id=nextId(status.tunnels,8);if(await act(()=>api('profile-import',{id,name:f.name.trim(),text:f.text,dns:f.dns.split(/[\s,]+/).filter(Boolean)}),'تونل اضافه شد. آن را فعال و سپس اعمال کنید.'))draw();}},h('h2',{},'افزودن تونل'),h('label',{},'نام',h('input',{required:true,maxLength:40,oninput:e=>{f.name=e.target.value;}})),h('label',{},'متن فایل WireGuard یا لینک vless://',h('textarea',{dir:'ltr',required:true,spellcheck:false,oninput:e=>{f.text=e.target.value;}})),h('label',{},'سرور DNS داخل تونل (فقط برای VLESS)',h('input',{dir:'ltr',oninput:e=>{f.dns=e.target.value;}})),h('button',{class:'primary'},'افزودن')):null,
+      empty('کلیدها فقط داخل Gateway می‌مانند و در پنل یا پشتیبان نمایش داده نمی‌شوند.')];}],
+    security:['فایروال و DNS',()=>{const fw=draft.firewall;return [h('h2',{},'مسدودسازی'),...fw.blocks.map(b=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(b.device)),removeBtn(fw.blocks,b,'مسدودسازی')),h('div',{class:'grid'},choose('دستگاه',b.device,deviceOptions(),v=>{b.device=v;}),...service(b),input('مقصد (خالی یعنی همه)',b,'destination',{ltr:true,nullable:true})))),add('افزودن مسدودسازی',()=>fw.blocks.push({device:draft.devices[0]?.id??null,protocol:null,port:null,destination:null})),
+      h('h2',{},'بازکردن پورت'),...fw.forwards.map(p=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(p.device)),removeBtn(fw.forwards,p,'پورت')),h('div',{class:'grid'},choose('خط',p.wan,WAN.map((n,i)=>[i+1,n]),v=>{p.wan=v;}),choose('پروتکل',p.protocol,[['tcp','TCP'],['udp','UDP']],v=>{p.protocol=v;}),input('پورت بیرونی',p,'port',{type:'number',min:1}),choose('دستگاه',p.device,draft.devices.map(d=>[d.id,d.name]),v=>{p.device=v;}),input('پورت دستگاه',p,'toPort',{type:'number',min:1})))),draft.devices.length?add('افزودن پورت',()=>fw.forwards.push({wan:1,protocol:'tcp',port:8080,device:draft.devices[0].id,toPort:8080})):empty('برای بازکردن پورت، اول یک دستگاه اضافه کنید.'),
+      h('div',{class:'card'},h('h2',{},'DNS'),h('div',{class:'grid'},h('label',{},'سرورهای DNS',h('input',{dir:'ltr',value:draft.dns.upstreams.join(', '),disabled:!admin(),oninput:e=>{draft.dns.upstreams=e.target.value.split(/[\s,]+/).filter(Boolean);sync();}})),tick('همهٔ درخواست‌های DNS از Gateway بگذرند',draft.dns.enforce,v=>{draft.dns.enforce=v;})),h('label',{},'دامنه‌های مسدود (هر خط یکی)',h('textarea',{dir:'ltr',disabled:!admin(),value:draft.dns.blocked.join('\n'),oninput:e=>{draft.dns.blocked=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);sync();}})))];}],
+    history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),new Date(r.at).toLocaleString('fa-IR'),admin()?h('button',{type:'button',onclick:async()=>{if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
+      h('div',{class:'card'},h('h2',{},'پشتیبان'),h('div',{class:'row'},h('button',{type:'button',onclick:()=>{const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(status.config,null,2)],{type:'application/json'})),download:'homenet-config.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}},'دریافت تنظیمات'),admin()?h('label',{},'بازخوانی از فایل',h('input',{type:'file',accept:'.json',onchange:async e=>{try{const c=JSON.parse(await e.target.files[0].text());if(c.schema!==2||!c.wan||!Array.isArray(c.devices))throw 0;draft=c;sync();say('فایل خوانده شد. برای فعال شدن، اعمال را بزنید.');}catch{say('این فایل پشتیبان HomeNet نیست.');}}})):null)),
+      h('div',{class:'card'},choose('منطقهٔ زمانی سهمیه و ساعت مجاز',draft.time.utcOffsetMinutes,[...new Map([[210,'تهران (+3:30)'],[0,'UTC'],[draft.time.utcOffsetMinutes,null]].map(([v,t])=>[v,t])).keys()].map(v=>[v,v===210?'تهران (+3:30)':v===0?'UTC':v+' دقیقه']),v=>{draft.time.utcOffsetMinutes=v;}))]],
+  };
+  function draw(){
+    $('tabs').replaceChildren(...Object.entries(views).map(([id,[t]])=>h('button',{type:'button',role:'tab','aria-selected':String(id===tab),onclick:()=>{tab=id;draw();}},t)));
+    $('view').replaceChildren(...views[tab][1]().flat().filter(Boolean));
+  }
+  $('login-form').addEventListener('submit',async e=>{e.preventDefault();key=$('key').value.trim();try{status=await api('status');draft=clone(status.config);$('key').value='';$('login').hidden=true;$('app').hidden=false;say('');sync();draw();}catch(x){key='';say(errors[x.message]??'اتصال برقرار نشد.');}});
+  $('apply').addEventListener('click',async()=>{if(await act(()=>api('config',{config:draft,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}});
+  $('discard').addEventListener('click',()=>{draft=clone(status.config);sync();draw();});
+  $('confirm-yes').addEventListener('click',()=>act(()=>api('confirm',{revision:status.revision}),'تنظیمات ذخیره شد.').then(draw));
+  $('confirm-no').addEventListener('click',async()=>{if(await act(()=>api('revert',{}),'به تنظیمات قبل برگشت.')){draft=clone(status.config);sync();draw();}});
+  setInterval(async()=>{
+    if(!status||busy)return;const dirty=changed();
+    try{const s=await api('status');if(busy)return;const moved=s.revision!==status.revision;status=s;if(moved&&!dirty)draft=clone(s.config);if(moved&&!dirty||tab==='status'&&!$('view').contains(document.activeElement))draw();sync();}
+    catch{$('badge').textContent='ارتباط با سرویس قطع است';$('badge').className='badge bad';}
+  },3000);
+})();

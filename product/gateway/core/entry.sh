@@ -1,0 +1,11 @@
+#!/bin/sh
+# Started by hn-core.service inside the marked lab guest.
+set -u
+cd /opt/homenet-gateway
+python3 -c "import zipfile;zipfile.ZipFile('Xray-linux-64.zip').extract('xray','.')" && chmod 755 xray
+mode=$(cat mode)
+case "$mode" in
+  qualify*) python3 -u qualify.py ${mode#qualify} ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
+  serve) python3 -u hn_service.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
+  *) echo HN_BAD_MODE ; systemctl --no-block poweroff ;;
+esac
