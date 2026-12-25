@@ -198,6 +198,7 @@ def migrate(old):
     if old.get('schema') == 2:
         return old
     c = copy.deepcopy(DEFAULT)
+    need(all(k in old for k in ('mode', 'weights', 'enabled', 'order', 'rules')), 'INVALID_CONFIG')
     c['wan'] = {k: old[k] for k in ('mode', 'weights', 'enabled', 'order')}
     c['time']['utcOffsetMinutes'] = 0
     hours = [old.get('startHour', 0), old.get('endHour', 24)]
@@ -208,9 +209,12 @@ def migrate(old):
         c['devices'].append({'id': i, 'name': f'client-{host}', 'ipv4': f'10.200.0.{host}', 'ipv6': f'fd42:6:200::{host}',
                              'group': 1, 'hours': hours, 'blocked': False, 'dailyBytes': 0, 'monthlyBytes': 0,
                              'downKbit': old.get('qosKbit', 0) if i == 1 else 0, 'upKbit': old.get('uploadKbit', 0) if i == 1 else 0})
+    need(isinstance(old['rules'], list), 'INVALID_CONFIG')
     for r in old['rules']:
+        need(isinstance(r, dict), 'INVALID_RULE')
         # The prototype's "vpn" rule had no tunnel and always dropped: preserve as a block.
         need(isinstance(r.get('ip'), str) and r['ip'] in ('10.200.0.10', '10.200.0.11'), 'INVALID_RULE')
+        need(all(k in r for k in ('mode', 'protocol', 'port')) and (r['mode'] == 'vpn' or 'wan' in r), 'INVALID_RULE')
         device = 1 if r['ip'] == '10.200.0.10' else 2
         if r['mode'] == 'vpn':
             c['firewall']['blocks'].append({'device': device, 'protocol': r['protocol'], 'port': r['port'], 'destination': None})

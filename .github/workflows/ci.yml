@@ -74,6 +74,7 @@ jobs:
           node --test \
             product/d5h/adapter.test.cjs \
             product/d5h/live.test.cjs \
+            product/d5h/mock-fixtures.test.cjs \
             product/d5h/monitor.test.cjs \
             product/d5h/vnstat-access.test.cjs \
             product/d5h/wan-discovery.test.cjs \
