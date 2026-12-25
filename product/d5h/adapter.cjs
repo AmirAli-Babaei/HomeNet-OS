@@ -122,6 +122,7 @@ function localTransport(origin, fetcher = globalThis.fetch) {
     if (body !== undefined) headers['content-type'] = 'application/json';
     const response = await fetcher(new URL(endpoint,url), {method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal, redirect:'error', cache:'no-store'});
     if (response.status !== 200) return {status:response.status,body:null};
+    if (!response.body || typeof response.body.getReader !== 'function') fail('INVALID_RESPONSE');
     const reader = response.body.getReader(); let total = 0; const chunks = [];
     try { for (;;) { const {done,value} = await reader.read(); if (done) break; total += value.byteLength; if (total > 1048576) { await reader.cancel(); fail('INVALID_RESPONSE'); } chunks.push(Buffer.from(value)); } }
     finally { reader.releaseLock(); }

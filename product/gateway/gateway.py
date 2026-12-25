@@ -179,7 +179,11 @@ def persist(evidence):
     for buckets,key in [(days,now.date().isoformat()),(months,now.strftime('%Y-%m'))]:
         bucket=buckets.setdefault(key,{'up':0,'down':0})
         for direction,total in totals.items():bucket[direction]+=total
-    temp=target.with_suffix('.tmp');temp.write_text(json.dumps({'runs':runs[-100:],'days':dict(sorted(days.items())[-366:]),'months':dict(sorted(months.items())[-36:])}));os.replace(temp,target);assert json.loads(target.read_text())['runs'][-1]==runs[-1]
+    temp=target.with_suffix('.tmp')
+    with temp.open('w',encoding='utf-8') as f:
+        json.dump({'runs':runs[-100:],'days':dict(sorted(days.items())[-366:]),'months':dict(sorted(months.items())[-36:])},f)
+        f.flush();os.fsync(f.fileno())
+    os.replace(temp,target);assert json.loads(target.read_text())['runs'][-1]==runs[-1]
 
 
 def launch(processes,ns,*args):
@@ -245,9 +249,13 @@ def run():
         evidence['status']='PARTIAL';print('HN_RESULT',json.dumps(evidence),flush=True)
     finally:
         for p in processes:
-            p.terminate()
+            try:p.terminate()
+            except ProcessLookupError:pass
             try:p.wait(timeout=2)
-            except subprocess.TimeoutExpired:p.kill();p.wait()
+            except subprocess.TimeoutExpired:
+                try:p.kill()
+                except ProcessLookupError:pass
+                p.wait()
         for n in reversed(created):cmd('ip','netns','del',n,check=False)
         remaining=cmd('ip','netns','list').strip()
         if not remaining:OWNED.unlink(missing_ok=True)

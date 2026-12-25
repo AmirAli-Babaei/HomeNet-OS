@@ -67,4 +67,14 @@ test('rejects tampering, wrong key, rollback, cross-target image, and bad artifa
 
   // Unsupported target refused during signing
   assert.throws(() => signManifest(baseBody({ target: 'other-router' }), pair.privateKey), /INVALID_TARGET/);
+
+  // Non-canonical base64 signature rejected even if Buffer.from would strip whitespace/junk
+  assert.deepEqual(
+    verifyManifest({ ...m, signatureEd25519: m.signatureEd25519 + '!' }, pair.publicKey, { expectedTarget: 'zlt-x28', currentSecurityVersion: 5 }),
+    { ok: false, error: 'INVALID_SIGNATURE' },
+  );
+  assert.deepEqual(
+    verifyManifest({ ...m, signatureEd25519: '   ' }, pair.publicKey, { expectedTarget: 'zlt-x28', currentSecurityVersion: 5 }),
+    { ok: false, error: 'MISSING_SIGNATURE' },
+  );
 });

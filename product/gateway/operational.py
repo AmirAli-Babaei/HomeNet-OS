@@ -208,7 +208,10 @@ def main():
                 notify('WATCHDOG=1');last=time.monotonic()
             ready,_,_=select.select([serial],[],[],.2)
             if not ready:continue
-            pending+=os.read(serial,65536)
+            try:chunk=os.read(serial,65536)
+            except BlockingIOError:continue
+            if not chunk:stop=True;break
+            pending+=chunk
             if len(pending)>65536:pending=b'';continue
             while b'\n' in pending:
                 raw,pending=pending.split(b'\n',1);request=None

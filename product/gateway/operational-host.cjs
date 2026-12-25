@@ -1,6 +1,7 @@
 'use strict';
 const net=require('node:net'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
+const {StringDecoder}=require('node:string_decoder');
 const root=path.resolve(__dirname,'../..'),lab=path.join(root,'lab/gateway-qemu'),reports=path.join(root,'reports/gateway/phase6b');
 const assets=new Set(['product/index.html','product/style.css','product/panel.js','product/capabilities.js','product/recorded-openwrt.js','product/qos.js','product/d5h/snapshot.js','product/d5h/monitor-ui.js','product/gateway/evidence.js','product/gateway/ui.js','product/gateway/operational-ui.js','lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.js','lab/openwrt-policy-panel/bridge.js',...['legacy','sample','contract','policy'].map(s=>'lab/d5h-ui-v4-e41c/'+s+'.js')]);
 const listen=(s)=>new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',()=>resolve(s));});
@@ -18,8 +19,8 @@ async function launch(){
     const err=fs.openSync(path.join(reports,'operational-'+stamp+'.qemu.log'),'wx');try{child=spawn('C:/Program Files/qemu/qemu-system-x86_64.exe',args,{windowsHide:true,stdio:['ignore',err,err]});}finally{fs.closeSync(err);}
     const exit=new Promise(resolve=>child.once('exit',(code,signal)=>resolve({code,signal})));child.on('error',()=>{});
     socket=await Promise.race([ready,exit.then(()=>{throw Error('QEMU_EXIT_BEFORE_SERIAL')}),delay(15000).then(()=>{throw Error('SERIAL_TIMEOUT')})]);socket.setNoDelay(true);
-    let pending='',current=null,seq=0,queue=Promise.resolve();const rejects=error=>{if(current){current.reject(error);current=null;}};
-    socket.on('data',data=>{pending+=data;if(pending.length>1024*1024){socket.destroy();return;}let split;while((split=pending.indexOf('\n'))>=0){const line=pending.slice(0,split);pending=pending.slice(split+1);try{const response=JSON.parse(line);if(current&&response.id===current.id){const item=current;current=null;item.resolve(response);}}catch{}}});socket.on('error',rejects);socket.on('close',()=>rejects(Error('SERIAL_CLOSED')));
+    let pending='',decoder=new StringDecoder('utf8'),current=null,seq=0,queue=Promise.resolve();const rejects=error=>{if(current){current.reject(error);current=null;}};
+    socket.on('data',data=>{pending+=decoder.write(data);if(pending.length>1024*1024){socket.destroy();return;}let split;while((split=pending.indexOf('\n'))>=0){const line=pending.slice(0,split);pending=pending.slice(split+1);try{const response=JSON.parse(line);if(current&&response.id===current.id){const item=current;current=null;item.resolve(response);}}catch{}}});socket.on('error',rejects);socket.on('close',()=>rejects(Error('SERIAL_CLOSED')));
     function request(op,fields={}){
       const task=queue.then(()=>new Promise((resolve,reject)=>{if(socket.destroyed){reject(Error('SERIAL_CLOSED'));return;}const id=++seq;const timer=setTimeout(()=>{if(current?.id===id){current=null;reject(Error('GUEST_TIMEOUT'));}},op==='vpn-test'?90000:20000);current={id,resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}};socket.write(JSON.stringify({id,op,...fields})+'\n');}));queue=task.catch(()=>{});return task;
     }
@@ -34,7 +35,7 @@ async function serve(vm,token){
     const host=req.headers.host??'';if(!/^127\.0\.0\.1:\d+$/.test(host)||req.headers.origin&&req.headers.origin!==`http://${host}`){reply(res,403,{error:'ORIGIN'});return;}
     if(req.url.startsWith('/api/gateway/')){
       if(!authorized(req,token)){reply(res,401,{error:'AUTH_REQUIRED'});return;}
-      try{let op,fields={};if(req.method==='GET'&&req.url==='/api/gateway/status')op='status';else if(req.method==='POST'&&req.headers['content-type']==='application/json'){
+      try{let op,fields={};const mediaType=(req.headers['content-type']??'').split(';',1)[0].trim().toLowerCase();if(req.method==='GET'&&req.url==='/api/gateway/status')op='status';else if(req.method==='POST'&&mediaType==='application/json'){
         fields=await body(req);const ops={'/api/gateway/config':'apply','/api/gateway/probe':'probe','/api/gateway/vpn-test':'vpn-test','/api/gateway/speed-test':'speed-test'};op=ops[req.url];
       }
       if(!op){reply(res,404,{error:'UNKNOWN_OPERATION'});return;}
