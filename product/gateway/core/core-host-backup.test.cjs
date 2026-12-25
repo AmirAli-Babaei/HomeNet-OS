@@ -136,3 +136,29 @@ test('request validation: unexpected field, invalid JSON, wrong content-type, ov
   const nf = await h.call('GET', '/api/nope');
   assert.equal(nf.code, 404);
 });
+
+test('audit log records backup events without secrets, admin only', async (t) => {
+  const h = await harness(t);
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  await h.call('POST', '/api/backup-preview', { body: { bundle: exp.data.bundle } });
+  const a = await h.call('GET', '/api/audit');
+  assert.equal(a.code, 200);
+  assert.deepEqual(a.data.events.map((e) => e.op), ['backup-preview', 'backup-export']);
+  assert.ok(!JSON.stringify(a.data).includes('FAKE_SECRET_PW'));
+  const v = await h.call('GET', '/api/audit', { token: h.tokens.viewer });
+  assert.equal(v.code, 403);
+});
+
+test('backup round-trip: export, mutate, preview, restore returns to exported state', async (t) => {
+  const h = await harness(t);
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  h.state.config = { ...baseConfig(), wifi: { ssid: 'Other', password: 'FAKE_SECRET_PW' }, devices: [] };
+  h.state.revision = 20;
+  const prev = await h.call('POST', '/api/backup-preview', { body: { bundle: exp.data.bundle } });
+  assert.equal(prev.code, 200);
+  assert.ok(prev.data.diff.added.some((x) => x.path.startsWith('devices')));
+  const ok = await h.call('POST', '/api/backup-restore', { body: { bundle: exp.data.bundle, expectedRevision: 20, confirm: true } });
+  assert.equal(ok.code, 200);
+  assert.equal(h.state.config.wifi.ssid, 'HomeNet');
+  assert.equal(h.state.config.devices.length, 1);
+});

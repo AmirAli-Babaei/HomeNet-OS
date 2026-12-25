@@ -10,6 +10,7 @@ const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel
 const routes={
   'GET /api/status':['status','viewer',[]],
   'GET /api/config/active':['config-active','viewer',[]],
+  'GET /api/audit':['audit','admin',[]],
   'POST /api/config':['apply','admin',['config','revision','confirmSeconds']],
   'POST /api/confirm':['confirm','admin',['revision']],
   'POST /api/revert':['revert','admin',[]],
@@ -33,7 +34,7 @@ function role(header,tokens){
 }
 async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Error('BODY_LIMIT');chunks.push(c);}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('INVALID_REQUEST');return v;}
 function serve(request,tokens){
-  const failures=[];let mutationBusy=false;
+  const failures=[];let mutationBusy=false;const audit=[];const logAudit=(op,who,detail)=>{audit.push({at:new Date().toISOString(),op,role:who,...detail});if(audit.length>200)audit.shift();};
   return http.createServer(async(req,res)=>{
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"};
     const reply=(code,value)=>res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(value));
@@ -71,19 +72,20 @@ function serve(request,tokens){
       // Authoritative backup: source of truth is the gateway active config
       // fetched from the backend, never browser-supplied entries/drafts.
       const activeConfig=async()=>{const r=await request('status',{});if(!r.ok||!r.result||typeof r.result.config!=='object'||!Number.isInteger(r.result.revision))throw Error('ACTIVE_CONFIG_UNAVAILABLE');return r.result;};
+      if(op==='audit')return reply(200,{events:[...audit].reverse(),role:who});
       if(op==='config-active'){
         try{const a=await activeConfig();return reply(200,{schemaVersion:a.config.schema??null,revision:a.revision,config:who==='admin'?a.config:stripSecrets(a.config),digest:configDigest(a.config),validation:validateGatewayConfig(a.config),applyStatus:a.pending?'pending':'applied',role:who});}
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='backup-export'){
         if(Object.hasOwn(input,'entries'))return reply(400,{error:'CLIENT_ENTRIES_NOT_ACCEPTED'});
-        try{const a=await activeConfig();const bundle=createAuthoritativeBackup({config:a.config,revision:a.revision,createdAt:new Date().toISOString(),target:typeof input.target==='string'&&input.target.trim()?input.target.trim().slice(0,32):'lab'});return reply(200,{bundle,revision:a.revision,role:who});}
+        try{const a=await activeConfig();const bundle=createAuthoritativeBackup({config:a.config,revision:a.revision,createdAt:new Date().toISOString(),target:typeof input.target==='string'&&input.target.trim()?input.target.trim().slice(0,32):'lab'});logAudit('backup-export',who,{revision:a.revision});return reply(200,{bundle,revision:a.revision,role:who});}
         catch(e){return reply(e.message==='ACTIVE_CONFIG_UNAVAILABLE'?503:400,{error:e.message});}
       }
       if(op==='backup-preview'){
         if(Object.hasOwn(input,'currentEntries'))return reply(400,{error:'CLIENT_ENTRIES_NOT_ACCEPTED'});
         if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
-        try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(!prev.ok)return reply(422,{...prev,role:who});return reply(200,{...prev,role:who});}
+        try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});logAudit('backup-preview',who,{revision:a.revision,backupRevision:prev.backupRevision,ok:prev.ok});if(!prev.ok)return reply(422,{...prev,role:who});return reply(200,{...prev,role:who});}
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='backup-restore'){
@@ -100,7 +102,7 @@ function serve(request,tokens){
           const restored=mergePreservedSecrets(a.config,extractBackupConfig(input.bundle));
           const r=await request('apply',{config:restored,revision:a.revision,confirmSeconds:Number.isInteger(input.confirmSeconds)?input.confirmSeconds:60});
           if(!r.ok)return reply(409,{error:r.error,currentRevision:a.revision,rolledBack:true});
-          return reply(200,{...(r.result??{}),restoredFromRevision:prev.backupRevision,role:who});
+          logAudit('backup-restore',who,{revision:r.result?.revision,restoredFromRevision:prev.backupRevision});return reply(200,{...(r.result??{}),restoredFromRevision:prev.backupRevision,role:who});
         }catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
         finally{mutationBusy=false;}
       }
