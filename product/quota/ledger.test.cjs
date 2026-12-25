@@ -76,3 +76,17 @@ test('rejects corrupt ledger JSON and negative counters', () => {
   const l = createLedger(DAY1, 0);
   assert.throws(() => recordSample(l, 'd1', { down4: -1, up4: 0, down6: 0, up6: 0 }, { nowMs: DAY1 }), TypeError);
 });
+
+test('rejects prototype-polluting device IDs and preserves totals on backward clock skew', () => {
+  let l = createLedger(DAY2_TEHRAN, 210);
+  for (const bad of ['__proto__', 'constructor', 'prototype']) {
+    assert.throws(() => recordSample(l, bad, { down4: 1, up4: 0, down6: 0, up6: 0 }, { nowMs: DAY2_TEHRAN }), TypeError);
+    assert.throws(() => summarizeDevice(l, bad), TypeError);
+    assert.throws(() => deserializeLedger(JSON.stringify({ schema: 1, devices: { [bad]: {} }, lastSeen: {} })), /INVALID_LEDGER/);
+  }
+  l = recordSample(l, 'd1', { down4: 500, up4: 100, down6: 0, up6: 0 }, { nowMs: DAY2_TEHRAN }).ledger;
+  // Backward jump (pre-NTP clock) must NOT reset today's or month's usage.
+  l = recordSample(l, 'd1', { down4: 600, up4: 100, down6: 0, up6: 0 }, { nowMs: DAY1 }).ledger;
+  assert.equal(summarizeDevice(l, 'd1').day.totalBytes, 700);
+  assert.equal(summarizeDevice(l, 'd1').month.totalBytes, 700);
+});

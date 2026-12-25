@@ -74,3 +74,10 @@ test('2026-12-25 observed WebUI entries remain non-live-approved and read-blocke
   for(const id of ['apn','routes','lockBand','firewall','dmz','upnp','wps','ddns','tr069'])
     await assert.rejects(a.read(id),{code:'BLOCKED'});
 });
+test('localTransport blocks non-live-approved requests before reading response body',async()=>{
+  let fetched=0;
+  const fetchNull=async()=>{fetched++;return {status:200,body:null};};
+  const t=localTransport('http://192.168.0.1/',fetchNull);
+  await assert.rejects(t({endpoint:catalog.identity.endpoint,method:'GET'}),{code:'BLOCKED'});
+  assert.equal(fetched,0);
+});
