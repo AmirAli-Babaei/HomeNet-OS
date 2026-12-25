@@ -139,6 +139,27 @@ class ProbeDeadline(unittest.TestCase):
                 result, _, _ = self.run_probe([reply])
                 self.assertIsNone(result)
 
+    def test_error_rcode_is_not_healthy(self):
+        # SERVFAIL/REFUSED/FORMERR echo the question but prove no resolution.
+        good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
+        for rcode in (1, 2, 5):
+            reply = good[:3] + bytes([0x80 | rcode]) + good[4:]
+            with self.subTest(rcode=rcode):
+                result, _, _ = self.run_probe([reply])
+                self.assertIsNone(result)
+
+    def test_noerror_without_ra_still_healthy(self):
+        reply = b'\x12\x34\x81\x00\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
+        result, _, _ = self.run_probe([reply])
+        self.assertIsNotNone(result)
+
+    def test_error_reply_does_not_prevent_later_valid_reply(self):
+        good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
+        servfail = good[:3] + b'\x82' + good[4:]
+        result, elapsed, _ = self.run_probe([servfail, good])
+        self.assertIsNotNone(result)
+        self.assertLessEqual(elapsed, 1.0)
+
     def test_invalid_reply_does_not_prevent_later_valid_reply(self):
         good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
         result, elapsed, _ = self.run_probe([good[:3], good])

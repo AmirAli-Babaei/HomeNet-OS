@@ -13,10 +13,18 @@ QUESTION = bytes.fromhex('00 0002 0001')  # root, NS, IN
 
 
 def matches_response(reply, ident):
-    """Require a DNS query response with the original root/NS/IN question."""
+    """Require a NOERROR DNS response echoing the original root/NS/IN question.
+
+    An error RCODE (SERVFAIL, REFUSED, ...) proves only that something
+    answered, not that DNS resolution works on this path, so it must not
+    count as healthy. The TC bit is already excluded by the 0xF8 mask.
+    ANCOUNT is deliberately not required: a NOERROR reply without answers
+    still proves the round trip, and requiring answers could mark a
+    working path down behind resolvers that answer root/NS with NODATA.
+    """
     return (len(reply) >= 12 + len(QUESTION) and reply[:2] == ident
-            and reply[2] & 0xF8 == 0x80 and reply[4:6] == b'\x00\x01'
-            and reply[12:17] == QUESTION)
+            and reply[2] & 0xF8 == 0x80 and reply[3] & 0x0F == 0
+            and reply[4:6] == b'\x00\x01' and reply[12:17] == QUESTION)
 
 
 def probe(job, sock_factory=socket.socket, clock=time.monotonic, urandom=os.urandom):
