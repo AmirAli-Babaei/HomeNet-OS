@@ -139,6 +139,10 @@ class OpenWrt(unittest.TestCase):
         for code, wans in (('INTERFACE_NOT_READY', ['dsl']), ('INTERFACE_NOT_READY', ['nope']), ('INTERFACE_SHARED', ['wan', 'wan'])):
             with self.subTest(wans=wans), self.assertRaisesRegex(ValueError, code):
                 openwrt.platform('zlt-x28', DUMP, wans)
+        with self.assertRaisesRegex(ValueError, '^NO_LAN_INTERFACE$'):
+            openwrt.platform('zlt-x28', DUMP, ['wan'], lans=())
+        with self.assertRaisesRegex(ValueError, '^NO_WAN_INTERFACE$'):
+            openwrt.platform('zlt-x28', DUMP, [])
 
     def dump(self, lan=(), **wan6):
         d = copy.deepcopy(DUMP)
