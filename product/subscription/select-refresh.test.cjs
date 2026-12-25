@@ -2,7 +2,7 @@
 const assert = require('node:assert');
 const { parseSubscription } = require('./parse.cjs');
 const { selectFastest } = require('./select.cjs');
-const { refresh, isDue } = require('./refresh.cjs');
+const { refresh, isDue, parseSubscriptionUserinfo, DEFAULT_USER_AGENT } = require('./refresh.cjs');
 
 const payload = [
   'vless://00000000-0000-0000-0000-000000000000@a.example.com:443#A',
@@ -61,5 +61,39 @@ assert.equal(r.selected.node.name, 'B');
   // removal diff
   out = await refresh(good, async () => payload.split('\n')[0], { nowMs: now, force: true });
   assert.equal(out.diff.removed.length, 2);
-  console.log('subscription select+refresh tests: PASS (fastest/hysteresis/stale/dead, refresh dedupe/not-due/last-good/diff)');
+  // Backlog B5: subscription-userinfo header parsing and zero-leak metadata preservation.
+  assert.equal(DEFAULT_USER_AGENT, 'HomeNetOS-LAB/0.1');
+  assert.deepEqual(
+    parseSubscriptionUserinfo('upload=100; download=400; total=1000; expire=2000', 1_500_000),
+    { uploadBytes: 100, downloadBytes: 400, usedBytes: 500, totalBytes: 1000, remainingBytes: 500, expireAtSec: 2000, expired: false },
+  );
+  assert.deepEqual(
+    parseSubscriptionUserinfo('UPLOAD=600; DOWNLOAD=600; total=1000; expire=1; extra=secret', 2_000_000),
+    { uploadBytes: 600, downloadBytes: 600, usedBytes: 1200, totalBytes: 1000, remainingBytes: 0, expireAtSec: 1, expired: true },
+  );
+  assert.equal(parseSubscriptionUserinfo('', now), null);
+  assert.equal(parseSubscriptionUserinfo('upload=-5; total=abc; foo=bar', now), null);
+  assert.equal(parseSubscriptionUserinfo('upload=99999999999999999999999999', now), null);
+  // refresh with {text, headers} (plain object & Headers-like .get())
+  out = await refresh(
+    null,
+    async () => ({ text: payload, headers: { 'Subscription-Userinfo': 'upload=10; download=20; total=100; expire=5000' } }),
+    { nowMs: 1_000_000 },
+  );
+  assert.equal(out.userinfo.usedBytes, 30);
+  assert.equal(out.state.userinfo.remainingBytes, 70);
+  assert.ok(!JSON.stringify(out.userinfo).includes('extra'));
+  const withInfo = out.state;
+  // failed refresh preserves last-good userinfo
+  out = await refresh(withInfo, async () => { throw new Error('https://secret.example/sub?token=abc'); }, { nowMs: 1_000_100, force: true });
+  assert.equal(out.state.userinfo.remainingBytes, 70);
+  assert.ok(!JSON.stringify(out).includes('secret.example'));
+  // Headers-like .get() interface
+  out = await refresh(
+    withInfo,
+    async () => ({ text: payload, headers: { get: (k) => (k.toLowerCase() === 'subscription-userinfo' ? 'upload=5; download=15; total=50; expire=0' : null) } }),
+    { nowMs: 1_000_200, force: true },
+  );
+  assert.deepEqual(out.userinfo, { uploadBytes: 5, downloadBytes: 15, usedBytes: 20, totalBytes: 50, remainingBytes: 30, expireAtSec: null, expired: null });
+  console.log('subscription select+refresh tests: PASS (fastest/hysteresis/stale/dead, refresh dedupe/not-due/last-good/diff/userinfo)');
 })().catch((e) => { console.error(e); process.exit(1); });
