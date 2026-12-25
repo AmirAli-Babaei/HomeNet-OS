@@ -4,6 +4,14 @@
 'use strict';
 
 const SCHEMA_VERSION = 1;
+const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function validateDeviceId(deviceId) {
+  if (typeof deviceId !== 'string') throw new TypeError('INVALID_DEVICE_ID');
+  const id = deviceId.trim();
+  if (!id || FORBIDDEN_IDS.has(id)) throw new TypeError('INVALID_DEVICE_ID');
+  return id;
+}
 
 function assertNonNegInt(n, name) {
   if (!Number.isSafeInteger(n) || n < 0) throw new TypeError(`INVALID_${name}`);
@@ -47,14 +55,15 @@ function cloneLedger(ledger) {
 
 function rollover(ledger, nowMs) {
   const { dayKey, monthKey } = periodKeys(nowMs, ledger.utcOffsetMinutes);
-  if (monthKey !== ledger.monthKey) {
+  // Only advance monotonically so pre-NTP backward clock jumps never wipe usage history.
+  if (monthKey > ledger.monthKey) {
     for (const rec of Object.values(ledger.devices)) {
       rec.day = emptyUsage();
       rec.month = emptyUsage();
     }
     ledger.dayKey = dayKey;
     ledger.monthKey = monthKey;
-  } else if (dayKey !== ledger.dayKey) {
+  } else if (monthKey === ledger.monthKey && dayKey > ledger.dayKey) {
     for (const rec of Object.values(ledger.devices)) {
       rec.day = emptyUsage();
     }
@@ -67,15 +76,14 @@ function rollover(ledger, nowMs) {
 // If any counter decreased (reboot / table reload), treat the new value as post-reset delta
 // so persisted usage is never lost or double-counted.
 function recordSample(inputLedger, deviceId, counters, opts = {}) {
-  if (typeof deviceId !== 'string' || !deviceId.trim()) throw new TypeError('INVALID_DEVICE_ID');
+  const id = validateDeviceId(deviceId);
   const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
   const isReboot = opts.reboot === true;
   const ledger = cloneLedger(inputLedger);
   rollover(ledger, nowMs);
 
-  const id = deviceId.trim();
-  const rec = ledger.devices[id] || (ledger.devices[id] = emptyRecord());
-  const prev = ledger.lastSeen[id] || emptyUsage();
+  const rec = Object.hasOwn(ledger.devices, id) ? ledger.devices[id] : (ledger.devices[id] = emptyRecord());
+  const prev = Object.hasOwn(ledger.lastSeen, id) ? ledger.lastSeen[id] : emptyUsage();
   const nextSeen = {};
   const delta = {};
 
@@ -93,7 +101,8 @@ function recordSample(inputLedger, deviceId, counters, opts = {}) {
 }
 
 function summarizeDevice(ledger, deviceId) {
-  const rec = (ledger.devices && ledger.devices[deviceId]) || emptyRecord();
+  const id = validateDeviceId(deviceId);
+  const rec = (ledger.devices && Object.hasOwn(ledger.devices, id)) ? ledger.devices[id] : emptyRecord();
   const sum = (u) => ({
     downBytes: u.down4 + u.down6,
     upBytes: u.up4 + u.up6,
@@ -137,6 +146,9 @@ function deserializeLedger(text) {
   }
   if (!parsed.lastSeen || typeof parsed.lastSeen !== 'object' || Array.isArray(parsed.lastSeen)) {
     throw new Error('INVALID_LEDGER');
+  }
+  for (const key of Object.keys(parsed.devices).concat(Object.keys(parsed.lastSeen))) {
+    if (FORBIDDEN_IDS.has(key)) throw new Error('INVALID_LEDGER');
   }
   return parsed;
 }

@@ -63,12 +63,10 @@ function verifyManifest(manifest, publicKey, { expectedTarget, currentSecurityVe
   if (typeof manifest.signatureEd25519 !== 'string' || !manifest.signatureEd25519.trim()) {
     return { ok: false, error: 'MISSING_SIGNATURE' };
   }
-  let sigBytes;
-  try {
-    sigBytes = Buffer.from(manifest.signatureEd25519, 'base64');
-  } catch {
+  if (!/^[A-Za-z0-9+/]{86}==$/.test(manifest.signatureEd25519)) {
     return { ok: false, error: 'INVALID_SIGNATURE' };
   }
+  const sigBytes = Buffer.from(manifest.signatureEd25519, 'base64');
   if (sigBytes.length !== 64) return { ok: false, error: 'INVALID_SIGNATURE' };
   let validSig = false;
   try {
