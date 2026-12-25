@@ -6,7 +6,7 @@ import signal
 import time
 import tty
 
-from hn_core import Core
+from hn_core import Core, DataplaneError
 from hn_lab import Lab
 
 LIMIT = 256 * 1024
@@ -50,6 +50,14 @@ def dispatch(core, lab, r):
     return core.status()
 
 
+def tick(core):
+    try:
+        core.tick()
+    except DataplaneError as e:
+        # The old or a held policy stays in the kernel; the next round installs again.
+        print('HN_ERROR', type(e).__name__, str(e)[:300], flush=True)
+
+
 def main():
     stopping = []
     signal.signal(signal.SIGTERM, lambda *_: stopping.append(1))
@@ -66,7 +74,7 @@ def main():
         pending, last = b'', 0
         while not stopping:
             if time.monotonic() - last >= 2:
-                core.tick()
+                tick(core)
                 last = time.monotonic()
             if not select.select([port], [], [], .2)[0]:
                 continue
