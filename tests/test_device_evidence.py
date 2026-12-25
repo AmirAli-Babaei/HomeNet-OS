@@ -91,6 +91,31 @@ class TestRejections(unittest.TestCase):
         self.assertTrue(any("source file not found" in e for e in errors),
                         errors)
 
+    def test_external_source_paths_are_rejected(self):
+        # A Windows separator must not allow '..' to escape the root.
+        with tempfile.TemporaryDirectory() as external:
+            path = os.path.join(external, 'evidence.txt')
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write('outside')
+            relative = os.path.relpath(path, self.root).replace('/', '\\')
+            for source in (relative, 'C:outside.txt', '/outside.txt'):
+                with self.subTest(source=source):
+                    errors = self.errors_for(lambda r: r['facts'][0].update(sources=[source]))
+                    self.assertTrue(any('repo-relative' in e for e in errors), errors)
+
+    def test_symlink_to_external_source_is_rejected(self):
+        with tempfile.TemporaryDirectory() as external:
+            path = os.path.join(external, 'evidence.txt')
+            with open(path, 'w', encoding='utf-8') as fh:
+                fh.write('outside')
+            link = os.path.join(self.root, 'outside-link.txt')
+            try:
+                os.symlink(path, link)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest('symlinks unavailable: %s' % exc)
+            errors = self.errors_for(lambda r: r['facts'][0].update(sources=['outside-link.txt']))
+            self.assertTrue(any('repo-relative' in e for e in errors), errors)
+
     def test_gate_without_next_step_rejected(self):
         errors = self.errors_for(
             lambda r: r["recovery_gates"][0].update(next_step=""))

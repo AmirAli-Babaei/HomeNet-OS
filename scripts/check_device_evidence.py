@@ -6,6 +6,7 @@ Exit 0 = valid, 1 = validation errors (printed), 2 = usage/IO error.
 """
 import argparse
 import json
+import ntpath
 import os
 import sys
 
@@ -13,6 +14,19 @@ FACT_STATUSES = {"CONFIRMED", "STRONGLY_SUPPORTED", "REPORTED", "INFERRED", "UNK
 GATE_STATUSES = {"BLOCKED", "PARTIAL", "SATISFIED"}
 DEFAULT_REGISTER = os.path.join(
     "docs", "devices", "greenpacket-d5h-ea62", "EVIDENCE_REGISTER.json")
+
+
+def source_within_root(root, src):
+    """Accept portable repository-relative paths that resolve inside root."""
+    if ('\\' in src or '\0' in src or ntpath.splitdrive(src)[0]
+            or src.startswith('/') or '..' in src.split('/')):
+        return False
+    base = os.path.realpath(root)
+    target = os.path.realpath(os.path.join(base, src))
+    try:
+        return os.path.commonpath((base, target)) == base
+    except ValueError:  # Different Windows drives.
+        return False
 
 
 def validate(register, root):
@@ -60,7 +74,7 @@ def validate(register, root):
             errors.append("%s: status %s requires at least one source"
                           % (where, status))
         for src in sources:
-            if os.path.isabs(src) or ".." in src.split("/"):
+            if not source_within_root(root, src):
                 errors.append("%s: source %r must be repo-relative" % (where, src))
             elif not os.path.isfile(os.path.join(root, src)):
                 errors.append("%s: source file not found under root: %s"
