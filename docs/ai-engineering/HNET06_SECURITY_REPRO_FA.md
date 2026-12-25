@@ -50,3 +50,39 @@
 ## بازگشت (Rollback)
 
 تمام تغییرات در این شاخه مستقل هستند و با revert کردن commit(های) شاخه `feat/hnet-06-ci-security-repro` به طور کامل قابل بازگشت‌اند.
+
+## چک‌لیست تصمیم مالک — فایل‌های live و فایل‌های بزرگ Git (2026-12-26)
+
+> این بخش فقط فهرست نام/حجم است؛ محتوای فایل‌های live در این بررسی دانلود/خوانده نشد و **هیچ فایلی حذف یا untrack نشده است**. تصمیم نهایی با مالک (AmirAli) است؛ تا آن زمان وضعیت `PENDING_HUMAN_DECISION` می‌ماند.
+
+### الف) ۱۲ فایل JSON زیر `reports/d5h/phase5c-live-*` (با وجود قانون `reports/d5h/*live*/` در `.gitignore` همچنان Track هستند)
+
+| فایل | حجم (بایت) | تصمیم مالک |
+|---|---:|---|
+| `reports/d5h/phase5c-live-20261221/HISTORY.json` | 902 | - [ ] نگه‌داری Track / - [ ] untrack / - [ ] نسخهٔ پاک‌سازی‌شده (sanitized) جایگزین شود |
+| `reports/d5h/phase5c-live-final-20261221/CAPTURE-2026-12-21T12-34-00-026Z.json` | 2008 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-final-20261221/HISTORY.json` | 485 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-final-r2-20261221/CAPTURE-2026-12-21T12-35-25-740Z.json` | 2006 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-final-r2-20261221/HISTORY.json` | 484 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r2-20261221/CAPTURE-2026-12-21T12-27-38-698Z.json` | 1731 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r2-20261221/HISTORY.json` | 445 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r3-20261221/CAPTURE-2026-12-21T12-28-50-666Z.json` | 1731 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r3-20261221/CAPTURE-2026-12-21T12-29-03-212Z.json` | 1729 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r3-20261221/DHCP_CAPTURE.json` | 1743 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r3-20261221/DHCP_SNAPSHOT.json` | 1070 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+| `reports/d5h/phase5c-live-r3-20261221/HISTORY.json` | 639 | - [ ] نگه‌داری / - [ ] untrack / - [ ] sanitized |
+
+- [ ] مالک تأیید می‌کند محتوای این ۱۲ فایل از نظر دادهٔ حساس (IP/MAC/سریال/اعتبارنامه) بازبینی شده است — در این بررسی محتوایی خوانده نشد.
+- [ ] اگر untrack انتخاب شد: فقط با PR جدا و تأیید صریح مالک؛ تاریخچهٔ Git پاک‌سازی (history rewrite) تصمیم جداگانه‌ای است و پیش‌فرض انجام نمی‌شود.
+
+### ب) فایل‌های بزرگ/باینری Track شده در Git
+
+| فایل | حجم (بایت) | مجوز/منشأ (رسمی، 2026-12-26) | تصمیم مالک |
+|---|---:|---|---|
+| `lab/gateway-qemu/phase6b/Xray-linux-64.zip` | 15100223 | MPL-2.0 — مخزن رسمی XTLS/Xray-core؛ فایل‌های دادهٔ داخل zip (مثل geoip/geosite در صورت وجود) ممکن است مجوز جدا داشته باشند: `UNKNOWN` | - [ ] نگه‌داری در Git / - [ ] انتقال به GitHub Releases یا LFS / - [ ] حذف از Git و دانلود در زمان build با SHA پین‌شده |
+| `lab/openwrt-25.12.6-status/openwrt-x86-64.img.gz` | 13619564 | GPL-2.0 برای محیط build اوپن‌دبلیوآرتی (openwrt.org/license)؛ اجزای شخص‌ثالث داخل ایمیج مجوزهای متنوع دارند و notice آن‌ها اینجا نیست: `UNKNOWN`. منشأ تأیید شد: SHA-256 با ایندکس رسمی downloads.openwrt.org نسخهٔ 25.12.6 هدف x86/64 فایل generic-ext4-combined مطابقت دارد | - [ ] نگه‌داری / - [ ] Releases یا LFS / - [ ] دانلود رسمی در زمان نیاز با SHA پین‌شده |
+| `lab/gateway-qemu/phase6b/wireguard-tools_1.0.20210914-3_amd64.deb` | 84924 | GPL-2.0 (GPLv2) — مخزن رسمی wireguard-tools (لینک‌شده از wireguard.com)؛ بستهٔ منبع Debian trixie نسخهٔ 1.0.20210914-3. جزئیات copyright بسته‌بندی Debian جدا بایگانی نشده: `UNKNOWN` | - [ ] نگه‌داری / - [ ] دانلود از Debian در زمان نیاز |
+| `HomeNet_D5H_Research_03.zip` | 77275 | داخلی (INTERNAL) — تکراری کنار پوشهٔ `D5H_Research_03/` | - [ ] نگه‌داری / - [ ] حذف تکراری پس از تأیید برابری محتوا |
+
+- [ ] پیش از هر بازنشر عمومی: notice/متن مجوز MPL-2.0 و GPL-2.0 و اجزای `UNKNOWN` بالا تکمیل شود.
+- [ ] جزئیات کامل در `docs/ai-engineering/THIRD_PARTY_ARTIFACTS.json` ثبت شده است.
