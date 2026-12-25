@@ -1,0 +1,87 @@
+"""Adaptive CAKE bandwidth controller for variable 5G/LTE links (Pure, LAB_ONLY).
+
+Inspired by `lynxthecat/cake-autorate` (GPL-2.0) and `Lochnair/unravel` (MPL-2.0) from
+`docs/research/MASTER_COMPOSITION_MATRIX_2026_FA.md`.
+- Tracks baseline RTT (slow EWMA upward, fast downward).
+- When delta RTT exceeds threshold under high load, shrinks shaping rate immediately.
+- When loaded and delay stays clean, ramps rate up cautiously toward `max_kbit`.
+- Always clamps strictly to `[min_kbit, max_kbit]` and refuses to operate silently when
+  `hw_nat`/`mtk_warp` hardware offload is reported active.
+"""
+import math
+
+
+class CakeAutorate:
+    def __init__(self, *, min_kbit, max_kbit, initial_kbit=None, delay_threshold_ms=20.0,
+                 down_factor=0.80, up_factor=1.05, high_load_ratio=0.50, offload_active=False):
+        if type(min_kbit) is not int or type(max_kbit) is not int or min_kbit < 64 or max_kbit < min_kbit:
+            raise ValueError('INVALID_RATE_BOUNDS')
+        if initial_kbit is None:
+            initial_kbit = min_kbit + (max_kbit - min_kbit) // 2
+        if type(initial_kbit) is not int or not (min_kbit <= initial_kbit <= max_kbit):
+            raise ValueError('INVALID_INITIAL_RATE')
+        self.min_kbit = min_kbit
+        self.max_kbit = max_kbit
+        self.rate_kbit = initial_kbit
+        self.delay_threshold_ms = float(delay_threshold_ms)
+        self.down_factor = float(down_factor)
+        self.up_factor = float(up_factor)
+        self.high_load_ratio = float(high_load_ratio)
+        self.offload_active = bool(offload_active)
+        self.baseline_rtt_ms = None
+
+    def step(self, *, rtt_ms, load_kbit):
+        """Process one sample and return the new shaping decision."""
+        if self.offload_active:
+            return {
+                'rateKbit': self.rate_kbit,
+                'action': 'disabled_offload_conflict',
+                'baselineRttMs': self.baseline_rtt_ms,
+                'deltaRttMs': None,
+            }
+        if not isinstance(rtt_ms, (int, float)) or isinstance(rtt_ms, bool) or not math.isfinite(rtt_ms) or rtt_ms < 0:
+            return {
+                'rateKbit': self.rate_kbit,
+                'action': 'ignored_invalid_rtt',
+                'baselineRttMs': self.baseline_rtt_ms,
+                'deltaRttMs': None,
+            }
+        if not isinstance(load_kbit, (int, float)) or isinstance(load_kbit, bool) or not math.isfinite(load_kbit) or load_kbit < 0:
+            return {
+                'rateKbit': self.rate_kbit,
+                'action': 'ignored_invalid_load',
+                'baselineRttMs': self.baseline_rtt_ms,
+                'deltaRttMs': None,
+            }
+
+        rtt = float(rtt_ms)
+        if self.baseline_rtt_ms is None:
+            self.baseline_rtt_ms = rtt
+        delta = rtt - self.baseline_rtt_ms
+        high_load = load_kbit >= self.rate_kbit * self.high_load_ratio
+
+        if delta > self.delay_threshold_ms and high_load:
+            next_rate = max(self.min_kbit, int(self.rate_kbit * self.down_factor))
+            action = 'shrink' if next_rate < self.rate_kbit else 'at_min'
+            self.rate_kbit = next_rate
+            # Move baseline slightly up on sustained congestion so it never locks low forever.
+            self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
+        elif high_load and delta <= self.delay_threshold_ms * 0.5:
+            next_rate = min(self.max_kbit, int(max(self.rate_kbit + 64, self.rate_kbit * self.up_factor)))
+            action = 'grow' if next_rate > self.rate_kbit else 'at_max'
+            self.rate_kbit = next_rate
+            if rtt < self.baseline_rtt_ms:
+                self.baseline_rtt_ms = self.baseline_rtt_ms * 0.7 + rtt * 0.3
+            else:
+                self.baseline_rtt_ms = self.baseline_rtt_ms * 0.95 + rtt * 0.05
+        else:
+            action = 'hold'
+            if rtt < self.baseline_rtt_ms:
+                self.baseline_rtt_ms = self.baseline_rtt_ms * 0.7 + rtt * 0.3
+
+        return {
+            'rateKbit': self.rate_kbit,
+            'action': action,
+            'baselineRttMs': round(self.baseline_rtt_ms, 2),
+            'deltaRttMs': round(delta, 2),
+        }
