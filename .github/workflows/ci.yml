@@ -39,7 +39,15 @@ jobs:
           fi
 
       - name: Run baseline Python unit tests
-        run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py
+        run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py tests/test_release_report_b18.py tests/test_all_tests_wired_in_ci.py
+
+      - name: Run OpenWrt stub unit tests when present
+        run: |
+          if [ -f product/gateway/core/openwrt/tests/test_openwrt.py ]; then
+            python -B -m unittest product/gateway/core/openwrt/tests/test_openwrt.py
+          else
+            echo "product/gateway/core/openwrt/tests/test_openwrt.py not present on this branch; skipping."
+          fi
 
       - name: Run device evidence unit tests when present
         run: |
@@ -76,11 +84,15 @@ jobs:
             product/d5h/live.test.cjs \
             product/d5h/mock-fixtures.test.cjs \
             product/d5h/monitor.test.cjs \
+            product/d5h/signal.test.cjs \
             product/d5h/vnstat-access.test.cjs \
             product/d5h/wan-discovery.test.cjs \
+            product/gateway/backup.test.cjs \
             product/gateway/gateway.test.cjs \
             product/gateway/operational.test.cjs \
+            product/gateway/update-manifest.test.cjs \
             product/quota/allocation.test.cjs \
+            product/quota/ledger.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
             lab/openwrt-policy-panel/compile.test.cjs
 
@@ -90,7 +102,10 @@ jobs:
       - name: Run gateway core Node.js tests when present
         run: |
           if [ -f product/gateway/core/tests/host.test.cjs ]; then
-            node --test product/gateway/core/tests/host.test.cjs product/gateway/core/tests/panel-contract.test.cjs
+            node --test \
+              product/gateway/core/tests/host.test.cjs \
+              product/gateway/core/tests/panel-contract.test.cjs \
+              product/gateway/core/tests/panel-i18n.test.cjs
           else
             echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
@@ -99,12 +114,14 @@ jobs:
         run: |
           if [ -d product/subscription ]; then
             node --test \
+              product/subscription/config-render.test.cjs \
               product/subscription/parse.test.cjs \
               product/subscription/probe.test.cjs \
               product/subscription/select-refresh.test.cjs \
               product/subscription/tcp-probe.test.cjs \
               product/subscription/core-bridge.test.cjs \
-              product/subscription/engine-router.test.cjs
+              product/subscription/engine-router.test.cjs \
+              product/subscription/geo-profile.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
