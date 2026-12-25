@@ -179,5 +179,45 @@ def _(b):
     return 'orphan ended, DNS and routing work'
 
 
+PING6 = '''import socket,sys,struct
+src,dst,dev=sys.argv[1:4];n=socket.if_nametoindex(dev);s=socket.socket(socket.AF_INET6,socket.SOCK_RAW,socket.IPPROTO_ICMPV6);s.settimeout(2)
+s.bind((src,0,0,n if src.startswith('fe80') else 0));s.setsockopt(socket.IPPROTO_IPV6,socket.IPV6_MULTICAST_IF,n)
+try:
+ s.sendto(struct.pack('!BBHHH',128,0,0,77,1),(dst,0,0,n if dst[:2] in ('fe','ff') else 0))
+ while (r:=s.recv(2048))[:1]!=bytes([129]) or r[4:6]!=bytes([0,77]):pass
+ print('REPLY')
+except OSError:print('SILENT')
+'''
+
+
+@qualify.check('ipv6_clients_reach_the_router_itself')
+def _(b):
+    """Neighbour discovery, router solicitation and DHCPv6 use link-local or multicast addresses."""
+    import json
+    c, l = b.core, b.lab
+    if 3 not in c.profiles:
+        c.profile_import(3, 'raw', l.xray(3, 'raw'), [hn_lab.DNS])
+        qualify.time.sleep(1)
+    local = lambda ns, dev: next(a['local'] for a in json.loads(real('ip', '-6', '-j', 'address', 'show', 'dev', dev, 'scope', 'link', ns=ns))[0]['addr_info'] if 'local' in a)
+    client, router = local(hn_lab.LAN, 'hncli'), local(None, 'hnlan')
+    ping = lambda src, dst: real('python3', '-c', PING6, src, dst, 'hncli', ns=hn_lab.LAN).strip()
+
+    def all_ways():
+        # A fresh neighbour entry, asked for from the link-local address.
+        real('ip', '-6', 'neigh', 'flush', 'dev', 'hncli', ns=hn_lab.LAN)
+        return {'linkLocal': ping(client, router), 'allRouters': ping(client, 'ff02::2'), 'global': ping(qualify.C6, 'fd42:6:200::1')}
+    b.set()
+    out = {'noPolicy': all_ways()}
+    # Its own traffic goes through Xray, which must not swallow what is meant for the router.
+    b.set(devices=[qualify.device(1, 10)], vpn={'tunnels': [{'id': 3, 'enabled': True, 'bond': False}]}, rules=[qualify.rule(1, 'vpn', tunnels=[3])])
+    assert b.until(lambda: c.up == [3], 30), c.rtt
+    out['xrayDevice'] = all_ways()
+    closed = real('python3', '-c', "import socket,sys\ns=socket.create_connection(('fd42:6:200::1',5305),2,(sys.argv[1],0));print('OPEN')", qualify.C6, ns=hn_lab.LAN, check=False)
+    out['closedPort'] = closed.stdout.strip() or 'CLOSED'
+    good = dict.fromkeys(('linkLocal', 'allRouters', 'global'), 'REPLY')
+    assert out == {'noPolicy': good, 'xrayDevice': good, 'closedPort': 'CLOSED'}, out
+    return out
+
+
 if __name__ == '__main__':
     qualify.main()

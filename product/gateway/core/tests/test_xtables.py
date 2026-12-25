@@ -49,6 +49,23 @@ class Xtables(unittest.TestCase):
         lan = rules(base(rules=VPN_RULE), up=[1], kind='vless')['HN_LAN']
         self.assertLess(lan.index('-j HN_UP'), lan.index('-j HN_STEER'))
 
+    def test_ipv6_local_and_multicast_each_have_a_rule(self):
+        """ip6tables matches a combined list only if all of its types apply at once."""
+        lan = rules(base(), 6)['HN_LAN']
+        for kind in ('LOCAL', 'MULTICAST'):
+            self.assertLess(lan.index(f'-m addrtype --dst-type {kind} -j RETURN'), lan.index('-s fe80::/10 -j DROP'))
+
+    def test_dns_from_a_link_local_source_cannot_bypass_a_policy(self):
+        drop = '-s fe80::/10 -p udp --dport 53 -j DROP'
+        everyone = [{**VPN_RULE[0], 'device': None}]
+        self.assertNotIn(drop, rules(base(vpn={'tunnels': []}, rules=[]), 6)['HN_ADMIT'])
+        for up in ([], [1]):
+            self.assertIn(drop, rules(base(rules=VPN_RULE), 6, up=up)['HN_ADMIT'])
+        # With a tunnel for everyone the question goes through it.
+        r = rules(base(rules=everyone), 6, up=[1])
+        self.assertNotIn(drop, r['HN_ADMIT'])
+        self.assertTrue(any('--to-ports 5301' in x for x in r['HN_DNS_GLOBAL']))
+
     def test_forwarding_ends_closed(self):
         for fam in (4, 6):
             r = rules(base(), fam)
