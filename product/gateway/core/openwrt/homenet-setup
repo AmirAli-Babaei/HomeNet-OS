@@ -23,7 +23,10 @@ check() {
       if (v["iptables"] != "yes" && v["iptables-legacy"] != "yes") { print "homenet: program missing: iptables"; bad = 1 }
       if (v["hw_nat"] != "not_loaded" || v["mtk_warp"] != "not_loaded") { print "homenet: hardware offload is active: traffic would bypass every policy"; bad = 1 }
       exit bad
-    }' "$run.preflight"
+    }' "$run.preflight" || return 1
+  for o in flow_offloading flow_offloading_hw; do
+    [ "$(uci -q get "firewall.@defaults[0].$o")" != 1 ] || { say "turn off $o in the firewall first: such connections bypass every policy"; return 1; }
+  done
 }
 
 sysctls() { (cd "$proc" && ls ipv4/ip_forward ipv6/conf/all/forwarding ipv4/conf/all/src_valid_mark ipv4/conf/*/rp_filter); }
@@ -49,6 +52,9 @@ enable() {
     done > "$back/lans"
     touch "$back/complete" || return 1
   fi
+  rm -f "$run/ready"
+  # Lives through a firmware upgrade that keeps settings but not packages; see the script.
+  cp "$lib/homenet-restore" "$r/etc/uci-defaults/95-homenet-restore" &&
   touch "$etc/enabled" &&
   uci set 'dhcp.@dnsmasq[0].port=0' &&
   announce &&
@@ -71,8 +77,10 @@ disable() {
   pid=$(cat "$run/pid" 2>/dev/null)
   "$init/homenet-core" disable; "$init/homenet-core" stop
   i=30
-  while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ $i -gt 0 ]; do sleep 1; i=$((i - 1)); done
-  [ -n "$pid" ] && [ $i = 0 ] && kill -9 "$pid"
+  while [ -n "$pid" ] && grep -q hn_router.py "$r/proc/$pid/cmdline" 2>/dev/null && [ $i -gt 0 ]; do sleep 1; i=$((i - 1)); done
+  # Only the service itself: after a crash the number may belong to another program.
+  [ -n "$pid" ] && [ $i = 0 ] && grep -q hn_router.py "$r/proc/$pid/cmdline" && kill -9 "$pid"
+  rm -f "$run/ready" "$run/pid"
   for p in $(pgrep -f -- "$run/(dns|xray)[0-9]\.(conf|json)"); do kill "$p"; done
   sh "$lib/hn-guard.sh" clean || bad=1
   if [ -e "$back/complete" ]; then
@@ -84,9 +92,10 @@ disable() {
   fi
   "$init/dnsmasq" restart || bad=1
   "$init/firewall" restart || bad=1
-  [ $bad = 0 ] || { say 'rollback incomplete: LAN traffic stays blocked, SSH works. Run "homenet-setup disable" again'; return 1; }
+  # Again: the firewall may have removed it before it failed.
+  [ $bad = 0 ] || { sh "$lib/hn-guard.sh" on; say 'rollback incomplete: LAN traffic stays blocked, SSH works. Run "homenet-setup disable" again'; return 1; }
   sh "$lib/hn-guard.sh" off || return 1
-  rm -rf "$back"
+  rm -rf "$back" "$r/etc/uci-defaults/95-homenet-restore"
   say 'disabled, the previous firewall is active'
 }
 

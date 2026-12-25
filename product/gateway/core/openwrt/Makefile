@@ -1,6 +1,7 @@
 # OpenWrt package recipe. LAB_ONLY: never built or installed on a modem so far.
-# No kmod dependency on purpose: OpenWrt's modules do not load into a vendor kernel, so
-# "homenet-setup check" reads the running kernel instead.
+# iptables, ipset, tc, conntrack and dnsmasq are not listed on purpose. Their packages pull in
+# kmods of OpenWrt's own kernel, which do not load into a vendor kernel, and dnsmasq-full
+# collides with dnsmasq. "homenet-setup check" asks the running system for them instead.
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=homenet-core
@@ -13,7 +14,7 @@ define Package/homenet-core
   SECTION:=net
   CATEGORY:=Network
   TITLE:=HomeNet gateway core (LAB_ONLY)
-  DEPENDS:=+python3 +iptables-zz-legacy +ip6tables-zz-legacy +ipset +tc-full +ip-full +conntrack +dnsmasq-full
+  DEPENDS:=+python3
   USERID:=hnxray:hnxray
   PKGARCH:=all
 endef
