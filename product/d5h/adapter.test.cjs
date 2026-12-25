@@ -63,3 +63,14 @@ test('clearing session invalidates in-flight login',async()=>{
   release({status:200,body:{code:200,data:{Authorization:'synthetic-session'}}});
   await assert.rejects(pending,{code:'SESSION_EXPIRED'}); await assert.rejects(a.discover(),{code:'SESSION_REQUIRED'});
 });
+test('2026-12-25 observed WebUI entries remain non-live-approved and read-blocked',async()=>{
+  const a=await session();
+  for(const entry of Object.values(catalog))assert.equal(entry.liveApproved,false);
+  for(const id of ['dhcp','apn','routes','lockBand','firewall','dmz','upnp','wps','ddns','tr069']){
+    assert.equal(catalog[id].classification,'READ_CANDIDATE',id);
+    assert.equal(catalog[id].observedWebUI,true,id);
+    assert.equal(catalog[id].evidence,'reports/d5h/webui-readonly-2026-12-25.md',id);
+  }
+  for(const id of ['apn','routes','lockBand','firewall','dmz','upnp','wps','ddns','tr069'])
+    await assert.rejects(a.read(id),{code:'BLOCKED'});
+});

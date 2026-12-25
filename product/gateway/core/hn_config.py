@@ -194,6 +194,7 @@ def validate(config, platform=LAB, profiles=None):
 
 def migrate(old):
     """Convert the phase 6B schema-less configuration to schema 2."""
+    need(isinstance(old, dict), 'INVALID_CONFIG')
     if old.get('schema') == 2:
         return old
     c = copy.deepcopy(DEFAULT)

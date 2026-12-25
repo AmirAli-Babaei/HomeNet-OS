@@ -70,6 +70,9 @@ class Config(unittest.TestCase):
         c = cfg.validate(cfg.migrate(old))
         self.assertEqual((c['wan']['order'], c['groups'][0]['dailyBytes'], c['devices'][0]['downKbit'], c['devices'][1]['hours']), ([3, 1, 2], 1000, 512, [8, 22]))
         self.assertEqual(c['firewall']['blocks'], [{'device': 1, 'protocol': 'tcp', 'port': 443, 'destination': None}])
+        for bad in (None, [], 'bad'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '^INVALID_CONFIG$'):
+                cfg.migrate(bad)
 
     def test_migration_rejects_unknown_legacy_rule_address(self):
         old = {'mode': 'failover', 'weights': [2, 1, 1], 'enabled': [True, True, True], 'order': [1, 2, 3],
@@ -165,7 +168,9 @@ class Vpn(unittest.TestCase):
         self.assertNotIn(p['uuid'], str(vpn.public(p)))
         self.assertTrue(vpn.xray_config(1, p, True)['outbounds'][0]['streamSettings']['sockopt']['tcpMptcp'])
         for old, new, code in [('security=reality', 'security=none', 'ENCRYPTION_REQUIRED'), ('type=tcp', 'type=ws', 'UNSUPPORTED_TRANSPORT'),
-                               ('sid=ab12', 'allowInsecure=1', 'INSECURE_TLS_REFUSED'), ('A' * 43, 'A', 'INVALID_KEY'), ('6f9619ff', 'zz', 'INVALID_VLESS_LINK')]:
+                               ('sid=ab12', 'allowInsecure=1', 'INSECURE_TLS_REFUSED'), ('sid=ab12', 'allowinsecure=1', 'INSECURE_TLS_REFUSED'),
+                               ('sid=ab12', 'AllowInsecure=TRUE', 'INSECURE_TLS_REFUSED'),
+                               ('A' * 43, 'A', 'INVALID_KEY'), ('6f9619ff', 'zz', 'INVALID_VLESS_LINK')]:
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, code):
                 vpn.parse_vless(LINK.replace(old, new), 'a', ['9.9.9.9'])
 
