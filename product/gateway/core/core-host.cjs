@@ -3,11 +3,13 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
-const {createBackup,previewRestore}=require('../backup.cjs');
+const {stripSecrets}=require('../backup.cjs');
+const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig}=require('../config-backup.cjs');
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
   'GET /api/status':['status','viewer',[]],
+  'GET /api/config/active':['config-active','viewer',[]],
   'POST /api/config':['apply','admin',['config','revision','confirmSeconds']],
   'POST /api/confirm':['confirm','admin',['revision']],
   'POST /api/revert':['revert','admin',[]],
@@ -16,8 +18,9 @@ const routes={
   'POST /api/profile-remove':['profile-remove','admin',['id']],
   'POST /api/subscription-preview':['subscription-preview','admin',['text']],
   'POST /api/subscription-import':['subscription-import','admin',['text','index','id','dns']],
-  'POST /api/backup-export':['backup-export','admin',['entries','target']],
+  'POST /api/backup-export':['backup-export','admin',['target','entries']],
   'POST /api/backup-preview':['backup-preview','admin',['bundle','currentEntries']],
+  'POST /api/backup-restore':['backup-restore','admin',['bundle','expectedRevision','confirm','confirmSeconds']],
   'POST /api/probe':['probe','viewer',['source']],
   'POST /api/lab-outage':['lab-outage','admin',['wan','on']],
   'POST /api/lab-profile':['lab-profile','admin',['id','type']],
@@ -28,9 +31,9 @@ function role(header,tokens){
   for(const [name,token] of Object.entries(tokens))if(same(value,token))found=name;
   return found;
 }
-async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>131072)throw Error('BODY_LIMIT');chunks.push(c);}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('INVALID_REQUEST');return v;}
+async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Error('BODY_LIMIT');chunks.push(c);}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('INVALID_REQUEST');return v;}
 function serve(request,tokens){
-  const failures=[];
+  const failures=[];let mutationBusy=false;
   return http.createServer(async(req,res)=>{
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"};
     const reply=(code,value)=>res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(value));
@@ -44,7 +47,7 @@ function serve(request,tokens){
       const who=role(req.headers.authorization,tokens);if(!who){failures.push(now);return reply(401,{error:'AUTH_REQUIRED'});}
       const [op,needed,fields]=routes[key];if(needed==='admin'&&who!=='admin')return reply(403,{error:'ADMIN_REQUIRED'});
       const input={};
-      if(req.method==='POST'){if(!/^application\/json\b/.test(req.headers['content-type']??''))return reply(415,{error:'JSON_REQUIRED'});const b=await body(req);for(const f of fields)if(Object.hasOwn(b,f))input[f]=b[f];}
+      if(req.method==='POST'){if(!/^application\/json\b/.test(req.headers['content-type']??''))return reply(415,{error:'JSON_REQUIRED'});const b=await body(req);for(const k of Object.keys(b))if(!fields.includes(k))return reply(400,{error:'UNEXPECTED_FIELD',field:k});for(const f of fields)if(Object.hasOwn(b,f))input[f]=b[f];}
       // Pure offline subscription helpers: never fetch URLs, never echo or log raw links/UUIDs.
       if(op==='subscription-preview'){
         if(typeof input.text!=='string'||!input.text.trim())return reply(400,{error:'EMPTY_SUBSCRIPTION'});
@@ -65,20 +68,46 @@ function serve(request,tokens){
         const r=await request('profile-import',payload);if(!r.ok)return reply(409,{error:r.error});
         return reply(200,r.result?{...r.result,role:who}:r.result);
       }
+      // Authoritative backup: source of truth is the gateway active config
+      // fetched from the backend, never browser-supplied entries/drafts.
+      const activeConfig=async()=>{const r=await request('status',{});if(!r.ok||!r.result||typeof r.result.config!=='object'||!Number.isInteger(r.result.revision))throw Error('ACTIVE_CONFIG_UNAVAILABLE');return r.result;};
+      if(op==='config-active'){
+        try{const a=await activeConfig();return reply(200,{schemaVersion:a.config.schema??null,revision:a.revision,config:who==='admin'?a.config:stripSecrets(a.config),digest:configDigest(a.config),validation:validateGatewayConfig(a.config),applyStatus:a.pending?'pending':'applied',role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
       if(op==='backup-export'){
-        try{
-          const bundle=createBackup(input.entries,{createdAt:new Date().toISOString(),target:typeof input.target==='string'&&input.target.trim()?input.target.trim().slice(0,32):'lab',encrypted:false});
-          return reply(200,{bundle,role:who});
-        }catch(err){return reply(400,{error:err.message});}
+        if(Object.hasOwn(input,'entries'))return reply(400,{error:'CLIENT_ENTRIES_NOT_ACCEPTED'});
+        try{const a=await activeConfig();const bundle=createAuthoritativeBackup({config:a.config,revision:a.revision,createdAt:new Date().toISOString(),target:typeof input.target==='string'&&input.target.trim()?input.target.trim().slice(0,32):'lab'});return reply(200,{bundle,revision:a.revision,role:who});}
+        catch(e){return reply(e.message==='ACTIVE_CONFIG_UNAVAILABLE'?503:400,{error:e.message});}
       }
       if(op==='backup-preview'){
-        const resPreview=previewRestore(input.bundle,input.currentEntries&&typeof input.currentEntries==='object'&&!Array.isArray(input.currentEntries)?input.currentEntries:{});
-        if(!resPreview.ok)return reply(400,{error:resPreview.error});
-        return reply(200,{...resPreview,role:who});
+        if(Object.hasOwn(input,'currentEntries'))return reply(400,{error:'CLIENT_ENTRIES_NOT_ACCEPTED'});
+        if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
+        try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(!prev.ok)return reply(422,{...prev,role:who});return reply(200,{...prev,role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
+      if(op==='backup-restore'){
+        if(input.confirm!==true)return reply(400,{error:'CONFIRM_REQUIRED'});
+        if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
+        if(!Number.isInteger(input.expectedRevision))return reply(400,{error:'EXPECTED_REVISION_REQUIRED'});
+        if(mutationBusy)return reply(409,{error:'OPERATION_IN_PROGRESS'});
+        mutationBusy=true;
+        try{
+          const a=await activeConfig();
+          if(a.revision!==input.expectedRevision)return reply(409,{error:'REVISION_CONFLICT',currentRevision:a.revision});
+          const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});
+          if(!prev.ok)return reply(422,{error:'VALIDATION_FAILED',errors:prev.errors,currentRevision:a.revision});
+          const restored=mergePreservedSecrets(a.config,extractBackupConfig(input.bundle));
+          const r=await request('apply',{config:restored,revision:a.revision,confirmSeconds:Number.isInteger(input.confirmSeconds)?input.confirmSeconds:60});
+          if(!r.ok)return reply(409,{error:r.error,currentRevision:a.revision,rolledBack:true});
+          return reply(200,{...(r.result??{}),restoredFromRevision:prev.backupRevision,role:who});
+        }catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+        finally{mutationBusy=false;}
+      }
+      if(op==='apply'||op==='restore'){if(mutationBusy)return reply(409,{error:'OPERATION_IN_PROGRESS'});mutationBusy=true;try{const r=await request(op,input);if(!r.ok)return reply(409,{error:r.error});return reply(200,r.result?{...r.result,role:who}:r.result);}finally{mutationBusy=false;}}
       const r=await request(op,input);if(!r.ok)return reply(409,{error:r.error});
       reply(200,r.result&&op!=='probe'&&op!=='lab-profile'?{...r.result,role:who}:r.result);
-    }catch(e){reply(e.message==='GUEST_TIMEOUT'||e.message==='SERIAL_CLOSED'?503:400,{error:['GUEST_TIMEOUT','SERIAL_CLOSED','BODY_LIMIT'].includes(e.message)?e.message:'INVALID_REQUEST'});}
+    }catch(e){reply(e.message==='BODY_LIMIT'?413:e.message==='GUEST_TIMEOUT'||e.message==='SERIAL_CLOSED'?503:400,{error:['GUEST_TIMEOUT','SERIAL_CLOSED','BODY_LIMIT'].includes(e.message)?e.message:'INVALID_REQUEST'});}
   });
 }
 /** One request at a time over the serial line, matched by id. */

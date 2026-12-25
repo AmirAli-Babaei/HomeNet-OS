@@ -1,0 +1,26 @@
+# HN-N3 — پشتیبان معتبر (Authoritative Backup) — تحویل
+
+> LAB_ONLY. هیچ تماس با مودم واقعی، هیچ فلش/Restore روی سخت‌افزار. شاخه: `fix/hn-n3-authoritative-backup`، مبنا main.
+
+## ریشه مشکل (تأییدشده در سورس)
+`core-host.cjs` مسیرهای `backup-export` و `backup-preview` ورودی `entries`/`currentEntries` را از مرورگر می‌گرفتند و پنل `status.config` (آخرین وضعیت شناخته‌شده تب) را می‌فرستاد. یعنی بکاپ و Diff می‌توانستند بر اساس Draft/تب قدیمی باشند، نه تنظیمات فعال Gateway.
+
+## اصلاح
+- `GET /api/config/active` (viewer+): schemaVersion، revision، digest، validation، applyStatus؛ برای viewer رازها حذف‌شده، برای admin کامل.
+- `POST /api/backup-export` (admin): فقط از تنظیمات فعال Backend (`status` مهمان)؛ ارسال `entries` از کلاینت → `400 CLIENT_ENTRIES_NOT_ACCEPTED`. باندل شامل `meta.configRevision/configSchema/configDigest/source=active-configuration` و SHA-256 روی کل payload؛ رازها حذف‌شده (`containsSecrets:false`).
+- `POST /api/backup-preview` (admin): Diff نسبت به تنظیمات فعال فعلی؛ `currentEntries` رد می‌شود. خروجی: added/removed/modified/unchanged با مسیر و مقدار ماسک‌شده راز، warnings، currentRevision/backupRevision، affectedSubsystems. باندل خراب → 422.
+- `POST /api/backup-restore` (admin): `confirm:true` اجباری، `expectedRevision` برای Optimistic Concurrency (تعارض → `409 REVISION_CONFLICT`)، اعتبارسنجی کامل قبل از Apply، حفظ رازهای فعلی که در باندل نیستند، قفل هم‌زمانی (`409 OPERATION_IN_PROGRESS`) مشترک با apply/restore، شکست Apply → وضعیت فعال دست‌نخورده و `rolledBack:true`.
+- ماژول `product/gateway/config-backup.cjs`: digest، موتور Diff (تودرتو/آرایه ترتیب‌حساس/null در برابر نبودن/ماسک راز)، اعتبارسنجی کانفیگ (schema، دستگاه تکراری، حالت WAN)، Preview و ادغام راز.
+- `backup.cjs`: پشتیبانی `meta` در digest؛ باندل‌های قدیمی بدون meta همچنان معتبرند. SHA-256 فقط Integrity است، نه اثبات منبع.
+- اعتبارسنجی درخواست: فیلد ناشناخته → 400، JSON خراب → 400، Content-Type اشتباه → 415، بدنه بزرگ → 413، مسیر ناشناخته → 404، بدون احراز → 401، viewer در عملیات admin → 403.
+- پنل فارسی/RTL: صادرات بدون payload کلاینت، پیش‌نمایش Diff با هشدار و revisionها، دکمه Restore فقط بعد از Preview موفق و با تأیید صریح، پیام تعارض revision.
+
+## تست‌ها
+- `node --test product/gateway/config-backup.test.cjs product/gateway/backup.test.cjs`
+- `node --test product/gateway/core/core-host-backup.test.cjs` (HTTP واقعی روی 127.0.0.1 با مهمان جعلی: RBAC، تعارض، دست‌کاری digest، تزریق شکست، هم‌زمانی، اعتبارسنجی درخواست)
+
+## محدودیت‌ها / کار بعدی
+- باندل بدون راز است؛ Restore رازهای فعلی را حفظ می‌کند ولی رازِ دستگاه دیگر را منتقل نمی‌کند. بکاپ رمزنگاری‌شده کامل هنوز پیاده نشده.
+- امضای باندل (Ed25519) هنوز نیست؛ SHA-256 به‌تنهایی اصالت منبع را ثابت نمی‌کند.
+- تست مرورگر E2E در این محیط اجرا نشد؛ تست HTTP و Unit جای آن را گرفته‌اند.
+- Merge فقط با تأیید انسانی (طبق مأموریت HN-N3 و AGENTS.md).

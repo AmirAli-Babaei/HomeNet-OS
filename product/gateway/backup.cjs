@@ -13,6 +13,16 @@ const SECRET_KEYS = new Set([
   'public_key', 'shortid', 'short_id', 'apikey', 'api_key', 'text', 'raw',
 ]);
 
+function isSecretKey(key) {
+  return typeof key === 'string' && SECRET_KEYS.has(key.toLowerCase());
+}
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
 function isSafeRelativePath(p) {
   if (typeof p !== 'string' || !p.length || p.length > 256) return false;
   if (p.includes('\0') || p.includes('\\') || p.startsWith('/') || /^[a-zA-Z]:/.test(p)) return false;
@@ -53,9 +63,12 @@ function sha256Hex(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-function createBackup(entries, { createdAt = '1970-01-01T00:00:00.000Z', target = 'lab', encrypted = false } = {}) {
+function createBackup(entries, { createdAt = '1970-01-01T00:00:00.000Z', target = 'lab', encrypted = false, meta } = {}) {
   if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
     throw new TypeError('INVALID_ENTRIES');
+  }
+  if (meta !== undefined && meta !== null && !isPlainObject(meta)) {
+    throw new TypeError('INVALID_META');
   }
   const removedFields = [];
   const files = {};
@@ -71,6 +84,12 @@ function createBackup(entries, { createdAt = '1970-01-01T00:00:00.000Z', target 
     containsSecrets: Boolean(encrypted),
     files,
   };
+  if (meta !== undefined && meta !== null) {
+    // Meta is part of the digested payload. Plain (unencrypted) exports keep
+    // the secret-free invariant for meta too; encrypted exports keep it as-is
+    // (cloned with sorted keys so later mutation cannot alter the bundle).
+    payload.meta = encrypted ? stripOnlySort(meta) : stripSecrets(meta, removedFields);
+  }
   return {
     ...payload,
     sha256: sha256Hex(canonicalString(payload)),
@@ -100,6 +119,9 @@ function previewRestore(bundle, currentEntries = {}) {
     containsSecrets: Boolean(bundle.containsSecrets),
     files: bundle.files,
   };
+  // Include meta in the reconstructed payload only when present, so bundles
+  // created before meta existed still verify against their original digest.
+  if (Object.hasOwn(bundle, 'meta')) payload.meta = bundle.meta;
   const actualSha = sha256Hex(canonicalString(payload));
   if (typeof bundle.sha256 !== 'string' || bundle.sha256.toLowerCase() !== actualSha) {
     return { ok: false, error: 'SHA256_MISMATCH' };
@@ -124,8 +146,12 @@ function previewRestore(bundle, currentEntries = {}) {
 
 module.exports = {
   BACKUP_SCHEMA,
+  SECRET_KEYS,
   isSafeRelativePath,
+  isSecretKey,
   stripSecrets,
+  canonicalString,
+  sha256Hex,
   createBackup,
   previewRestore,
 };
