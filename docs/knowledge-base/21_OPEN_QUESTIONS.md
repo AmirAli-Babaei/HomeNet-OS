@@ -29,3 +29,18 @@ HomeNet OS　|　2026-12-12　|　LAB_ONLY
 ---
 
 [00 · راهنمای ورود](00_MASTER_README.md) · [18 · دفتر شواهد](18_EVIDENCE_LEDGER.md) · [26 · تعارض‌ها و اصلاحات](26_CONFLICTS.md) · [27 · گزارش نهایی و کنترل کیفیت](27_QA_AND_FINAL_REPORT.md) · [22 · مسیر توسعه](22_PROJECT_ROADMAP.md)
+
+## به‌روزرسانی R&D دور هفتم (2026-12-26)
+
+اسناد: [خلاصهٔ دور هفتم](../research/RD_ROUND7_SUMMARY_FA.md) · [MPTCP v0/v1](../research/MPTCP_V0_V1_KERNEL419_VS_OPENWRT_FA.md) · [بوت و بازیابی](../research/D5H_X28_RECOVERY_AND_BOOTCHAIN_RESEARCH_FA.md) · [خرابی IPv6/DNS ایران](../research/IRAN_ISP_IPV6_DNS_FAILURE_MODES_FA.md)
+
+### فقط با خروجی سخت‌افزار واقعی بسته می‌شود
+
+- نقشهٔ پارتیشن/لاگ بوت/وضعیت امنیتی D5H (`UNKNOWN` عمومی) — نیازمند `early_system.log` همان واحد.
+- اسلات فعال و وضعیت امنیتی X28 مالک — نیازمند خروجی `hn-preflight.sh` همان واحد.
+- بکاپ هم‌واحد G5 — نیازمند manifest هش‌دار، از دو خروجی بالا به‌تنهایی بسته نمی‌شود.
+- حذف آپشن MPTCP توسط middlebox ایران، MTU واقعی 5G، استقرار IPv6 اپراتورها (`UNKNOWN` میدانی).
+
+### نرم‌افزاری، بدون سخت‌افزار
+
+- گیت probe ضد fallback بی‌صدای MPTCP در UI؛ ماشین حالت kill-switch و تست‌های FM-01..FM-24 در netns؛ تطبیق نگاشت پیشنهادی G1..G9 با رجیستر PR #11.
