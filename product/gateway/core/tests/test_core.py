@@ -170,6 +170,7 @@ class Vpn(unittest.TestCase):
         for old, new, code in [('security=reality', 'security=none', 'ENCRYPTION_REQUIRED'), ('type=tcp', 'type=ws', 'UNSUPPORTED_TRANSPORT'),
                                ('sid=ab12', 'allowInsecure=1', 'INSECURE_TLS_REFUSED'), ('sid=ab12', 'allowinsecure=1', 'INSECURE_TLS_REFUSED'),
                                ('sid=ab12', 'AllowInsecure=TRUE', 'INSECURE_TLS_REFUSED'),
+                               ('sid=ab12', 'allowInsecure=1&allowInsecure=0', 'INSECURE_TLS_REFUSED'),
                                ('A' * 43, 'A', 'INVALID_KEY'), ('6f9619ff', 'zz', 'INVALID_VLESS_LINK')]:
             with self.subTest(code=code), self.assertRaisesRegex(ValueError, code):
                 vpn.parse_vless(LINK.replace(old, new), 'a', ['9.9.9.9'])

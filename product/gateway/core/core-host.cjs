@@ -1,6 +1,8 @@
 'use strict';
 // Local management API for the core lab guest: node product/gateway/core/core-host.cjs
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {parseSubscription}=require('../../subscription/parse.cjs');
+const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
@@ -11,6 +13,8 @@ const routes={
   'POST /api/restore':['restore','admin',['target','revision','confirmSeconds']],
   'POST /api/profile-import':['profile-import','admin',['id','name','text','dns']],
   'POST /api/profile-remove':['profile-remove','admin',['id']],
+  'POST /api/subscription-preview':['subscription-preview','admin',['text']],
+  'POST /api/subscription-import':['subscription-import','admin',['text','index','id','dns']],
   'POST /api/probe':['probe','viewer',['source']],
   'POST /api/lab-outage':['lab-outage','admin',['wan','on']],
   'POST /api/lab-profile':['lab-profile','admin',['id','type']],
@@ -38,6 +42,26 @@ function serve(request,tokens){
       const [op,needed,fields]=routes[key];if(needed==='admin'&&who!=='admin')return reply(403,{error:'ADMIN_REQUIRED'});
       const input={};
       if(req.method==='POST'){if(!/^application\/json\b/.test(req.headers['content-type']??''))return reply(415,{error:'JSON_REQUIRED'});const b=await body(req);for(const f of fields)if(Object.hasOwn(b,f))input[f]=b[f];}
+      // Pure offline subscription helpers: never fetch URLs, never echo or log raw links/UUIDs.
+      if(op==='subscription-preview'){
+        if(typeof input.text!=='string'||!input.text.trim())return reply(400,{error:'EMPTY_SUBSCRIPTION'});
+        const parsed=parseSubscription(input.text),{vless,skippedNonVless}=filterVlessNodes(parsed.nodes);
+        const nodes=vless.map((n,index)=>({index,name:sanitizeProfileName(n.name,index+1),host:n.host,port:n.port}));
+        return reply(200,{total:parsed.nodes.length,vlessCount:vless.length,skippedNonVless,invalidCount:parsed.invalid.length,nodes,role:who});
+      }
+      if(op==='subscription-import'){
+        if(typeof input.text!=='string'||!input.text.trim())return reply(400,{error:'EMPTY_SUBSCRIPTION'});
+        if(!Number.isInteger(input.index)||input.index<0)return reply(400,{error:'INVALID_SUBSCRIPTION_INDEX'});
+        const parsed=parseSubscription(input.text),{vless}=filterVlessNodes(parsed.nodes);
+        if(!vless.length)return reply(400,{error:'NO_VLESS_NODE'});
+        if(input.index>=vless.length)return reply(400,{error:'INVALID_SUBSCRIPTION_INDEX'});
+        let payload;
+        try{payload=buildProfileImportPayload({selected:{node:vless[input.index]}},{id:input.id,dns:input.dns});}
+        catch(err){return reply(400,{error:err.message});}
+        if(!payload)return reply(400,{error:'NO_VLESS_NODE'});
+        const r=await request('profile-import',payload);if(!r.ok)return reply(409,{error:r.error});
+        return reply(200,r.result?{...r.result,role:who}:r.result);
+      }
       const r=await request(op,input);if(!r.ok)return reply(409,{error:r.error});
       reply(200,r.result&&op!=='probe'&&op!=='lab-profile'?{...r.result,role:who}:r.result);
     }catch(e){reply(e.message==='GUEST_TIMEOUT'||e.message==='SERIAL_CLOSED'?503:400,{error:['GUEST_TIMEOUT','SERIAL_CLOSED','BODY_LIMIT'].includes(e.message)?e.message:'INVALID_REQUEST'});}
