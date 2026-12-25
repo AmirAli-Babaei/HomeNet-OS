@@ -80,6 +80,7 @@ jobs:
             product/d5h/wan-discovery.test.cjs \
             product/gateway/gateway.test.cjs \
             product/gateway/operational.test.cjs \
+            product/gateway/backup.test.cjs \
             product/quota/allocation.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
             lab/openwrt-policy-panel/compile.test.cjs
