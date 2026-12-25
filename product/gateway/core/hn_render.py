@@ -98,6 +98,14 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
                 rows.append(m + ' counter drop comment "blocked"')
             elif dns_tunnel(c, d['id'], up) is None:
                 rows.append(m + ' meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
+    if dns_tunnel(c, None, up) is None:
+        # Global VPN kill switch: unregistered clients must not leak DNS direct.
+        # Registered devices are handled above (or explicitly exempt by their own rule).
+        known6_real = [d['ipv6'] for d in c['devices'] if d['ipv6']]
+        rows.append((f'ip saddr != {braces(known4)} ' if known4 else 'meta nfproto ipv4 ') +
+                    'meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down_unknown"')
+        rows.append((f'ip6 saddr != {braces(known6_real)} ' if known6_real else 'meta nfproto ipv6 ') +
+                    'meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down_unknown"')
     for b in c['firewall']['blocks']:
         dest = b['destination']
         for m in matches(devices[b['device']], 'saddr') if b['device'] else ['']:
@@ -111,7 +119,13 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
 
     # 2. Route selection, pinned to the connection.
     rows = [f'iifname "{w.dev}" ct mark 0 ct mark set {i}' for i, w in enumerate(platform.wans, 1)]
-    rows += [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return', 'ct mark != 0 goto steer']
+    rows += [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return',
+             # Link-local/unspecified sources are for ND/DHCPv6/local only (handled by the
+             # fib return above); they must never be routed to a WAN/VPN, or a crafted
+             # fe80 source would sidestep blocked/quota/VPN-only/unknown-device policy.
+             'ip6 saddr fe80::/10 counter drop comment "link_local_egress"',
+             'ip6 saddr :: counter drop comment "link_local_egress"',
+             'ct mark != 0 goto steer']
     for r in ordered_rules(c):
         for m in matches(devices[r['device']], 'saddr') if r['device'] else ['']:
             head = f'{m} {svc(r)}'.strip()
@@ -171,6 +185,16 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
         t = dns_tunnel(c, d['id'], up)
         if t:
             rows += [f'iifname {lans} {m} meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + t}' for m in matches(d, 'saddr')]
+    gt = dns_tunnel(c, None, up)
+    if gt:
+        # Global VPN: catch unregistered clients too. Restricting to non-registered
+        # sources keeps explicitly exempt devices (own non-VPN whole-traffic rule) out
+        # of the tunnel and leaves them to the enforce rule below.
+        known6_real = [d['ipv6'] for d in c['devices'] if d['ipv6']]
+        rows.append(f'iifname {lans} ' + (f'ip saddr != {braces(known4)} ' if known4 else 'meta nfproto ipv4 ') +
+                    f'meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + gt}')
+        rows.append(f'iifname {lans} ' + (f'ip6 saddr != {braces(known6_real)} ' if known6_real else 'meta nfproto ipv6 ') +
+                    f'meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + gt}')
     if c['dns']['enforce']:
         rows.append(f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 redirect to :53')
     chain('nat_in', 'type nat hook prerouting priority dstnat; policy accept;', rows)
@@ -178,7 +202,9 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [f'oifname {outside} masquerade'])
 
     # 5. Default-deny forwarding: the egress must equal the selected path.
-    rows = ['ct state invalid drop', 'tcp flags syn tcp option maxseg size set rt mtu']
+    rows = ['ct state invalid drop', 'tcp flags syn tcp option maxseg size set rt mtu',
+            'ip6 saddr fe80::/10 counter drop comment "link_local_egress"',
+            'ip6 saddr :: counter drop comment "link_local_egress"']
     paths = [(w.dev, i) for i, w in enumerate(platform.wans, 1)] + [(f'hnwg{t}', VPN + t) for t in wg]
     for dev, mark in paths:
         rows += [f'iifname {lans} oifname "{dev}" ct mark {mark} counter accept comment "up_{dev}"',
