@@ -93,8 +93,9 @@ def parse_vless(link, name, dns):
     need(security in ('reality', 'tls'), 'ENCRYPTION_REQUIRED')
     flow = q.get('flow', '')
     need(flow in ('', 'xtls-rprx-vision') and (not flow or transport == 'raw'), 'UNSUPPORTED_FLOW')
-    # Old links disable certificate checks this way; that defeats the tunnel.
-    need(q.get('allowInsecure', '0') in ('0', 'false'), 'INSECURE_TLS_REFUSED')
+    # Old links disable certificate checks this way; reject case-insensitively.
+    q_lower = {k.lower(): v for k, v in q.items()}
+    need(q_lower.get('allowinsecure', '0').lower() in ('0', 'false'), 'INSECURE_TLS_REFUSED')
     p = {'type': 'vless', 'name': name, 'host': host(u.hostname), 'port': port, 'dns': dns, 'uuid': ident,
          'transport': transport, 'security': security, 'flow': flow, 'sni': host(q.get('sni') or u.hostname),
          'fingerprint': q.get('fp', 'chrome'), 'path': q.get('path', '/'), 'httpHost': q.get('host', ''),

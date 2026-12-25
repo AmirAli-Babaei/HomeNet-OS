@@ -51,7 +51,7 @@ function rpc(serial){
   return (op,fields={},timeout=45000)=>{
     const task=queue.then(()=>new Promise((ok,no)=>{
       if(serial.destroyed)return no(Error('SERIAL_CLOSED'));
-      const id=++seq,timer=setTimeout(()=>current.fail(Error('GUEST_TIMEOUT')),timeout),end=fn=>v=>{clearTimeout(timer);current=null;fn(v);};
+      const id=++seq,timer=setTimeout(()=>{if(current?.id===id)current.fail(Error('GUEST_TIMEOUT'));},timeout),end=fn=>v=>{clearTimeout(timer);current=null;fn(v);};
       current={id,done:end(ok),fail:end(no)};serial.write(JSON.stringify({...fields,op,rid:id})+'\n');
     }));queue=task.catch(()=>{});return task;
   };
