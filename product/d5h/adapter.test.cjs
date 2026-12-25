@@ -35,7 +35,7 @@ test('retry recovers transient connection failure',async()=>{
 });
 test('masked allowlist, network cellular and signal',async()=>{
   const a=await session(); assert.deepEqual(await a.read('network'),{status:'connected'});
-  assert.deepEqual(await a.read('cellular'),{workMode:'4G'}); assert.deepEqual(await a.read('signal'),{rsrp:-85,sinr:11});
+  assert.deepEqual(await a.read('cellular'),{workMode:'NSA'}); assert.deepEqual(await a.read('signal'),{rsrp:-102,sinr:17});
   const snapshot=await a.snapshot(); assert.doesNotMatch(JSON.stringify(snapshot),/SYNTHETIC_PRIVATE|192\.0\.2\.1|synthetic-session/);
   assert.equal(core.normalize(snapshot).interfaces[0].up,null);
 });
