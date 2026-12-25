@@ -408,6 +408,94 @@ class Controller(unittest.TestCase):
             hn_service.tick(self.core)
             self.assertEqual(started, [1, 1])
 
+    def broken_tunnel(self):
+        """A clock moved by hand and a tunnel that starts only when self.works is set."""
+        self.core.profiles[1] = {'type': 'vless'}
+        self.now, self.works, self.tries = 1000, True, []
+
+        def tunnel_start(core, t):
+            self.tries.append(self.now)
+            if not self.works:
+                raise RuntimeError('INJECTED')
+            core.tunnels[t['id']] = {'spec': (json.dumps(core.profiles[t['id']], sort_keys=True), t['bond']), 'type': 'vless', 'process': None}
+            core.tunnel_health[t['id']] = hn_core.hn_health.Hysteresis()
+
+        def tunnel_stop(core, t):
+            core.tunnels.pop(t, None)
+            core.tunnel_health.pop(t, None)
+        for target, name, value in ((hn_core.Core, 'tunnel_start', tunnel_start), (hn_core.Core, 'tunnel_stop', tunnel_stop),
+                                    (hn_core.time, 'monotonic', lambda: self.now), (hn_service, 'print', lambda *_a, **_k: None)):
+            p = mock.patch.object(target, name, value, create=True)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ticks(self, seconds):
+        """Tick every two seconds, as the service does; count what cuts connections."""
+        self.k.log.clear()
+        starts = []
+        with mock.patch.object(hn_core.Core, 'dns_start', lambda _c, tid=0: starts.append(tid)):
+            for _ in range(seconds // 2):
+                self.now += 2
+                hn_service.tick(self.core)
+        return [a for a, _ in self.k.log].count(['conntrack', '-F']), len(starts)
+
+    def test_retries_get_rarer_and_cut_connections_once(self):
+        self.broken_tunnel()
+        self.core.apply(base(), self.core.revision)
+        self.works = False
+        self.tries.clear()
+
+        def fault():
+            raise RuntimeError('LAB')
+        with self.assertRaisesRegex(RuntimeError, 'INJECTED'):
+            self.core.apply({**base(), 'vpn': {'tunnels': []}, 'rules': []}, self.core.revision, fault=fault)
+        self.assertEqual(self.ticks(600), (0, 0))  # the rollback itself did both already
+        gaps = [b - a for a, b in zip(self.tries, self.tries[1:])]
+        self.assertEqual(gaps[:7], [2, 2, 4, 8, 16, 32, 60])
+        self.assertTrue(set(gaps[7:]) == {60}, gaps)
+        self.assertTrue(self.core.unfinished and self.k.guarded() == [False, False])
+        self.works = True
+        self.ticks(62)
+        self.assertEqual((list(self.core.tunnels), self.core.unfinished), ([1], False))
+
+    def test_held_traffic_is_retried_every_tick(self):
+        self.broken_tunnel()
+        self.core.apply(base(), self.core.revision)
+        self.k.fail = restoring
+        with self.assertRaises(hn_core.DataplaneError):
+            self.core.apply({**base(), 'vpn': {'tunnels': []}, 'rules': []}, self.core.revision)
+        self.assertEqual(self.k.guarded(), [True, True])
+        self.assertEqual(self.ticks(60), (0, 0))
+        self.k.fail = lambda *_: False
+        self.assertEqual(self.ticks(2)[0], 1)  # the rejected policy's connections end now
+        self.assertFalse(self.core.unfinished)
+        self.assertEqual(self.ticks(20), (0, 0))
+
+    def test_unconfirmed_change_with_a_broken_tunnel(self):
+        self.broken_tunnel()
+        self.core.apply(base(), self.core.revision)
+        good, revision = self.core.config, self.core.revision
+        self.core.apply({**base(), 'vpn': {'tunnels': []}, 'rules': []}, revision, 10)
+        self.works = False
+        self.ticks(12)
+        self.assertEqual((self.core.pending, self.core.config, self.core.unfinished), (None, good, True))
+        saved = json.loads((self.dir / 'core.json').read_text())
+        self.assertEqual((saved['config'], saved['revision']), (good, revision + 2))
+
+    def test_broken_tunnel_does_not_stop_the_start(self):
+        self.broken_tunnel()
+        self.core.apply(base(), self.core.revision)
+        self.core.close()
+        (self.dir / 'profiles.json').write_text(json.dumps(self.core.profiles))
+        self.works = False
+        self.core = hn_core.Core(P, self.dir)
+        self.core.start()
+        self.assertTrue(self.core.unfinished)
+        self.assertIn('TUNNEL_START_FAILED', [e['event'] for e in self.core.events])
+        self.works = True
+        self.ticks(4)
+        self.assertEqual((list(self.core.tunnels), self.core.unfinished), ([1], False))
+
     def test_half_started_tunnel_is_removed(self):
         self.core.profiles[1] = {'type': 'vless'}
         stopped = []
