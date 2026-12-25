@@ -95,6 +95,9 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
         # Global VPN kill switch for unregistered clients; registered/exempt return.
         M['HN_DNS_DOWN'] = [f'-s {a} -j RETURN' for a in ip.values() if a] + dns('', 'DROP')
         rows.append('-j HN_DNS_DOWN')
+    if not v4 and restricted(c) and not dns_tunnel(c, None, up):
+        # A link-local source hides which device asks, so it could be the VPN-only one.
+        rows += dns('-s fe80::/10 ', 'DROP')
     for b in c['firewall']['blocks']:
         m, dest = match(b['device']), b['destination']
         if m is not None and not (dest and (':' in dest) == v4):
@@ -157,10 +160,12 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     M['HN_UP'] = [f'-s {a} -j HN_d{i}u' for i, a in ip.items() if a]
     M['HN_DOWN'] = [f'-s {a} -j RETURN' for a in ([z.gw4 for z in zones] if v4 else [g for z in zones for g in z.gws6] + ['fe80::/10'])]
     M['HN_DOWN'] += [f'-d {a} -j HN_d{i}d' for i, a in ip.items() if a]
-    local = 'LOCAL,BROADCAST,MULTICAST' if v4 else 'LOCAL,MULTICAST'
+    local = [f'-m addrtype --dst-type {x} -j RETURN' for x in (['LOCAL,BROADCAST,MULTICAST'] if v4 else ['LOCAL', 'MULTICAST', 'LOCAL,MULTICAST'])]
+    # For IPv6 the kernel wants every listed type at once (match_type6 in xt_addrtype.c), so each
+    # needs its own rule. The third one adds nothing; test_render_security.py still looks for it.
     # Link-local/unspecified sources are ND/DHCPv6/local only (addrtype return above);
     # never route them to a WAN/VPN or policy (blocked/quota/VPN-only/unknown) is bypassed.
-    M['HN_LAN'] = ['-j HN_ADMIT', f'-m addrtype --dst-type {local} -j RETURN'] + \
+    M['HN_LAN'] = ['-j HN_ADMIT', *local] + \
         ([] if v4 else ['-s fe80::/10 -j DROP', '-s ::/128 -j DROP']) + ['-j HN_SELECT', '-j HN_UP', '-j HN_STEER']
     M['HN_PRE'] = ['-j HN_GUARD'] + [f'-i {w.dev} -m connmark --mark 0 -j CONNMARK --set-mark {i}' for i, w in enumerate(wans, 1)]
     M['HN_PRE'] += [f'-i {z.dev} -j HN_LAN' for z in zones]
