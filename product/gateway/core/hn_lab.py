@@ -131,16 +131,21 @@ class Lab:
         self.spawn(NET, 'python3', '-u', '-c', ECHO, ECHO4, ECHO6)
         self.dnslog = WORK / 'dns.log'
         self.dnslog.write_text('')
-        self.spawn(NET, 'dnsmasq', '--keep-in-foreground', '--conf-file=/dev/null', '--no-resolv', '--no-hosts', '--bind-interfaces', '--user=root',
-                   f'--listen-address={DNS}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66',
-                   # Like a real server: an absent AAAA is "no data", neither REFUSED nor NXDOMAIN.
-                   '--local=/vpn.lab.test/',
-                   # The health probe asks for the root name servers and accepts only NOERROR.
-                   '--dns-rr=.,2,00',
-                   '--log-queries', f'--log-facility={self.dnslog}', f'--pid-file={WORK}/dns.pid')
+        self.resolver()
         self.speed = []
         self.speed_servers()
         time.sleep(.3)
+
+    def resolver(self, root=True):
+        """The internet's DNS server. The health probe asks for the root name servers and accepts
+        only NOERROR; without root this server answers that question with an error."""
+        stop(getattr(self, 'dns', None))
+        self.dns = self.spawn(NET, 'dnsmasq', '--keep-in-foreground', '--conf-file=/dev/null', '--no-resolv', '--no-hosts', '--bind-interfaces', '--user=root',
+                   f'--listen-address={DNS}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66',
+                   # Like a real server: an absent AAAA is "no data", neither REFUSED nor NXDOMAIN.
+                   '--local=/vpn.lab.test/',
+                   *(['--dns-rr=.,2,00'] if root else []),
+                   '--log-queries', f'--log-facility={self.dnslog}', f'--pid-file={WORK}/dns.pid')
 
     def speed_servers(self):
         """Fresh iperf3 servers: one stays busy after a client is cut off by policy."""
