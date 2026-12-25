@@ -31,21 +31,26 @@ def key(value):
 
 def parse_wireguard(text, name):
     """Accept a wg-quick file with one peer. Hooks are refused, never executed."""
-    section, data, peers = None, {}, 0
+    section, data, peers, interfaces = None, {}, 0, 0
     for line in text.splitlines():
         line = line.split('#', 1)[0].strip()
         if not line:
             continue
         if line.lower() in ('[interface]', '[peer]'):
             section = line[1:-1].lower()
+            interfaces += section == 'interface'
             peers += section == 'peer'
             continue
         need(section and '=' in line, 'INVALID_WG_CONF')
         k, v = (x.strip() for x in line.split('=', 1))
         k = k.lower()
         need(k not in ('preup', 'postup', 'predown', 'postdown'), 'WG_HOOKS_REFUSED')
-        data[(section, k)] = data[(section, k)] + ',' + v if k in ('address', 'dns', 'allowedips') and (section, k) in data else v
-    need(peers == 1, 'WG_ONE_PEER_REQUIRED')
+        if k in ('address', 'dns', 'allowedips'):
+            data[(section, k)] = data[(section, k)] + ',' + v if (section, k) in data else v
+        else:
+            need((section, k) not in data, 'INVALID_WG_CONF')
+            data[(section, k)] = v
+    need(interfaces == 1 and peers == 1, 'WG_ONE_PEER_REQUIRED' if peers != 1 else 'INVALID_WG_CONF')
     get = lambda s, k: data.get((s, k))
     endpoint = get('peer', 'endpoint') or ''
     m = re.fullmatch(r'\[([^\]]+)\]:(\d{1,5})|([^:]+):(\d{1,5})', endpoint)
@@ -59,6 +64,7 @@ def parse_wireguard(text, name):
         dns = [str(ipaddress.ip_address(x.strip())) for x in (get('interface', 'dns') or '').split(',') if x.strip()]
     except ValueError:
         raise ValueError('INVALID_WG_ADDRESS') from None
+    need(not any(ipaddress.ip_interface(a).ip.is_loopback or ipaddress.ip_interface(a).ip.is_unspecified for a in addresses), 'INVALID_WG_ADDRESS')
     # A split tunnel would silently blackhole the rest of a device's traffic.
     need(any(str(a) == '0.0.0.0/0' for a in allowed), 'WG_FULL_TUNNEL_REQUIRED')
     need(dns, 'VPN_DNS_REQUIRED')
@@ -88,15 +94,21 @@ def parse_vless(link, name, dns):
     except ValueError:
         raise ValueError('INVALID_VLESS_LINK') from None
     need(dns, 'VPN_DNS_REQUIRED')
+    # Old links disable certificate checks this way; reject any insecure value case-insensitively.
+    insecure_vals = [v for k, vals in raw_q.items() if k.lower() == 'allowinsecure' for v in vals]
+    need(all(v.lower() in ('0', 'false') for v in insecure_vals), 'INSECURE_TLS_REFUSED')
+    # Reject duplicate query parameters (case-insensitively) to prevent parameter pollution.
+    lower_counts = {}
+    for k, vals in raw_q.items():
+        lk = k.lower()
+        lower_counts[lk] = lower_counts.get(lk, 0) + len(vals)
+    need(all(c == 1 for c in lower_counts.values()), 'INVALID_VLESS_LINK')
     transport = {'tcp': 'raw', 'raw': 'raw', 'xhttp': 'xhttp'}.get(q.get('type', 'tcp'))
     security = q.get('security', 'none')
     need(transport and q.get('headerType', 'none') == 'none', 'UNSUPPORTED_TRANSPORT')
     need(security in ('reality', 'tls'), 'ENCRYPTION_REQUIRED')
     flow = q.get('flow', '')
     need(flow in ('', 'xtls-rprx-vision') and (not flow or transport == 'raw'), 'UNSUPPORTED_FLOW')
-    # Old links disable certificate checks this way; reject any insecure value case-insensitively.
-    insecure_vals = [v for k, vals in raw_q.items() if k.lower() == 'allowinsecure' for v in vals]
-    need(all(v.lower() in ('0', 'false') for v in insecure_vals), 'INSECURE_TLS_REFUSED')
     p = {'type': 'vless', 'name': name, 'host': host(u.hostname), 'port': port, 'dns': dns, 'uuid': ident,
          'transport': transport, 'security': security, 'flow': flow, 'sni': host(q.get('sni') or u.hostname),
          'fingerprint': q.get('fp', 'chrome'), 'path': q.get('path', '/'), 'httpHost': q.get('host', ''),
@@ -106,6 +118,11 @@ def parse_vless(link, name, dns):
     need(all(x in ('h2', 'http/1.1', 'h3') for x in p['alpn']) and all(len(p[k]) <= 200 and p[k].isprintable() for k in ('path', 'httpHost', 'spiderX')), 'INVALID_VLESS_LINK')
     if security == 'reality':
         need(re.fullmatch(r'[A-Za-z0-9_-]{43}', p['publicKey']), 'INVALID_KEY')
+        try:
+            decoded_pk = base64.urlsafe_b64decode(p['publicKey'] + '=')
+        except ValueError:
+            raise ValueError('INVALID_KEY') from None
+        need(len(decoded_pk) == 32 and base64.urlsafe_b64encode(decoded_pk).decode().rstrip('=') == p['publicKey'], 'INVALID_KEY')
     return p
 
 
