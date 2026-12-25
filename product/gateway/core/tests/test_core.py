@@ -71,6 +71,14 @@ class Config(unittest.TestCase):
         self.assertEqual((c['wan']['order'], c['groups'][0]['dailyBytes'], c['devices'][0]['downKbit'], c['devices'][1]['hours']), ([3, 1, 2], 1000, 512, [8, 22]))
         self.assertEqual(c['firewall']['blocks'], [{'device': 1, 'protocol': 'tcp', 'port': 443, 'destination': None}])
 
+    def test_migration_rejects_unknown_legacy_rule_address(self):
+        old = {'mode': 'failover', 'weights': [2, 1, 1], 'enabled': [True, True, True], 'order': [1, 2, 3],
+               'rules': [{'ip': '192.0.2.10', 'mode': 'vpn', 'wan': 1, 'protocol': None, 'port': None}]}
+        for address in ('192.0.2.10', '10.200.0.12', None):
+            old['rules'][0]['ip'] = address
+            with self.subTest(address=address), self.assertRaisesRegex(ValueError, '^INVALID_RULE$'):
+                cfg.migrate(old)
+
     def test_persian_name(self):
         c = base()
         c['devices'][0]['name'] = 'لپ\u200cتاپ'

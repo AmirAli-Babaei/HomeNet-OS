@@ -199,7 +199,8 @@ def migrate(old):
                              'downKbit': old.get('qosKbit', 0) if i == 1 else 0, 'upKbit': old.get('uploadKbit', 0) if i == 1 else 0})
     for r in old['rules']:
         # The prototype's "vpn" rule had no tunnel and always dropped: preserve as a block.
-        device = 1 if r['ip'].endswith('.10') else 2
+        need(isinstance(r.get('ip'), str) and r['ip'] in ('10.200.0.10', '10.200.0.11'), 'INVALID_RULE')
+        device = 1 if r['ip'] == '10.200.0.10' else 2
         if r['mode'] == 'vpn':
             c['firewall']['blocks'].append({'device': device, 'protocol': r['protocol'], 'port': r['port'], 'destination': None})
         else:
