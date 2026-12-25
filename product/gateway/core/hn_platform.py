@@ -8,24 +8,39 @@ class Zone:
     dev: str
     gw4: str
     net4: str
-    gw6: str
-    net6: str
+    gw6: str | None  # None: no IPv6 on this LAN, so all of it is denied
+    net6: str | None
+    services: tuple = ()  # (protocol, port) of the router itself, reachable from here
+    more6: tuple = ()  # further (gateway, network) pairs, e.g. a delegated prefix beside the ULA
+
+    @property
+    def gws6(self):
+        return [g for g, _ in ((self.gw6, self.net6), *self.more6) if g]
+
+    @property
+    def nets6(self):
+        return list(dict.fromkeys(n for _, n in ((self.gw6, self.net6), *self.more6) if n))
 
 
 @dataclass(frozen=True)
 class Wan:
     dev: str
-    addr4: str
-    via4: str
-    addr6: str
-    via6: str
+    addr4: str | None
+    via4: str | None  # None on point-to-point links
+    addr6: str | None
+    via6: str | None
+    services: tuple = ()
 
 
 @dataclass(frozen=True)
 class Platform:
-    ns: str
+    ns: str | None  # None: the router's own network, for kernels without namespaces
     zones: tuple
     wans: tuple
+    dataplane: str = 'nftables'  # or 'xtables', see hn_backend
+    mptcp: bool = True
+    dns: tuple = ('198.18.9.53',)
+    offload: tuple = ()  # kernel modules that forward traffic past netfilter and tc
 
 
 LAB = Platform(
