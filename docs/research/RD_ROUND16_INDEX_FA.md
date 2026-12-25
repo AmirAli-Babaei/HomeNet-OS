@@ -1,0 +1,10 @@
+# دور ۱۶ تحقیق شبانه — هسته شبکه و پنل
+
+تاریخ: 2026-12-26 | LAB_ONLY | فقط D5H-EA62 + ZLT X28
+
+- QOS_CAKE_SPEC_FA.md
+- IPV6_FULL_SPEC_FA.md
+- BONDING_USERSPACE_SPEC_FA.md
+- PANEL_FRONTEND_FA.md
+- ENGINE_ROUTER_SPEC_FA.md
+- SUPPORT_RUNBOOK_FA.md
