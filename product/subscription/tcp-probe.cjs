@@ -38,7 +38,6 @@ function makeTcpProbe(opts = {}) {
         fn(val);
       };
       const timer = setTimeout(() => finish(reject, probeError('probe-timeout')), timeoutMs);
-      if (timer.unref) timer.unref();
       socket.once('connect', () => finish(resolve, { latencyMs: Math.max(0, nowMs() - started) }));
       socket.once('error', () => finish(reject, probeError('connect-failed')));
     });
