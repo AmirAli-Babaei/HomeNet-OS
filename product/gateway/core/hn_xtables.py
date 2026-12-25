@@ -85,12 +85,20 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     if c['unknownDevices'] == 'block' or not v4 and restricted(c):
         M['HN_KNOWN'] = [f'-s {a} -j RETURN' for a in [x for x in ip.values() if x] + ([] if v4 else ['fe80::/10', '::/128'])] + ['-j DROP']
         rows.append('-j HN_KNOWN')
+    global_dns = dns_tunnel(c, None, up)
     for d in c['devices']:
         m = match(d['id'])
         if m and d['blocked']:
             rows.append(m + '-j DROP')
         elif m and dns_tunnel(c, d['id'], up) is None:
             rows += dns(m, 'DROP')
+    if global_dns is None:
+        exempt = [ip[d['id']] for d in c['devices'] if ip[d['id']] and not d['blocked'] and dns_tunnel(c, d['id'], up) is False]
+        if exempt:
+            M['HN_DNS_GLOBAL'] = [f'-s {a} -j RETURN' for a in exempt] + dns('', 'DROP')
+            rows.append('-j HN_DNS_GLOBAL')
+        else:
+            rows += dns('', 'DROP')
     for b in c['firewall']['blocks']:
         m, dest = match(b['device']), b['destination']
         if m is not None and not (dest and (':' in dest) == v4):
@@ -166,10 +174,18 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
             rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
     for z in zones:
         for d in c['devices']:
+            if d['blocked']:
+                continue
             t, m = dns_tunnel(c, d['id'], up), match(d['id'])
-            if t and m:
+            if not m:
+                continue
+            if t:
                 rows += dns(f'-i {z.dev} {m}', f'REDIRECT --to-ports {DNS_OUT + t}')
-        if c['dns']['enforce']:
+            elif global_dns and t is False:
+                rows += dns(f'-i {z.dev} {m}', 'REDIRECT --to-ports 53' if c['dns']['enforce'] else 'RETURN')
+        if global_dns:
+            rows += dns(f'-i {z.dev} ', f'REDIRECT --to-ports {DNS_OUT + global_dns}')
+        elif c['dns']['enforce']:
             rows += dns(f'-i {z.dev} ', 'REDIRECT --to-ports 53')
     N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]}
 
@@ -184,7 +200,8 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     rows = ['-i lo -j ACCEPT', '-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT', '-m conntrack --ctstate INVALID -j DROP']
     for z in zones:
         rows += [f'-i {z.dev} -m mark --mark {VPN + t} -j ACCEPT' for t in xr]
-        rows += [f'-i {z.dev} -p {p} --dport {port} -j ACCEPT' for p in ('udp', 'tcp') for port in (53, f'{DNS_OUT + 1}:{DNS_OUT + 8}')]
+        rows += [f'-i {z.dev} -p {p} --dport 53 -j ACCEPT' for p in ('udp', 'tcp')]
+        rows += [f'-i {z.dev} -m conntrack --ctstate DNAT -p {p} --dport {DNS_OUT + 1}:{DNS_OUT + 8} -j ACCEPT' for p in ('udp', 'tcp')]
         rows.append(f'-i {z.dev} -p {"icmp --icmp-type" if v4 else "ipv6-icmp --icmpv6-type"} echo-request -m limit --limit 20/second -j ACCEPT')
     rows += own_services(platform)
     if not v4:

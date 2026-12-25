@@ -39,7 +39,36 @@ class Xtables(unittest.TestCase):
             self.assertIn(f'-s {ip} -p udp --dport 53 -j DROP', down['HN_ADMIT'])
             self.assertIn(f'-s {ip} -g HN_M17', up['HN_SELECT'])
             self.assertTrue(any('--to-ports 5301' in r for r in up['HN_DNAT']))
+            self.assertTrue(any('--ctstate DNAT -p udp --dport 5301:5308 -j ACCEPT' in r for r in up['HN_IN']))
         self.assertIn('HN_KNOWN', down)
+
+    def test_global_vpn_dns_covers_unlisted_and_respects_exemptions(self):
+        global_vpn = [{'device': None, 'action': 'vpn', 'wan': None, 'tunnels': [1], 'protocol': None, 'port': None}]
+        exempt_wan = {'device': 1, 'action': 'forced', 'wan': 1, 'tunnels': [], 'protocol': None, 'port': None}
+        for fam, ip in ((4, '10.200.0.10'), (6, 'fd42:6:200::10')):
+            c_down = base(rules=global_vpn, unknownDevices='allow')
+            down = rules(c_down, fam, up=[])
+            self.assertIn('-p udp --dport 53 -j DROP', down['HN_ADMIT'])
+            up = rules(c_down, fam, up=[1])
+            self.assertIn('-i hnlan -p udp --dport 53 -j REDIRECT --to-ports 5301', up['HN_DNAT'])
+            self.assertNotIn('-i hnlan -p udp --dport 53 -j REDIRECT --to-ports 53', up['HN_DNAT'])
+
+            c_mixed = base(rules=[exempt_wan, *global_vpn], unknownDevices='allow')
+            mixed_down = rules(c_mixed, fam, up=[])
+            self.assertIn('-j HN_DNS_GLOBAL', mixed_down['HN_ADMIT'])
+            self.assertIn(f'-s {ip} -j RETURN', mixed_down['HN_DNS_GLOBAL'])
+            self.assertIn('-p udp --dport 53 -j DROP', mixed_down['HN_DNS_GLOBAL'])
+            mixed_up = rules(c_mixed, fam, up=[1])
+            self.assertLess(
+                mixed_up['HN_DNAT'].index(f'-i hnlan -s {ip} -p udp --dport 53 -j REDIRECT --to-ports 53'),
+                mixed_up['HN_DNAT'].index('-i hnlan -p udp --dport 53 -j REDIRECT --to-ports 5301'),
+            )
+            c_mixed['dns']['enforce'] = False
+            mixed_open = rules(c_mixed, fam, up=[1])
+            self.assertLess(
+                mixed_open['HN_DNAT'].index(f'-i hnlan -s {ip} -p udp --dport 53 -j RETURN'),
+                mixed_open['HN_DNAT'].index('-i hnlan -p udp --dport 53 -j REDIRECT --to-ports 5301'),
+            )
 
     def test_accounting_precedes_tproxy(self):
         lan = rules(base(rules=VPN_RULE), up=[1], kind='vless')['HN_LAN']

@@ -92,12 +92,21 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
         rows.append((f'ip saddr != {braces(known4)} ' if known4 else 'meta nfproto ipv4 ') + 'counter drop comment "unknown4"')
     if restricted(c):
         rows.append(f'ip6 saddr != {braces(known6)} counter drop comment "unknown6"')
+    global_dns = dns_tunnel(c, None, up)
     for d in c['devices']:
         for m in matches(d, 'saddr'):
             if d['blocked']:
                 rows.append(m + ' counter drop comment "blocked"')
             elif dns_tunnel(c, d['id'], up) is None:
                 rows.append(m + ' meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
+    if global_dns is None:
+        exempt4 = [d['ipv4'] for d in c['devices'] if not d['blocked'] and dns_tunnel(c, d['id'], up) is False]
+        exempt6 = [d['ipv6'] for d in c['devices'] if d['ipv6'] and not d['blocked'] and dns_tunnel(c, d['id'], up) is False]
+        if not exempt4 and not exempt6:
+            rows.append('meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
+        else:
+            rows.append((f'ip saddr != {braces(exempt4)} ' if exempt4 else 'meta nfproto ipv4 ') + 'meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
+            rows.append((f'ip6 saddr != {braces(exempt6)} ' if exempt6 else 'meta nfproto ipv6 ') + 'meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"')
     for b in c['firewall']['blocks']:
         dest = b['destination']
         for m in matches(devices[b['device']], 'saddr') if b['device'] else ['']:
@@ -168,10 +177,17 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     for f in c['firewall']['forwards']:
         rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
     for d in c['devices']:
+        if d['blocked']:
+            continue
         t = dns_tunnel(c, d['id'], up)
         if t:
             rows += [f'iifname {lans} {m} meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + t}' for m in matches(d, 'saddr')]
-    if c['dns']['enforce']:
+        elif global_dns and t is False:
+            target = 'redirect to :53' if c['dns']['enforce'] else 'return'
+            rows += [f'iifname {lans} {m} meta l4proto {{ tcp, udp }} th dport 53 {target}' for m in matches(d, 'saddr')]
+    if global_dns:
+        rows.append(f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + global_dns}')
+    elif c['dns']['enforce']:
         rows.append(f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 redirect to :53')
     chain('nat_in', 'type nat hook prerouting priority dstnat; policy accept;', rows)
     outside = quoted([w.dev for w in platform.wans] + [f'hnwg{t}' for t in wg])
@@ -188,7 +204,8 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     rows = ['iifname "lo" accept', 'ct state established,related accept', 'ct state invalid drop']
     if xr:
         rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
-    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport {{ 53, {DNS_OUT + 1}-{DNS_OUT + 8} }} accept',
+    rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 accept',
+             f'iifname {lans} ct status dnat meta l4proto {{ tcp, udp }} th dport {DNS_OUT + 1}-{DNS_OUT + 8} accept',
              f'iifname {lans} icmp type echo-request limit rate 20/second accept',
              *(f'iifname "{x.dev}" {p} dport {port} accept' for x in (*platform.zones, *platform.wans) for p, port in x.services),
              'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',
