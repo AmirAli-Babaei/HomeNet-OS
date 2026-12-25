@@ -1,0 +1,523 @@
+"""Packet-level qualification of the core. Every denial has a positive control."""
+import copy
+import datetime
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+
+import hn_core
+from hn_core import Core, cmd
+from hn_lab import DNS, ECHO4, GUEST, GW, ISP, LAN, NET, XRAY_EXIT, Lab
+
+results = []
+W1, W2, W3 = '10.101.1.1', '10.102.1.1', '10.103.1.1'
+A, B, C6, D6 = '10.200.0.10', '10.200.0.11', 'fd42:6:200::10', 'fd42:6:200::11'
+
+
+def device(i, host, **kw):
+    return {'id': i, 'name': f'dev{i}', 'ipv4': f'10.200.0.{host}', 'ipv6': f'fd42:6:200::{host}', 'group': None, 'downKbit': 0, 'upKbit': 0,
+            'dailyBytes': 0, 'monthlyBytes': 0, 'hours': [0, 24], 'blocked': False, **kw}
+
+
+def group(i, **kw):
+    return {'id': i, 'name': f'group{i}', 'downKbit': 0, 'upKbit': 0, 'dailyBytes': 0, 'monthlyBytes': 0, **kw}
+
+
+def rule(dev, action, wan=None, tunnels=(), protocol=None, port=None):
+    return {'device': dev, 'action': action, 'wan': wan, 'tunnels': list(tunnels), 'protocol': protocol, 'port': port}
+
+
+class Bench:
+    def __init__(self, core, lab):
+        self.core, self.lab, self.base = core, lab, copy.deepcopy(core.config)
+
+    def set(self, **changes):
+        c = copy.deepcopy(self.base)
+        for k, v in changes.items():
+            c[k] = {**c[k], **v} if isinstance(c[k], dict) else v
+        self.core.apply(c, self.core.revision)
+        return c
+
+    def until(self, condition, seconds=20):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.core.tick()
+            if condition():
+                return True
+            time.sleep(.4)
+        return False
+
+
+def check(name):
+    def wrap(fn):
+        wrap.tests.append((name, fn))
+        return fn
+    wrap.tests = check.tests
+    return wrap
+
+
+check.tests = []
+
+
+@check('routing_and_failover')
+def _(b):
+    c, l = b.core, b.lab
+    assert b.until(lambda: c.alive == [1, 2, 3]), c.rtt
+    b.set(devices=[device(1, 10), device(2, 11)], rules=[rule(2, 'forced', 2)])
+    out = {'v4': l.ask(), 'v6': l.ask(C6), 'forced': l.ask(B), 'forced6': l.ask(D6)}
+    assert out == {'v4': W1, 'v6': 'fd42:6:1::1', 'forced': W2, 'forced6': 'fd42:6:2::1'}, out
+    l.outage(1, True)
+    start = time.monotonic()
+    assert b.until(lambda: c.alive == [2, 3])
+    out['detectSeconds'] = round(time.monotonic() - start, 1)
+    assert l.ask() == W2 and l.ask(C6) == 'fd42:6:2::1'
+    l.outage(2, True)
+    assert b.until(lambda: c.alive == [3]) and l.ask() == W3 and l.ask(B) is None and l.ask(D6) is None
+    l.outage(3, True)
+    assert b.until(lambda: c.alive == []) and l.ask() is None
+    for i in (1, 2, 3):
+        l.outage(i, False)
+    assert b.until(lambda: c.alive == [1, 2, 3]) and l.ask() == W1 and l.ask(B) == W2
+    return out
+
+
+@check('established_connection_leaves_dead_wan')
+def _(b):
+    b.set()
+    code = ("import socket,sys\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('10.200.0.10',45000));s.connect(('198.18.9.10',46000));s.settimeout(1.5)\n"
+            "for line in sys.stdin:\n s.send(b'x')\n try:print(s.recv(99).decode(),flush=True)\n except TimeoutError:print('TIMEOUT',flush=True)\n")
+    p = b.lab.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def ask():
+        p.stdin.write('\n')
+        p.stdin.flush()
+        return p.stdout.readline().strip()
+    seen = [ask(), ask()]
+    b.lab.outage(1, True)
+    seen.append(ask())
+    assert b.until(lambda: b.core.alive == [2, 3])
+    seen.append(ask())
+    b.lab.outage(1, False)
+    hn_core.stop(p)
+    assert b.until(lambda: b.core.alive == [1, 2, 3])
+    assert seen == [W1, W1, 'TIMEOUT', W2], seen
+    return seen
+
+
+@check('weighted_and_latency')
+def _(b):
+    b.set(wan={'mode': 'weighted', 'weights': [2, 1, 1]})
+    counts = {}
+    for _i in range(48):
+        a = b.lab.ask()
+        counts[a] = counts.get(a, 0) + 1
+    assert set(counts) == {W1, W2, W3} and counts[W1] > 12, counts
+    b.lab.netem(1, 'netem', 'delay', '40ms')
+    b.lab.netem(2, 'netem', 'delay', '20ms')
+    try:
+        b.set(wan={'mode': 'latency'})
+        assert b.until(lambda: b.core.alive and b.core.alive[0] == 3) and b.lab.ask() == W3
+    finally:
+        for i in (1, 2):
+            b.lab.netem(i)
+    return {'distribution': counts, 'rtt': b.core.latency.rtt}
+
+
+@check('transaction_rollback')
+def _(b):
+    c, l = b.core, b.lab
+    b.set()
+    rev, bad = c.revision, copy.deepcopy(b.base)
+    bad['wan']['enabled'] = [False, True, True]
+    seen = {}
+
+    def fault():
+        seen['during'] = l.ask()
+        raise RuntimeError('LAB_FAULT')
+    try:
+        c.apply(bad, rev, fault=fault)
+        raise AssertionError('accepted')
+    except RuntimeError as e:
+        assert str(e) == 'LAB_FAULT'
+    assert seen['during'] == W2 and c.revision == rev and l.ask() == W1, seen
+    c.apply(bad, rev, confirm_seconds=2)
+    assert l.ask() == W2
+    disk = json.loads((c.state / 'core.json').read_text())
+    assert disk['revision'] == rev
+    time.sleep(2.1)
+    c.tick()
+    assert l.ask() == W1 and c.config['wan']['enabled'] == [True, True, True]
+    c.apply(bad, c.revision, confirm_seconds=30)
+    c.confirm(c.revision)
+    assert json.loads((c.state / 'core.json').read_text())['config']['wan']['enabled'][0] is False
+    c.restore(c.history[-1]['revision'], c.revision)
+    assert l.ask() == W1
+    return 'fault, unconfirmed change and history restore all return to the old path'
+
+
+@check('firewall_and_zones')
+def _(b):
+    c, l = b.core, b.lab
+    l.spawn(LAN, 'python3', '-u', '-c', __import__('hn_lab').ECHO, A)
+    time.sleep(.4)
+    fw = {'blocks': [{'device': 1, 'protocol': 'udp', 'port': 46000, 'destination': None}], 'forwards': []}
+    b.set(devices=[device(1, 10), device(2, 11)], firewall=fw)
+    assert l.ask() is None and l.ask(C6) is None and l.ask(kind='tcp') == W1 and l.ask(B) == W1
+    b.set(devices=[device(1, 10), device(2, 11, blocked=True)])
+    assert l.ask(B) is None and l.ask(D6) is None and l.lookup(src=B) is None and l.ask() == W1
+    b.set(devices=[device(1, 10)], unknownDevices='block')
+    assert l.ask(B) is None and l.ask(D6) is None and l.ask() == W1
+    b.set()
+    guest = {'internet': l.ask('10.200.1.10', ns=GUEST), 'lan': l.ask('10.200.1.10', A, ns=GUEST)}
+    assert guest == {'internet': W1, 'lan': None} and l.ask(B, A) == B, guest
+    cmd('ip', 'address', 'add', '10.200.1.77/32', 'dev', 'hncli', ns=LAN)
+    spoof = l.ask('10.200.1.77')
+    cmd('ip', 'address', 'del', '10.200.1.77/32', 'dev', 'hncli', ns=LAN)
+    assert spoof is None
+    inbound = lambda: l.ask('198.18.1.2', W1, 'tcp', 8080, ns=NET)
+    assert inbound() is None
+    b.set(devices=[device(1, 10)], firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 1, 'toPort': 46000}]})
+    assert inbound() == '198.18.1.2' and l.ask('198.18.1.2', W1, 'tcp', 8081, ns=NET) is None
+    return guest
+
+
+@check('dns')
+def _(b):
+    c, l = b.core, b.lab
+    b.set()
+    assert l.lookup() == ECHO4 and l.lookup('ads.lab') == '198.18.9.66'
+    b.set(dns={'blocked': ['ads.lab']})
+    out = {'blocked': l.lookup('ads.lab'), 'sub': l.lookup('x.ads.lab'), 'other': l.lookup(), 'hardcoded': l.lookup('ads.lab', server=DNS), 'v6': l.lookup('ads.lab', C6, 'fd42:6:200::1')}
+    assert out == {'blocked': 'RCODE3', 'sub': 'RCODE3', 'other': ECHO4, 'hardcoded': 'RCODE3', 'v6': 'RCODE3'}, out
+    b.lab.outage(1, True)
+    assert b.until(lambda: c.uplink == 2) and l.lookup('fresh1.gateway.lab') == ECHO4
+    b.lab.outage(1, False)
+    assert b.until(lambda: c.uplink == 1)
+    c.dns[0].kill()
+    c.dns[0].wait()
+    c.tick()
+    time.sleep(.4)
+    assert l.lookup('fresh2.gateway.lab') == ECHO4
+    return out
+
+
+@check('qos_device_group_both_directions')
+def _(b):
+    l, out = b.lab, {}
+    b.set()
+    out['baseline'] = l.iperf(seconds=1)
+    b.set(groups=[group(1, downKbit=6000)], devices=[device(1, 10, downKbit=2000, upKbit=1000, group=1), device(2, 11, group=1)])
+    out['down1'] = l.iperf()
+    out['up1'] = l.iperf(down=False, seconds=8)
+    both = [subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', s, '-p', p, '-t', '4', '-R', '-J'], stdout=subprocess.PIPE, text=True) for s, p in ((A, '5201'), (B, '5202'))]
+    rates = [json.loads(p.communicate(timeout=20)[0])['end']['sum_received']['bits_per_second'] / 1000 for p in both]
+    out['together'] = rates
+    l.spawn(NET, 'iperf3', '-s', '-B', 'fd42:6:9::10', '-p', '5203')
+    time.sleep(.3)
+    r = json.loads(cmd('iperf3', '-c', 'fd42:6:9::10', '-B', C6, '-p', 5203, '-t', 3, '-R', '-J', ns=LAN, timeout=20))
+    out['down1v6'] = r['end']['sum_received']['bits_per_second'] / 1000
+    assert out['baseline'] > 50000 and 1500 < out['down1'] < 2100 and 700 < out['up1'] < 1100 and 1500 < out['down1v6'] < 2100, out
+    assert 4800 < sum(rates) < 6300 and rates[0] < 2100 and rates[1] > 3000, out
+    return out
+
+
+@check('quota_accounting_schedule')
+def _(b):
+    c, l = b.core, b.lab
+    # Real wall clock may be near midnight: pin the hour, keep it advancing by hand.
+    now = [datetime.datetime(2026, 12, 20, 8, 0, tzinfo=datetime.timezone.utc)]
+    real, c.clock = c.clock, lambda: now[0]
+    try:
+        b.set(devices=[device(1, 10, dailyBytes=300000), device(2, 11)])
+        c.tick()
+        before = c.usage('d1', 'day')
+        l.iperf(seconds=1, extra=('-n', '100K', '-l', '10K'))
+        c.account()
+        counted = c.usage('d1', 'day') - before
+        assert 100000 < counted < 130000, counted
+        used = c.usage('d2', 'day')
+        assert l.ask() and l.ask(B)
+        burst = lambda: cmd('iperf3', '-c', ECHO4, '-B', A, '-p', 5201, '-n', '1M', '-R', '--connect-timeout', 1000, '--rcv-timeout', 1500, '-J', ns=LAN, check=False, timeout=30)
+        burst()
+        assert l.ask() is None and l.ask(C6) is None and l.ask(B) == W1
+        c.account()
+        total = c.usage('d1', 'day')
+        # The kernel stops at the limit. It never overshoots; it can stop up to one
+        # aggregated (GSO, 64 KiB) packet early because a packet is never split.
+        assert 300000 - 66000 < total <= 300000, total
+        # Reinstalling the rules must grant only the true remainder, not a fresh quota.
+        c.install(c.config)
+        for _i in range(3):
+            burst()
+        c.account()
+        assert total <= c.usage('d1', 'day') <= 300000, c.usage('d1', 'day')
+        now[0] += datetime.timedelta(days=1)
+        c.tick()
+        assert l.ask() == W1
+        b.set(groups=[group(1, monthlyBytes=1)], devices=[device(1, 10, group=1), device(2, 11, group=1)])
+        l.ask()
+        assert l.ask() is None and l.ask(B) is None
+        # 08:00 UTC is 11:30 in Tehran.
+        b.set(devices=[device(1, 10, hours=[22, 7]), device(2, 11, hours=[11, 12])])
+        assert c.periods()[2] == 11 and l.ask() is None and l.ask(B) == W1
+        now[0] += datetime.timedelta(hours=11)
+        c.tick()
+        assert c.periods()[2] == 22 and l.ask() == W1 and l.ask(B) is None
+        assert c.usage('d2', 'day') >= 0 and used >= 0
+        return {'countedFor100K': counted, 'totalAtLimit300000': total}
+    finally:
+        c.clock = real
+        c.install(c.config)
+        l.speed_servers()
+
+
+def capture(ns, dev, expression):
+    p = subprocess.Popen(['ip', 'netns', 'exec', ns, 'tcpdump', '-nn', '-l', '-i', dev, *expression.split()], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    time.sleep(.6)
+    return p
+
+
+def captured(p):
+    time.sleep(.4)
+    p.terminate()
+    return [x for x in p.communicate(timeout=5)[0].splitlines() if x]
+
+
+@check('vpn_wireguard')
+def _(b):
+    c, l = b.core, b.lab
+    for i in (1, 2):
+        c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+    tun = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}, {'id': 2, 'enabled': True, 'bond': False}]}
+    cfg = dict(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[1, 2])])
+    c_ = b.set(**cfg)
+    assert l.ask() is None, 'traffic before the tunnel is proven must be denied'
+    assert b.until(lambda: c.up == [1, 2]), c.rtt
+    out = {'v4': l.ask(), 'v6': l.ask(C6), 'tcp': l.ask(kind='tcp'), 'other': l.ask(B)}
+    assert out == {'v4': '10.250.1.2', 'v6': 'fd42:6:251::2', 'tcp': '10.250.1.2', 'other': W1}, out
+    l.dnslog.write_text('')
+    assert l.lookup('leak.gateway.lab') == ECHO4 and l.lookup('leak6.gateway.lab', C6, 'fd42:6:200::1') == ECHO4 and l.lookup('plain.gateway.lab', B) == ECHO4
+    log = l.dnslog.read_text()
+    assert 'leak.gateway.lab from 10.250.1.2' in log and 'leak6.gateway.lab from 10.250.1.2' in log and f'plain.gateway.lab from {W1}' in log, log
+    # Unlisted IPv6 source of the same machine must not bypass the policy.
+    assert l.ask('fd42:6:200::50') is None
+    # Server 1 dies: fail over to tunnel 2; nothing may appear in clear text.
+    sniff = [capture(GW, f'hnw{i}', f'host {ECHO4} or host fd42:6:9::10') for i in (1, 2, 3)]
+    cmd('ip', 'link', 'set', 'hnsw1', 'down', ns=NET)
+    assert b.until(lambda: c.up == [2]) and l.ask() == '10.250.2.2'
+    cmd('ip', 'link', 'set', 'hnsw2', 'down', ns=NET)
+    assert b.until(lambda: c.up == [])
+    dead = {'v4': l.ask(), 'v6': l.ask(C6), 'dns': l.lookup('dead.gateway.lab'), 'hardcodedDns': l.lookup('dead.gateway.lab', server=DNS)}
+    leaks = sum((captured(p) for p in sniff), [])
+    assert not any(dead.values()) and not leaks, (dead, leaks[:3])
+    control = capture(GW, 'hnw1', f'host {ECHO4}')
+    assert l.ask(B) == W1 and captured(control), 'capture positive control'
+    for i in (1, 2):
+        cmd('ip', 'link', 'set', f'hnsw{i}', 'up', ns=NET)
+    assert b.until(lambda: c.up == [1, 2], 40) and l.ask() == '10.250.1.2'
+    # The WAN under the tunnel fails: the tunnel moves, the policy stays.
+    l.outage(1, True)
+    start = time.monotonic()
+    assert b.until(lambda: c.uplink == 2, 10) and b.until(lambda: l.ask() == '10.250.1.2', 40)
+    out['secondsToRecoverAfterWanLoss'] = round(time.monotonic() - start, 1)
+    assert b.until(lambda: 1 in c.up, 40)
+    l.outage(1, False)
+    assert b.until(lambda: c.uplink == 1 and c.up == [1, 2], 40)
+    state = json.dumps(c.status()) + (c.state / 'core.json').read_text()
+    for p in c.profiles.values():
+        assert p['privateKey'] not in state and p['presharedKey'] not in state
+    assert (c.state / 'profiles.json').stat().st_mode & 0o777 == 0o600
+    return {**out, 'cleartextPacketsDuringOutage': 0}
+
+
+@check('vpn_xray')
+def _(b):
+    c, l, out = b.core, b.lab, {}
+    for i, transport in ((3, 'raw'), (4, 'xhttp')):
+        c.profile_import(i, transport, l.xray(i, transport), [DNS])
+    time.sleep(1)
+    tun = {'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in (3, 4)]}
+    for first, second in ((3, 4), (4, 3)):
+        b.set(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[first, second])])
+        assert b.until(lambda: c.up == [3, 4], 20), c.rtt
+        got = {'tcp': l.ask(kind='tcp'), 'udp': l.ask(), 'other': l.ask(B)}
+        assert got == {'tcp': XRAY_EXIT, 'udp': XRAY_EXIT, 'other': W1}, got
+        out[c.profiles[first]['transport']] = got
+    l.dnslog.write_text('')
+    assert l.lookup('xr.gateway.lab') == ECHO4 and f'xr.gateway.lab from {XRAY_EXIT}' in l.dnslog.read_text()
+    before = c.usage('d1', 'day')
+    out['mbps'] = round(l.iperf(seconds=2) / 1000)
+    c.account()
+    assert c.usage('d1', 'day') - before > out['mbps'] * 200000, 'proxied traffic must be accounted'
+    old = c.tunnels[4]['process']
+    old.kill()
+    old.wait()
+    b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[4])])
+    assert b.until(lambda: 4 in c.up, 30) and l.ask(kind='tcp') == XRAY_EXIT and c.tunnels[4]['process'] is not old
+    return out
+
+
+@check('bonding_mptcp')
+def _(b):
+    c, l, out = b.core, b.lab, {}
+    rates = (4, 6, 8)
+    for i, r in enumerate(rates, 1):
+        l.netem(i, 'tbf', 'rate', f'{r}mbit', 'burst', '16kb', 'latency', '100ms')
+    try:
+        out['singleKbit'] = []
+        for i in (1, 2, 3):
+            b.set(devices=[device(1, 10)], rules=[rule(1, 'forced', i)])
+            out['singleKbit'].append(round(l.iperf()))
+        tun = {'tunnels': [{'id': 3, 'enabled': True, 'bond': True}]}
+        b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[3])])
+        assert b.until(lambda: c.up == [3], 30)
+        for name, down in (('bondedDownKbit', True), ('bondedUpKbit', False)):
+            out[name] = round(l.iperf(seconds=6, down=down))
+            assert out[name] > max(out['singleKbit']) * 1.4, out
+        # One path dies while a single TCP connection is transferring.
+        p = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', '5201', '-t', '14', '-i', '1', '-R', '-J'], stdout=subprocess.PIPE, text=True)
+        time.sleep(4)
+        l.outage(3, True)
+        b.until(lambda: p.poll() is not None, 30)
+        r = json.loads(p.communicate(timeout=5)[0])
+        assert 'error' not in r, r.get('error')
+        per = [round(x['sum']['bits_per_second'] / 1000) for x in r['intervals']]
+        out['sameConnectionKbitPerSecond'] = per
+        assert len(r['intervals'][0]['streams']) == 1 and sum(per[-4:]) / 4 > 4000, out
+    finally:
+        for i in (1, 2, 3):
+            l.netem(i)
+        l.outage(3, False)
+    assert b.until(lambda: c.alive == [1, 2, 3])
+    return out
+
+
+@check('vpn_xray_survives_wan_loss')
+def _(b):
+    c, l, out = b.core, b.lab, {}
+    if 3 not in c.profiles:
+        c.profile_import(3, 'raw', l.xray(3, 'raw'), [DNS])
+        time.sleep(1)
+    for bond in (False, True):
+        b.set(devices=[device(1, 10)], vpn={'tunnels': [{'id': 3, 'enabled': True, 'bond': bond}]}, rules=[rule(1, 'vpn', tunnels=[3])])
+        assert b.until(lambda: c.up == [3], 30)
+        for step, wan, broken in (('lost', 2, True), ('returned', 1, False)):
+            l.outage(1, broken)
+            start = time.monotonic()
+            assert b.until(lambda: c.uplink == wan and l.ask(kind='tcp') == XRAY_EXIT, 40), (bond, step, c.up, c.rtt)
+            out[f'{"bonded" if bond else "single"}_{step}_seconds'] = round(time.monotonic() - start, 1)
+        for _i in range(6):
+            c.tick()
+            time.sleep(.5)
+            assert l.ask(kind='tcp') == XRAY_EXIT, (bond, c.up, c.rtt)
+    return out
+
+
+@check('policy_change_cuts_established_flow')
+def _(b):
+    c, l = b.core, b.lab
+    b.set(devices=[device(1, 10)])
+    code = ("import socket,sys\ns=socket.create_connection(('198.18.9.10',46000),3,('10.200.0.10',0));s.settimeout(1.5)\n"
+            "for line in sys.stdin:\n try:s.send(b'x');print(s.recv(99).decode() or 'CLOSED',flush=True)\n except OSError as e:print('CUT',flush=True)\n")
+    p = l.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def ask():
+        p.stdin.write('\n')
+        p.stdin.flush()
+        return p.stdout.readline().strip()
+    first = ask()
+    sniff = capture(NET, 'hnx1', f'host {ECHO4} and tcp port 46000')
+    b.set(devices=[device(1, 10)], vpn={'tunnels': [{'id': 1, 'enabled': False, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+    after = ask()
+    leaked = captured(sniff)
+    hn_core.stop(p)
+    assert first == W1 and after == 'CUT' and not leaked, (first, after, leaked[:2])
+    return [first, after]
+
+
+@check('restart_recovery')
+def _(b):
+    c, l = b.core, b.lab
+    cfg = dict(devices=[device(1, 10, dailyBytes=10 ** 9)], vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+    b.set(**cfg)
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2'
+    c.account()
+    rev, used = c.revision, c.usage('d1', 'day')
+    c.close()
+    reset(l)
+    b.core = c = Core(state=c.state)
+    c.start()
+    assert c.revision == rev and c.usage('d1', 'day') >= used > 0, (c.revision, rev, used)
+    assert l.ask() is None, 'no traffic before the tunnel is proven again'
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2'
+    return {'revision': rev, 'dayBytes': used}
+
+
+def reset(lab):
+    """Return the gateway namespace to its pre-core state, as after a reboot."""
+    cmd('nft', 'flush', 'ruleset', ns=GW)
+    cmd('conntrack', '-F', ns=GW, check=False)
+    for ifb in ('hnifbd', 'hnifbu'):
+        cmd('ip', 'link', 'del', ifb, ns=GW, check=False)
+    for z in lab_platform().zones:
+        cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', ns=GW, check=False)
+    for fam in ('-4', '-6'):
+        for pref in (50, 60, 70, 80):
+            while cmd('ip', fam, 'rule', 'del', 'pref', pref, ns=GW, check=False).returncode == 0:
+                pass
+        for table in (101, 102, 103):
+            cmd('ip', fam, 'route', 'flush', 'table', table, ns=GW, check=False)
+    cmd('ip', 'mptcp', 'endpoint', 'flush', ns=GW, check=False)
+
+
+def lab_platform():
+    from hn_platform import LAB
+    return LAB
+
+
+def main():
+    only = set(sys.argv[1:])
+    lab, state = Lab(), Path(tempfile.mkdtemp(prefix='hn-qualify-', dir='/run'))
+    bench = None
+    try:
+        lab.start()
+        core = Core(state=state)
+        core.start()
+        bench = Bench(core, lab)
+        assert bench.until(lambda: core.alive == [1, 2, 3]), core.rtt
+        for name, fn in check.tests:
+            if only and name not in only:
+                continue
+            start = time.monotonic()
+            try:
+                row = {'name': name, 'status': 'PASS', 'evidence': fn(bench)}
+            except Exception as e:
+                tb = traceback.extract_tb(e.__traceback__)
+                at = [f'{Path(f.filename).name}:{f.lineno} {f.line}' for f in tb if 'gateway' in f.filename][:4]
+                row = {'name': name, 'status': 'FAIL', 'error': f'{type(e).__name__}: {str(e)[:900]}', 'at': at,
+                       'events': bench.core.events[-5:],
+                       'logs': {str(f): f.read_text(errors='replace')[-700:] for d in ('/run/hn-core', '/run/hn-lab') for f in Path(d).glob('xray*.log')}}
+                for i in (1, 2, 3):
+                    lab.outage(i, False)
+                    lab.netem(i)
+            row['seconds'] = round(time.monotonic() - start, 1)
+            results.append(row)
+            print('HN_TEST', json.dumps(row), flush=True)
+    finally:
+        if bench:
+            bench.core.close()
+        lab.close()
+        shutil.rmtree(state, ignore_errors=True)
+        left = cmd('ip', 'netns', 'list').strip()
+        print('HN_CLEANUP', left or 'EMPTY', flush=True)
+    failed = [r['name'] for r in results if r['status'] != 'PASS']
+    print('HN_RESULT', json.dumps({'passed': len(results) - len(failed), 'failed': failed}), flush=True)
+
+
+if __name__ == '__main__':
+    main()

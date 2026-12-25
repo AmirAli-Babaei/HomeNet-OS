@@ -1,0 +1,502 @@
+"""HomeNet gateway core: one transactional controller for routing, VPN, DNS,
+firewall, QoS and accounting inside a single network namespace."""
+import copy
+import datetime
+import json
+import os
+from pathlib import Path
+import pwd
+import subprocess
+import time
+import uuid
+
+import hn_config
+import hn_health
+import hn_render
+import hn_vpn
+from hn_platform import LAB
+
+HERE = Path(__file__).resolve().parent
+RUN = Path('/run/hn-core')
+FLUSH_ON = ('groups', 'devices', 'unknownDevices', 'rules', 'vpn', 'firewall', 'dns')
+
+
+def cmd(*args, ns=None, input=None, check=True, timeout=15):
+    argv = (['ip', 'netns', 'exec', ns] if ns else []) + [str(a) for a in args]
+    p = subprocess.run(argv, input=input, text=True, capture_output=True, timeout=timeout)
+    if check and p.returncode:
+        raise RuntimeError(f'{" ".join(argv[:8])}: {p.stderr.strip()[:400]}')
+    return p.stdout if check else p
+
+
+def atomic(file, data, mode=0o600):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = file.with_name(f'.{file.name}.{uuid.uuid4().hex}')
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+        with os.fdopen(fd, 'w') as f:
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, file)
+        fd = os.open(file.parent, os.O_DIRECTORY)
+        os.fsync(fd)
+        os.close(fd)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def stop(process):
+    if process and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+class Core:
+    SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
+
+    def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
+        self.p, self.ns, self.state = platform, platform.ns, state
+        self.clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
+        self.config = hn_config.validate(hn_config.DEFAULT, platform)
+        self.revision, self.history, self.days, self.months = 0, [], {}, {}
+        self.profiles, self.events, self.pending = {}, [], None
+        self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
+        self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
+        self.latency, self.rtt = hn_health.LatencyOrder(), {}
+        self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
+        self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
+        self.load()
+
+    # -- persistence ------------------------------------------------------
+    def load(self):
+        file = self.state / 'profiles.json'
+        if file.exists():
+            self.profiles = {int(k): v for k, v in json.loads(file.read_text()).items()}
+        file = self.state / 'core.json'
+        if file.exists():
+            s = json.loads(file.read_text())
+            self.config = hn_config.validate(s['config'], self.p, self.profiles)
+            self.revision, self.history, self.days, self.months = s['revision'], s['history'], s['days'], s['months']
+            return
+        legacy = self.state / 'operational.json'
+        if legacy.exists():
+            s = json.loads(legacy.read_text())
+            self.config = hn_config.validate(hn_config.migrate(s['config']), self.p, self.profiles)
+            self.revision = s['revision']
+            self.event('MIGRATED_FROM_PHASE6B')
+
+    def save(self):
+        # While a change awaits confirmation the disk keeps the previous one,
+        # so a crash or power cut also ends in the known-good configuration.
+        config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
+        atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
+                                         'days': self.days, 'months': self.months})
+        self.dirty, self.saved_at = 0, time.monotonic()
+
+    def event(self, name, **detail):
+        self.events = (self.events + [{'at': self.clock().isoformat(timespec='seconds'), 'event': name, **detail}])[-100:]
+
+    # -- time and accounting ---------------------------------------------
+    def local(self):
+        return self.clock() + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
+
+    def periods(self):
+        now = self.local()
+        return now.date().isoformat(), now.strftime('%Y-%m'), now.hour
+
+    def usage(self, entity, period):
+        day, month, _ = self.periods()
+        return sum((self.days.get(day, {}) if period == 'day' else self.months.get(month, {})).get(entity, [0, 0]))
+
+    def account(self):
+        if not self.installed:
+            return
+        # Read-and-zero is atomic per counter, so nothing is counted twice.
+        rows = json.loads(cmd('nft', '-j', 'reset', 'counters', 'table', 'inet', 'hn_core', ns=self.ns))['nftables']
+        # Attribute to the period the counters were installed for.
+        day, month = self.installed_period
+        for row in (r['counter'] for r in rows if 'counter' in r):
+            if row['bytes']:
+                entity, direction = row['name'].rsplit('_', 1)
+                for bucket in (self.days.setdefault(day, {}), self.months.setdefault(month, {})):
+                    bucket.setdefault(entity, [0, 0])[direction == 'down'] += row['bytes']
+                self.dirty += row['bytes']
+        self.days = dict(sorted(self.days.items())[-62:])
+        self.months = dict(sorted(self.months.items())[-24:])
+
+    # -- static plumbing --------------------------------------------------
+    def start(self):
+        RUN.mkdir(mode=0o711, exist_ok=True)
+        RUN.chmod(0o711)
+        resolv = Path('/etc/netns') / self.ns / 'resolv.conf'
+        resolv.parent.mkdir(parents=True, exist_ok=True)
+        resolv.write_text('nameserver 127.0.0.1\noptions timeout:1 attempts:2\n')
+        n = self.ns
+        # src_valid_mark must stay 0: with TPROXY marks the client's address would be
+        # looked up in the tunnel's "local default" table and dropped as a martian.
+        cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
+            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', 'net.mptcp.enabled=1', ns=n)
+        for w in self.p.wans:
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=n)
+        for z in self.p.zones:
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
+        for ifb in ('hnifbd', 'hnifbu'):
+            cmd('ip', 'link', 'add', ifb, 'type', 'ifb', ns=n)
+            cmd('ip', 'link', 'set', ifb, 'up', ns=n)
+        for i, w in enumerate(self.p.wans, 1):
+            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+                table = 100 + i
+                for z in self.p.zones:
+                    cmd('ip', fam, 'route', 'add', z.net4 if fam == '-4' else z.net6, 'dev', z.dev, 'table', table, ns=n)
+                cmd('ip', fam, 'route', 'add', 'default', 'via', via, 'dev', w.dev, 'table', table, ns=n)
+                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
+                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=n)
+                cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=n)
+                cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', i, 'lookup', table, ns=n)
+        cmd('ip', 'mptcp', 'limits', 'set', 'subflows', 8, 'add_addr_accepted', 8, ns=n)
+        self.probe = subprocess.Popen(['ip', 'netns', 'exec', n, 'python3', '-u', str(HERE / 'hn_probe.py')],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        # Default-deny is in place before any path is considered usable.
+        self.install(self.config)
+        self.activate(self.config)
+        self.event('SERVICE_READY')
+        self.save()
+
+    # -- tunnels ----------------------------------------------------------
+    def tunnel_start(self, t):
+        tid, p, n = t['id'], self.profiles[t['id']], self.ns
+        table, mark = 100 + hn_render.VPN + tid, hn_render.VPN + tid
+        run = {'spec': (json.dumps(p, sort_keys=True), t['bond']), 'type': p['type'], 'process': None, 'log': None}
+        self.tunnels[tid] = run
+        if p['type'] == 'wireguard':
+            dev = f'hnwg{tid}'
+            cmd('ip', 'link', 'add', dev, 'type', 'wireguard', ns=n)
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{dev}.rp_filter=0', ns=n)
+            for a in p['addresses']:
+                if ':' not in a or p['ipv6']:
+                    cmd('ip', 'address', 'add', a, 'dev', dev, *(['nodad'] if ':' in a else []), ns=n)
+            cmd('ip', 'link', 'set', dev, 'mtu', p['mtu'], 'up', ns=n)
+            self.wireguard(tid)
+            for fam in ('-4', '-6'):
+                if fam == '-4' or p['ipv6']:
+                    cmd('ip', fam, 'route', 'add', 'default', 'dev', dev, 'table', table, ns=n)
+                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
+                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', dev, 'lookup', table, ns=n)
+        else:
+            for fam in ('-4', '-6'):
+                cmd('ip', fam, 'route', 'add', 'local', 'default', 'dev', 'lo', 'table', table, ns=n)
+            user = pwd.getpwnam('hnxray')
+            file = RUN / f'xray{tid}.json'
+            file.unlink(missing_ok=True)
+            fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, 'w') as f:
+                json.dump(hn_vpn.xray_config(tid, p, t['bond']), f)
+            os.chown(file, user.pw_uid, user.pw_gid)
+            self.xray(tid)
+        for fam in ('-4', '-6'):
+            cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', mark, 'lookup', table, ns=n)
+        self.dns_start(tid)
+        self.tunnel_health[tid] = hn_health.Hysteresis()
+
+    def xray(self, tid):
+        caps = '+net_admin,+net_raw,+net_bind_service'
+        with (RUN / f'xray{tid}.log').open('w') as log:
+            self.tunnels[tid]['process'] = subprocess.Popen(
+                ['ip', 'netns', 'exec', self.ns, 'setpriv', '--reuid', 'hnxray', '--regid', 'hnxray', '--clear-groups', '--no-new-privs',
+                 '--inh-caps', caps, '--ambient-caps', caps, str(HERE / 'xray'), 'run', '-config', str(RUN / f'xray{tid}.json')], stdout=log, stderr=log)
+
+    def wireguard(self, tid):
+        """(Re)configure the peer; re-resolves the endpoint and follows the uplink."""
+        p, args = self.profiles[tid], []
+        files = {'private-key': p['privateKey'], 'preshared-key': p['presharedKey']}
+        paths = {}
+        try:
+            for k, v in files.items():
+                if v:
+                    paths[k] = RUN / f'{uuid.uuid4().hex}.wg'
+                    with os.fdopen(os.open(paths[k], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
+                        f.write(v)
+            if 'preshared-key' in paths:
+                args = ['preshared-key', paths['preshared-key']]
+            base = ['wg', 'set', f'hnwg{tid}', 'private-key', paths['private-key'], 'fwmark', self.uplink or 0, 'peer', p['publicKey'], *args,
+                    'persistent-keepalive', p['keepalive'], 'allowed-ips', '0.0.0.0/0,::/0' if p['ipv6'] else '0.0.0.0/0']
+            cmd(*base, ns=self.ns)
+            if self.uplink:
+                endpoint = f'[{p["host"]}]:{p["port"]}' if ':' in p['host'] else f'{p["host"]}:{p["port"]}'
+                # WG retries DNS for long; bound it. A later tick tries again.
+                r = subprocess.run(['ip', 'netns', 'exec', self.ns, 'timeout', '3', 'wg', 'set', f'hnwg{tid}', 'peer', p['publicKey'], 'endpoint', endpoint],
+                                   capture_output=True, env={**os.environ, 'WG_ENDPOINT_RESOLUTION_RETRIES': '1'})
+                self.tunnels[tid]['endpoint'] = r.returncode == 0
+        finally:
+            for f in paths.values():
+                f.unlink(missing_ok=True)
+
+    def tunnel_stop(self, tid):
+        run = self.tunnels.pop(tid)
+        stop(run['process'])
+        stop(self.dns.pop(tid, None))
+        table = 100 + hn_render.VPN + tid
+        for fam in ('-4', '-6'):
+            cmd('ip', fam, 'rule', 'del', 'pref', 70, 'fwmark', hn_render.VPN + tid, ns=self.ns, check=False)
+            cmd('ip', fam, 'rule', 'del', 'pref', 50, 'lookup', table, ns=self.ns, check=False)
+            cmd('ip', fam, 'route', 'flush', 'table', table, ns=self.ns, check=False)
+        if run['type'] == 'wireguard':
+            cmd('ip', 'link', 'del', f'hnwg{tid}', ns=self.ns, check=False)
+        for suffix in ('json', 'log'):
+            (RUN / f'xray{tid}.{suffix}').unlink(missing_ok=True)
+        self.tunnel_health.pop(tid, None)
+
+    # -- DNS --------------------------------------------------------------
+    def dns_start(self, tid=0):
+        stop(self.dns.get(tid))
+        listen = [z.gw4 for z in self.p.zones] + [z.gw6 for z in self.p.zones] + (['127.0.0.1'] if not tid else [])
+        lines = ['no-resolv', 'no-hosts', 'bind-interfaces', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
+                 f'pid-file={RUN}/dns{tid}.pid', *(f'listen-address={a}' for a in listen), *(f'address=/{d}/' for d in self.active['dns']['blocked'])]
+        if not tid:
+            lines += [f'server={u}' for u in self.active['dns']['upstreams']]
+        elif self.profiles[tid]['type'] == 'wireguard':
+            lines += [f'server={u}@hnwg{tid}' for u in self.profiles[tid]['dns']]
+        else:
+            lines.append(f'server=127.0.0.1#{hn_vpn.DNS_IN + tid}')
+        file = RUN / f'dns{tid}.conf'
+        file.write_text('\n'.join(lines) + '\n')
+        self.dns[tid] = subprocess.Popen(['ip', 'netns', 'exec', self.ns, 'dnsmasq', '--keep-in-foreground', f'--conf-file={file}'],
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # -- dataplane --------------------------------------------------------
+    def order(self, config):
+        healthy = [i for i in config['wan']['order'] if config['wan']['enabled'][i - 1] and self.wan_health[i - 1].ok]
+        return self.latency.order(healthy) if config['wan']['mode'] == 'latency' else healthy
+
+    def install(self, config):
+        self.account()
+        day, month, hour = self.periods()
+        up = [t['id'] for t in config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnels and self.tunnel_health[t['id']].ok]
+        alive = self.order(config)
+        text = hn_render.nft(config, alive, up, self.profiles, self.usage, hour, self.p)
+        cmd('nft', '-f', '-', ns=self.ns, input=text)
+        self.installed, self.installed_period = (alive, up, hour, day), (day, month)
+        lost = [i for i in self.alive if i not in alive] + [hn_render.VPN + t for t in self.up if t not in up]
+        # A connection is pinned to its path; when the path is gone, let it start over.
+        for mark in lost:
+            cmd('conntrack', '-D', '--mark', mark, ns=self.ns, check=False)
+        if (alive, up) != (self.alive, self.up):
+            self.event('PATHS', wans=alive, tunnels=up)
+        self.alive, self.up = alive, up
+        self.follow(alive[0] if alive else None)
+
+    def follow(self, uplink):
+        """Move the gateway's own traffic and tunnel underlays to the best WAN."""
+        if uplink != self.uplink:
+            dead = self.uplink is not None and self.uplink not in self.alive
+            for fam in ('-4', '-6'):
+                while cmd('ip', fam, 'rule', 'del', 'pref', 80, ns=self.ns, check=False).returncode == 0:
+                    pass
+                if uplink:
+                    for user in ('dnsmasq', 'hnxray'):
+                        uid = pwd.getpwnam(user).pw_uid
+                        cmd('ip', fam, 'rule', 'add', 'pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup', 100 + uplink, ns=self.ns)
+            self.uplink = uplink
+            for tid, run in self.tunnels.items():
+                if run['type'] == 'wireguard':
+                    self.wireguard(tid)
+                elif dead and not run['spec'][1]:
+                    # Its connections are bound to the dead WAN's address and would
+                    # hang until TCP gives up; a bonded tunnel moves by itself.
+                    stop(run['process'])
+                    self.xray(tid)
+        bonded = self.active is not None and any(t['bond'] and t['enabled'] for t in self.active['vpn']['tunnels'])
+        wanted = set(self.alive) if bonded else set()
+        for i in self.endpoints - wanted:
+            rows = cmd('ip', 'mptcp', 'endpoint', 'show', ns=self.ns).splitlines()
+            for r in rows:
+                if r.split()[0] == self.p.wans[i - 1].addr4:
+                    cmd('ip', 'mptcp', 'endpoint', 'del', 'id', r.split()[r.split().index('id') + 1], ns=self.ns, check=False)
+        for i in wanted - self.endpoints:
+            w = self.p.wans[i - 1]
+            cmd('ip', 'mptcp', 'endpoint', 'add', w.addr4, 'dev', w.dev, 'subflow', ns=self.ns)
+        self.endpoints = wanted
+
+    def shape(self, config):
+        for z in self.p.zones:
+            cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', ns=self.ns, check=False)
+        for ifb in ('hnifbd', 'hnifbu'):
+            cmd('tc', 'qdisc', 'del', 'dev', ifb, 'root', ns=self.ns, check=False)
+        lines = hn_render.tc(config, self.p)
+        if lines:
+            cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(lines) + '\n')
+        self.shaped = lines
+
+    def activate(self, config):
+        """Make the running system match config. Idempotent."""
+        old = getattr(self, 'active', None)
+        self.active = config
+        wanted = {t['id']: t for t in config['vpn']['tunnels'] if t['enabled']}
+        for tid in list(self.tunnels):
+            t = wanted.get(tid)
+            if not t or self.tunnels[tid]['spec'] != (json.dumps(self.profiles[tid], sort_keys=True), t['bond']):
+                self.tunnel_stop(tid)
+        # Drop what the new policy forbids before anything new starts.
+        self.install(config)
+        if old is not None and any(old[k] != config[k] for k in FLUSH_ON):
+            cmd('conntrack', '-F', ns=self.ns, check=False)
+        if old is None or old['dns'] != config['dns']:
+            for tid in (0, *self.tunnels):
+                self.dns_start(tid)
+        for tid, t in wanted.items():
+            if tid not in self.tunnels:
+                self.tunnel_start(t)
+        if hn_render.tc(config, self.p) != getattr(self, 'shaped', None):
+            self.shape(config)
+
+    active = None
+
+    # -- transactions -----------------------------------------------------
+    def apply(self, config, revision, confirm_seconds=0, fault=None):
+        hn_config.need(self.pending is None, 'CONFIRM_PENDING')
+        hn_config.need(revision == self.revision, 'REVISION_CONFLICT')
+        hn_config.need(hn_config.integer(confirm_seconds, 0, 600), 'INVALID_CONFIRM')
+        new = hn_config.validate(config, self.p, self.profiles)
+        old, old_revision = self.config, self.revision
+        try:
+            self.config = new
+            self.activate(new)
+            if fault:
+                fault()
+            self.revision += 1
+            if confirm_seconds:
+                self.pending = {'config': old, 'revision': old_revision, 'deadline': time.monotonic() + confirm_seconds}
+                self.event('AWAITING_CONFIRMATION', revision=self.revision)
+            else:
+                self.remember(old, old_revision)
+                self.save()
+                self.event('CONFIG_COMMITTED', revision=self.revision)
+        except Exception:
+            self.pending, self.config, self.revision = None, old, old_revision
+            self.activate(old)
+            self.event('CONFIG_ROLLBACK')
+            raise
+
+    def remember(self, config, revision):
+        self.history = (self.history + [{'revision': revision, 'at': self.clock().isoformat(timespec='seconds'), 'config': config}])[-10:]
+
+    def confirm(self, revision):
+        hn_config.need(self.pending and revision == self.revision, 'NOTHING_TO_CONFIRM')
+        old, self.pending = self.pending, None
+        self.remember(old['config'], old['revision'])
+        self.save()
+        self.event('CONFIG_COMMITTED', revision=self.revision)
+
+    def revert(self):
+        hn_config.need(self.pending, 'NOTHING_TO_CONFIRM')
+        old, self.pending = self.pending, None
+        self.config = old['config']
+        # Never reuse a number that a client has already seen for other content.
+        self.revision += 1
+        self.activate(self.config)
+        self.save()
+        self.event('CONFIG_ROLLBACK', reason='not confirmed')
+
+    def restore(self, old, revision, confirm_seconds=0):
+        row = next((h for h in self.history if h['revision'] == old), None)
+        hn_config.need(row, 'UNKNOWN_REVISION')
+        self.apply(row['config'], revision, confirm_seconds)
+
+    def profile_import(self, tid, name, text, dns):
+        hn_config.need(self.pending is None, 'CONFIRM_PENDING')
+        hn_config.need(hn_config.integer(tid, 1, 8) and tid not in self.profiles, 'TUNNEL_ID_IN_USE')
+        hn_config.name(name, 'INVALID_NAME')
+        hn_config.need(isinstance(text, str) and len(text) <= 8192 and isinstance(dns, list), 'INVALID_PROFILE')
+        p = hn_vpn.parse_vless(text, name, dns) if text.strip().startswith('vless://') else hn_vpn.parse_wireguard(text, name)
+        self.profiles[tid] = p
+        atomic(self.state / 'profiles.json', self.profiles)
+        self.event('PROFILE_IMPORTED', tunnel=tid)
+        return hn_vpn.public(p)
+
+    def profile_remove(self, tid):
+        hn_config.need(self.pending is None, 'CONFIRM_PENDING')
+        hn_config.need(tid in self.profiles, 'UNKNOWN_PROFILE')
+        hn_config.need(all(t['id'] != tid for t in self.config['vpn']['tunnels']), 'PROFILE_IN_USE')
+        # Older revisions that need this key can no longer be restored.
+        self.history = [h for h in self.history if all(t['id'] != tid for t in h['config']['vpn']['tunnels'])]
+        del self.profiles[tid]
+        atomic(self.state / 'profiles.json', self.profiles)
+        self.save()
+        self.event('PROFILE_REMOVED', tunnel=tid)
+
+    # -- periodic work ----------------------------------------------------
+    def measure(self):
+        jobs = [{'key': f'w{i}', 'dev': w.dev, 'servers': self.config['dns']['upstreams']} for i, w in enumerate(self.p.wans, 1)]
+        for tid, run in self.tunnels.items():
+            jobs.append({'key': f't{tid}', 'dev': f'hnwg{tid}', 'servers': self.profiles[tid]['dns']} if run['type'] == 'wireguard'
+                        else {'key': f't{tid}', 'servers': ['127.0.0.1'], 'port': hn_vpn.DNS_IN + tid})
+        self.probe.stdin.write(json.dumps(jobs) + '\n')
+        self.probe.stdin.flush()
+        line = self.probe.stdout.readline()
+        if not line:
+            raise RuntimeError('PROBE_EXITED')
+        return json.loads(line)
+
+    def tick(self):
+        if self.pending and time.monotonic() >= self.pending['deadline']:
+            self.revert()
+        for tid, run in self.tunnels.items():
+            if run['process'] and run['process'].poll() is not None:
+                self.event('TUNNEL_RESTARTED', tunnel=tid)
+                self.xray(tid)
+        for tid, process in list(self.dns.items()):
+            if process.poll() is not None:
+                self.event('DNS_RESTARTED', tunnel=tid)
+                self.dns_start(tid)
+        self.rtt = self.measure()
+        for i, h in enumerate(self.wan_health, 1):
+            rtt = self.rtt[f'w{i}']
+            h.update(rtt is not None)
+            self.latency.observe(i, rtt)
+        # While the uplink itself is failing, a silent tunnel proves nothing about the
+        # tunnel: keep its state until the underlay has moved. Its traffic stays
+        # encrypted or dropped either way.
+        judge = self.uplink is None or self.rtt[f'w{self.uplink}'] is not None
+        for tid, h in self.tunnel_health.items() if judge else ():
+            if not h.update(self.rtt.get(f't{tid}') is not None) and self.tunnels[tid]['type'] == 'wireguard' and self.uplink:
+                self.wireguard(tid)
+        day, _, hour = self.periods()
+        up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
+        if self.installed != (self.order(self.config), up, hour, day):
+            self.install(self.config)
+        else:
+            self.account()
+        if self.dirty >= self.SAVE_BYTES or self.dirty and time.monotonic() - self.saved_at >= self.SAVE_SECONDS:
+            self.save()
+
+    def status(self):
+        self.account()
+        day, month, hour = self.periods()
+        links = {r['ifname']: r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', ns=self.ns)) if 'stats64' in r}
+        return {'schema': 2, 'source': 'isolated-linux-namespaces', 'status': 'SIMULATED', 'applied': False,
+                'revision': self.revision, 'config': copy.deepcopy(self.config),
+                'pendingSeconds': max(0, round(self.pending['deadline'] - time.monotonic())) if self.pending else None,
+                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'rxBytes': links[w.dev]['rx']['bytes'], 'txBytes': links[w.dev]['tx']['bytes']}
+                         for i, (w, h) in enumerate(zip(self.p.wans, self.wan_health), 1)],
+                'selected': self.alive, 'uplink': self.uplink,
+                'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
+                'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
+                'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
+                'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
+
+    def close(self):
+        try:
+            self.account()
+            self.save()
+        finally:
+            for tid in list(self.tunnels):
+                self.tunnel_stop(tid)
+            for p in self.dns.values():
+                stop(p)
+            self.dns = {}
+            stop(self.probe)

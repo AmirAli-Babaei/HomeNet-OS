@@ -1,0 +1,13 @@
+[Unit]
+Description=HomeNet gateway core (isolated lab)
+After=hn-loader.service
+Requires=hn-loader.service
+ConditionPathExists=/etc/homenet-gateway-lab
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/homenet-gateway/entry.sh
+TimeoutStartSec=infinity
+StandardOutput=journal+console
+StandardError=journal+console
+[Install]
+WantedBy=multi-user.target

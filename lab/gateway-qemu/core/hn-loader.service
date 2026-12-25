@@ -1,0 +1,14 @@
+[Unit]
+Description=HomeNet lab payload loader
+After=local-fs.target systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+Before=hn-core.service
+ConditionPathExists=/etc/homenet-gateway-lab
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /usr/local/sbin/hn-loader
+StandardOutput=journal+console
+StandardError=journal+console
+[Install]
+WantedBy=multi-user.target
