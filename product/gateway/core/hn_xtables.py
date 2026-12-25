@@ -13,7 +13,7 @@ import re
 import hn_render
 from hn_config import in_hours, need
 from hn_platform import LAB
-from hn_render import VPN, dns_tunnel, ordered_rules, remaining, restricted
+from hn_render import VPN, dns_tunnel, forward_allowed, ordered_rules, remaining, restricted
 from hn_vpn import DNS_OUT, TPROXY
 
 HOOKS = {'mangle': (('PREROUTING', 'HN_PRE'), ('POSTROUTING', 'HN_POST')),
@@ -170,7 +170,8 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     rows = []
     if v4:
         for f in c['firewall']['forwards']:
-            rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
+            if forward_allowed(c, f, alive, up):
+                rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
     gt = dns_tunnel(c, None, up)
     for z in zones:
         for d in c['devices']:
