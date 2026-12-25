@@ -30,8 +30,24 @@ jobs:
       - name: Run repository hygiene and artifact manifest checks
         run: python -B scripts/check_repo_hygiene.py
 
+      - name: Validate device evidence register when present
+        run: |
+          if [ -f scripts/check_device_evidence.py ]; then
+            python -B scripts/check_device_evidence.py --root .
+          else
+            echo "scripts/check_device_evidence.py not present on this branch; skipping."
+          fi
+
       - name: Run baseline Python unit tests
         run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py
+
+      - name: Run device evidence unit tests when present
+        run: |
+          if [ -f tests/test_device_evidence.py ]; then
+            python -B -m unittest tests/test_device_evidence.py
+          else
+            echo "tests/test_device_evidence.py not present on this branch; skipping."
+          fi
 
       - name: Run gateway core Python tests when present
         run: |
@@ -67,13 +83,8 @@ jobs:
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
             lab/openwrt-policy-panel/compile.test.cjs
 
-      - name: Run C24 archive verification test when logs or skip guard exist
-        run: |
-          if [ -f reports/d5h/4b-20261220T104823Z-task/guest.log ] || grep -q "skip:" product/quota/verify.test.cjs; then
-            node --test product/quota/verify.test.cjs
-          else
-            echo "::warning::Skipping product/quota/verify.test.cjs: private C24 guest.log is absent and PR #7 skip guard (4f5e7f2) is not yet merged."
-          fi
+      - name: Run C24 archive verification test
+        run: node --test product/quota/verify.test.cjs
 
       - name: Run gateway core Node.js tests when present
         run: |
