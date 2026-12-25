@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),{boot}=require('./vm.cjs')
 const groups=[
   ['routing_and_failover','established_connection_leaves_dead_wan','weighted_and_latency','transaction_rollback','firewall_and_zones','dns'],
   ['qos_device_group_both_directions','quota_accounting_schedule','vpn_xray','bonding_mptcp'],
-  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery'],
+  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery','internal_dns_ports_are_private'],
 ];
 async function run(names){
   const tests=[];let result=null,clean=false;
