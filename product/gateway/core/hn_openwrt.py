@@ -48,6 +48,8 @@ def platform(name, dump, wans, lans=('lan',)):
         raise ValueError('NO_LAN_INTERFACE')
     if not wans:
         raise ValueError('NO_WAN_INTERFACE')
+    if name not in PROFILES:
+        raise ValueError('UNKNOWN_PLATFORM')
     profile, rows = PROFILES[name], {r['interface']: r for r in dump['interface']}
 
     def live(interface):
