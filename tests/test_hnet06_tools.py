@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -88,6 +89,17 @@ class VerifyKitTests(unittest.TestCase):
 
 
 class HygieneTests(unittest.TestCase):
+    def test_scans_tracked_unicode_filename(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            name = 'گزارش.json'
+            fake_password = 'Secret' + 'Value987'
+            (root / name).write_text(json.dumps({'password': fake_password}), encoding='utf-8')
+            subprocess.run(['git', '-C', str(root), 'add', '--', name], check=True)
+            findings = hygiene.scan_tracked_secrets(root)
+            self.assertTrue(any(f['path'] == name and f['rule'] == 'password_field' for f in findings), findings)
+
     def test_secret_scanner_detects_synthetic_patterns_without_leaking_values(self) -> None:
         # Construct synthetic test fixtures dynamically so this file stays clean.
         fake_gh = "gh" + "p_" + ("A" * 36)
