@@ -39,8 +39,8 @@
 | **PassWall / PassWall2** | https://github.com/Openwrt-Passwall/openwrt-passwall و `openwrt-passwall2` | `GPL-3.0` | محبوب‌ترین UI چندموتورهٔ OpenWrt (~10k استار، رلیز `26.x`، پشتیبانی `opkg` و `apk`) | **الگوبرداری ازUX اشتراک و مدیریت نود** (کد مستقیم کپی نمی‌شود) | `REPORTED` |
 | **OpenClash / Mihomo** | https://github.com/vernesong/OpenClash | `MIT` (~28k استار) | Rule-set بسیار قدرتمند و داشبوردهای مدرن (`metacubexd`/`YACD`) | **الگوبرداری از UX داشبورد و rule-set**؛ هسته سنگین‌تر برای RAM محدود | `REPORTED` |
 | **HomeProxy (`Re:HomeProxy`)** | https://github.com/VIKINGYFY/HomeProxy | `GPL-2.0` | رابط تمیز `sing-box` + TPROXY و فورک‌های دارای ByeDPI/Zapret2 | **الگوبرداری از تفکیک ACL و قوانین ساده** | `REPORTED` |
-| **Nikki** | https://github.com/nikkinikki-org/OpenWrt-nikki | `MIT`/`GPL` (نیازمند بررسی مستقیم) | طراحی مینیمال برای روترهای 256MB روی `firewall4` (Redirect/TPROXY/TUN) | **الگوبرداری از ردپای کم RAM** | `REPORTED` |
-| **Podkop** | https://github.com/itdoginfo/podkop | `MIT` (نیازمند بررسی فایل LICENSE) | تفکیک هدفمند سرویس‌ها و fallback ساده بر پایهٔ `ash` | **الگوبرداری از UX تفکیک اپلیکیشن/دامنه** | `REPORTED` |
+| **Nikki** | https://github.com/nikkinikki-org/OpenWrt-nikki | `GPL-3.0` *(تأییدشده از `LICENSE` مخزن)* | طراحی مینیمال برای روترهای 256MB روی `firewall4` (Redirect/TPROXY/TUN) | **الگوبرداری از ردپای کم RAM** (در صورت استفاده، ایزوله‌سازی GPLv3 لازم است) | `STRONGLY_SUPPORTED` |
+| **Podkop** | https://github.com/itdoginfo/podkop | `GPL-2.0` *(تأییدشده از مستندات مخزن)* | تفکیک هدفمند سرویس‌ها و fallback ساده بر پایهٔ `ash` | **الگوبرداری از UX تفکیک اپلیکیشن/دامنه** | `STRONGLY_SUPPORTED` |
 | **WRTPro** | https://wrtpro.ir/ | **بسته/تجاری** | UX آمادهٔ ایرانی (PassWall2، جداسازی بانک/ایران، چندWAN) | **فقط مرجع قابلیت‌های موردنیاز کاربر ایرانی**؛ هیچ کد یا قفل لایسنس کپی نمی‌شود | `REPORTED` |
 | **AmneziaWG** | https://github.com/amnezia-vpn/amneziawg-openwrt | `GPL-2.0` | WireGuard مبهم‌شده ضد DPI (نیازمند `kmod` هماهنگ با کرنل) | **افزونهٔ آینده** — تا تأیید کرنل `4.19` هدف، `UNKNOWN` | `REPORTED` |
 | **Zapret / ByeDPI** | https://github.com/bol-van/zapret و `hufrea/byedpi` | `MIT` | دورزدن DPI در سطح بسته/پروکسی سبک بدون تونل کامل | **ماژول اختیاری سبک** (مستقل از ترافیک بانک/حساس) | `STRONGLY_SUPPORTED` |
@@ -51,8 +51,8 @@
 | **MikroTik RouterOS 7** | https://mikrotik.com/ | تجاری | **PCC** (پایداری اتصال برای بانک/SSL) + **Recursive Routing** (پایش IP عمومی واقعی نه فقط gateway ISP) | **الگوبرداری کامل در منطق `hn_wan_health.py` (PR #72) و `ct mark` پایدار** | `STRONGLY_SUPPORTED` |
 | **OPNsense Gateway Groups** | https://docs.opnsense.org/ | `BSD-2-Clause` | ترکیب هم‌زمان Load-Balance و Failover با **Tier 1 / Tier 2** | **الگوبرداری در مدل اولویت خط‌ها** (به‌جای دوحالتهٔ خشک) | `STRONGLY_SUPPORTED` |
 | **Teltonika RutOS / GL.iNet 4.x** | https://teltonika-networks.com/ · https://www.gl-inet.com/ | تجاری / OpenWrt-based | سادگی UX برای کاربر خانگی/صنعتی و sticky sessions خودکار | **الگوبرداری در طراحی پنل فارسی** | `REPORTED` |
-| **`mwan3-nft` (`dl12345/mwan3`)** | https://github.com/dl12345/mwan3 | `GPL-2.0` | جدول مستقل `inet mwan3` (مصون از reload `fw4`) + daemon با `ucode` + **Traffic Path Simulator** در UI | **الگوبرداری از ایدهٔ شبیه‌ساز مسیر در پنل** | `REPORTED` |
-| **`mwan4`** | https://github.com/mossdef-org/mwan4 | `GPL-2.0` (نیازمند بررسی مستقیم) | بازنویسی ماژولار با `ucode` و فایل `nft` اتمیک | **مرجع طراحی API** | `REPORTED` |
+| **`mwan3-nft` (`dl12345/mwan3`)** | https://github.com/dl12345/mwan3 | `GPL-2.0` | جدول مستقل `inet mwan3` (مصون از reload `fw4`) + ابزار **`mwan3ct`** (باینری سبک C برای flush اتمیک conntrack بر اساس mark) + daemon با `ucode` + **Traffic Path Simulator** در UI | **الگوبرداری از `mwan3ct` و شبیه‌ساز مسیر در پنل** | `STRONGLY_SUPPORTED` |
+| **`mwan4`** | https://github.com/mossdef-org/mwan4 | `AGPL-3.0` *(تأییدشده از `LICENSE` مخزن)* | بازنویسی ماژولار با `ucode` و فایل `nft` اتمیک | **مرجع طراحی API** (*توجه:* مجوز `AGPL-3.0` محدودیت شدیدتر برای خدمات شبکه‌ای/توزیع دارد!) | `STRONGLY_SUPPORTED` |
 | **OpenMPTCProuter** | https://github.com/Ysurac/openmptcprouter | `GPL-3.0` | ترکیب چند خط با **MPTCP + VPS** (Shadowsocks/Glorytun) | **محدودیت حیاتی:** نیازمند کرنل MPTCP و VPS اختصاصی؛ روی کرنل `4.19` هدف `UNKNOWN`/`UNSUPPORTED` تا تأیید preflight | `STRONGLY_SUPPORTED` |
 | **SmoothWAN** | https://github.com/SmoothWAN/SmoothWAN | `BSD-3-Clause` | ترکیب bonding/failover کاربرپسند (TinyFEC / Engarde / Speedify) | **مرجع لایهٔ bonding اختیاری userspace روی VPS** | `REPORTED` |
 | **Glorytun** | https://github.com/angt/glorytun | `BSD-2-Clause` | تونل UDP چندمسیرهٔ سبک (بدیل غیر-MPTCP) | **گزینهٔ کاندیدای R&D** برای bonding در سطح userspace | `REPORTED` |
@@ -79,6 +79,7 @@
 | **qosify** | https://github.com/openwrt/qosify | `GPL-2.0+` | طبقه‌بندی هوشمند با eBPF | نیازمند کرنل جدیدتر از `4.19`؛ **فعلاً رد می‌شود** | `STRONGLY_SUPPORTED` |
 | **nlbwmon** | https://github.com/jow-/nlbwmon | `ISC` | حسابداری بسیار سبک conntrack | **کاندیدای عالی برای ورودی `ledger.cjs`** | `STRONGLY_SUPPORTED` |
 | **bandix (`openwrt-bandix`)** | https://github.com/timsaya/openwrt-bandix | `Apache-2.0` | مانیتورینگ زندهٔ مدرن سرعت و مصرف با مجوز باز | **الگوبرداری از UX نمودار سرعت زنده** | `REPORTED` |
+| **`hudra0/qosmate`** | https://github.com/hudra0/qosmate | `GPL-3.0` | مدیریت QoS مبتنی بر `nftables` با CAKE/HFSC/HTB و `tc-ctinfo` برای بازیابی DSCP در ingress | **مرجع معماری QoS/DSCP** (برتر از `nft-qos` رهاشده) | `STRONGLY_SUPPORTED` |
 | **OpenAppFilter (`luci-app-oaf`)** | https://github.com/destan19/OpenAppFilter | `GPL-2.0` *(قید محدودیت تجاری توسط نویسنده)* | فیلتر DPI اپلیکیشن‌ها | **به‌دلیل بار CPU و قید تجاری، فقط مرجع؛** از `hn_parental.py` (PR #80) استفاده می‌شود | `REPORTED` |
 | **nft-qos** | https://github.com/rosywrt/nft-qos | `Apache-2.0` | رهاشده از ۲۰۲۲ و **حذف‌شده از feed رسمی OpenWrt 25.12** | **رد می‌شود** (استفاده از `tc` + `ledger.cjs`) | `STRONGLY_SUPPORTED` |
 
@@ -108,7 +109,30 @@
    └── Backup & Recovery : backup.cjs ضد راز و path-traversal + گیت‌های G1..G9 (HNET-05)
 ```
 
-## ۴. موارد نیازمند تصمیم مالک یا شاهد واقعی (باز)
+## ۴. یافته‌های تکمیلی دور دوم (`2026-12-26`)
+
+### لایهٔ ۸: Autorate برای 5G/LTE، جایگزین‌های OS، Observability، Captive Portal و ارتقای امن
+| پروژه | ریپو / منبع | مجوز | ویژگی کلیدی | تصمیم برای HomeNet OS | برچسب |
+|---|---|---|---|---|---|
+| **`cake-autorate`** | https://github.com/lynxthecat/cake-autorate | `GPL-2.0` | تنظیم زندهٔ پهنای‌باند **CAKE** بر اساس RTT/OWD برای لینک‌های **5G/LTE** با سرعت متغیر | **کاندیدای کلیدی QoS سلولی** (در کنار خاموش‌بودن `hw_nat`/`mtk_warp`) | `STRONGLY_SUPPORTED` |
+| **`sqm-autorate` / `unRAVEL`** | https://github.com/sqm-autorate/sqm-autorate · https://github.com/Lochnair/unravel | `MPL-2.0` | پیاده‌سازی مدرن (شامل پورت Rust) برای کنترل تطبیقی bufferbloat | **گزینهٔ کم‌مصرف CPU/RAM** با مجوز `MPL-2.0` سازگارتر | `STRONGLY_SUPPORTED` |
+| **Asuswrt-Merlin** | https://github.com/RMerl/asuswrt-merlin.ng | `GPL-2.0` *(+ blob وندور)* | **VPN Director**، **DNS Director** و هوک‌های رویداد `wan-event` | **الگوبرداری ازUX سیاست per-device VPN/DNS** | `STRONGLY_SUPPORTED` |
+| **FriendlyWrt** | https://github.com/friendlyarm/friendlywrt | `GPL-2.0` | ساخت خودکار Image با GitHub Actions و پارتیشن‌بندی تمیز | **الگوبرداری از پایپ‌لاین build** | `REPORTED` |
+| **VyOS** | https://github.com/vyos/vyos-1x | `GPL-2.0` | **تغییر تراکنشی (`commit` / `rollback`)** و فایروال مبتنی بر zone | **الگوی هم‌ارز هستهٔ تراکنشی `confirm`/`revert` ما** | `STRONGLY_SUPPORTED` |
+| **pfSense CE** | https://github.com/pfsense/pfsense | `Apache-2.0` | فایروال سازمانی FreeBSD `pf` و multi-WAN | **مرجع UX فایروال و لاگینگ** | `STRONGLY_SUPPORTED` |
+| **openNDS** | https://github.com/openNDS/openNDS | `GPL-2.0` | Captive Portal سبک برای شبکهٔ مهمان/VLAN جدا | **گزینهٔ اختیاری شبکهٔ مهمان** | `STRONGLY_SUPPORTED` |
+| **`prometheus-node-exporter-lua`** | feed رسمی OpenWrt | مجوز باز OpenWrt | متریک فوق‌سبک بدون نوشتن مداوم RRD روی حافظهٔ NAND/Flash | **برتر از `collectd` برای دوام Flash** (هم‌راستا با `STORAGE_FLASH_LOG_FA.md`) | `STRONGLY_SUPPORTED` |
+| **`owut` / Attended Sysupgrade (ASU)** | feed رسمی OpenWrt | مجوز باز OpenWrt | ارتقای امن فریمور همراه با حفظ پکیج‌ها (جایگزین `apk upgrade` کور) | **الگوی رسمی ارتقای امن OpenWrt 25.12** | `STRONGLY_SUPPORTED` |
+| **`luci-app-atinout` / `sms-tool-js`** | `4IceG/luci-app-atinout` · `4IceG/luci-app-sms-tool-js` | `GPL-3.0` / `MIT` *(نیازمند بررسی هر ریپو)* | رابط مدرن JS برای AT/SMS/USSD — *هشدار:* با **`ModemManager`** تداخل قفل پورت سریال دارد | **فقط بعد از عبور از گیت‌های HNET-05** و تأیید کانال AT بومی | `REPORTED` |
+| **`luci-app-lite-watchdog`** | اکوسystem OpenWrt | `GPL-2.0` *(گزارش‌شده)* | پایش پینگ و بازیابی پلکانی (`ifup` → ریست نرم مودم) در قطعی‌های 5G/ModemManager | **الگوبرداری در watchdog سلولی** | `REPORTED` |
+
+### تکمیل جزئیات پروتکل `XHTTP` و ابزارهای همراه VPS
+- **حالت‌های `XHTTP` در `Xray-core` (`MPL-2.0`):** `packet-up`، `stream-up`، `stream-one` و `auto` برای عبور بهینه از CDN و DPI (`STRONGLY_SUPPORTED` از مستندات و کد `XTLS/Xray-core`، دسترسی `2026-12-26`).
+- **پنل‌های سمت سرور (`3x-ui`، `Marzban`، `Hiddify`):** صرفاً به‌عنوان مرجع ساخت لینک اشتراک و تست سازگاری؛ بخشی از فریمور مودم نیستند (`REPORTED`).
+
+---
+
+## ۵. موارد نیازمند تصمیم مالک یا شاهد واقعی (باز)
 1. **تأیید کرنل و پارتیشن واقعی (`X28`: خروجی `hn-preflight.sh`، `D5H`: خطوط `Memory:` و `Kernel command line:` از `early_system.log`)** — تا آن لحظه وضعیت `hw_nat`، `nftables`، `MPTCP`، `namespaces` و `AmneziaWG` روی سخت‌افزار واقعی **`UNKNOWN`** می‌ماند.
 2. **سیاست مجوز تجاری/توزیع:** تفکیک شفاف بخش‌های `GPL-3.0` (`sing-box`، `SmartDNS`، `AdGuardHome`، `PassWall2`) به‌صورت باینری‌های مستقل (aggregation) در برابر هستهٔ خود پروژه.
 3. **پشتیبانی از bonding تک‌جریان:** تصمیم مالک دربارهٔ اینکه آیا نیاز به راه‌اندازی VPS خارجی برای `Glorytun`/`MPTCP` در نسخهٔ اول وجود دارد یا خیر.

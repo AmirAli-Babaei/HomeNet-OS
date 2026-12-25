@@ -97,6 +97,8 @@ flowchart TB
 
 ## 📚 پایگاه دانش تحقیق
 
+**نقطهٔ ورود واحد برای همهٔ تحقیقات (۷۷+ سند) و همهٔ ایجنت‌ها:** [`docs/research/ALL_RESEARCH_HUB_FA.md`](docs/research/ALL_RESEARCH_HUB_FA.md) · [ماتریس جامع ترکیب ۳۰+ پروژه (۲۰۲۶)](docs/research/MASTER_COMPOSITION_MATRIX_2026_FA.md)
+
 شش دور تحقیق با منبع در [`docs/knowledge-base/research/`](docs/knowledge-base/research/) — از جمله:
 
 - [نقشه ترکیب فریمور](docs/knowledge-base/research/FIRMWARE_BLUEPRINT_FA.md) · [نمونه‌های مشابه](docs/knowledge-base/research/SIMILAR3_INDEX_FA.md) · [هویت D5H](docs/knowledge-base/research/D5H_IDENTITY_FA.md)
