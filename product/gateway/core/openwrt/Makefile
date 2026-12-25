@@ -14,7 +14,7 @@ define Package/homenet-core
   SECTION:=net
   CATEGORY:=Network
   TITLE:=HomeNet gateway core (LAB_ONLY)
-  DEPENDS:=+python3
+  DEPENDS:=+python3 +ip-full
   USERID:=hnxray:hnxray
   PKGARCH:=all
 endef

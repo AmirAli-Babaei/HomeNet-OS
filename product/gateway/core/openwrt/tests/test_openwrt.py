@@ -127,7 +127,9 @@ class Service(unittest.TestCase):
         both = lambda row, **kw: {'interface': dump(**kw)['interface'] + [row]}
         self.dump = both(six(True))
         self.step()
-        for lost in (both(six(False)), dump()):
+        no_prefix = dump()
+        del no_prefix['interface'][0]['ipv6-prefix-assignment']
+        for lost in (both(six(False)), dump(), no_prefix):
             self.dump = lost
             self.assertEqual(self.step(), ['tick'])
         self.dump = both(six(True))
@@ -136,6 +138,14 @@ class Service(unittest.TestCase):
         self.assertIn('reclaim', self.step())
         self.dump = both(six(False), wan4='10.64.0.77')  # a new IPv4 address counts either way
         self.assertIn('reclaim', self.step())
+
+    def test_ipv4_on_another_device_while_ipv6_is_down(self):
+        self.dump['interface'].append({'interface': 'wan6', 'up': True, 'l3_device': 'ccmni0', 'ipv6-address': [{'address': '2001:db8:9::9', 'mask': 64}]})
+        self.step()
+        self.dump = dump()
+        self.dump['interface'][1]['l3_device'] = 'ccmni1'
+        self.assertIn('reclaim', self.step())
+        self.assertEqual(self.r.core.p.wans[0].dev, 'ccmni1')
 
     def test_running_core_survives_a_lost_interface(self):
         self.step()
@@ -223,6 +233,7 @@ class Setup(unittest.TestCase):
         for name, body in (('homenet-core', f'[ "$1" != start ] || [ -n "$NEVER_READY" ] || touch "{ready}"; [ "$1" != stop ] || rm -f "{ready}"'), ('dnsmasq', ':'), ('firewall', ':')):
             self.write(self.root / 'etc/init.d' / name, f'echo "{name} $1" >> "$CALLS"; {body}; [ "{name} $1" != "$FAIL" ]')
         self.write(self.bin / 'python3', '[ "$2" != --lans ] || echo lan; [ "$2" != --check ] || [ -z "$REFUSED" ] || { echo PROFILE_NOT_INSTALLABLE; exit 1; }')
+        self.write(self.bin / 'ip', 'echo "[ iif STRING ] [ uidrange NUMBER-NUMBER ]" >&2')
         self.write(self.bin / 'pgrep', 'exit 1')
         self.write(self.bin / 'sleep', ':')
         (self.bin / 'uci').write_text(f'''#!{sys.executable}
@@ -303,6 +314,12 @@ json.dump(d, open(f, 'w'))
         self.uci.write_text(json.dumps({'dhcp.lan': 'dhcp', 'dhcp.lan.dhcp_option': ['6,192.168.1.5']}))
         self.setup_('enable')
         self.assertEqual(json.loads(self.uci.read_text())['dhcp.lan.dhcp_option'], ['6,192.168.1.5'])
+
+    def test_small_ip_program_is_refused(self):
+        self.write(self.bin / 'ip', 'echo "ip rule [list] | add | del SELECTOR ACTION" >&2')
+        code, out, calls = self.setup_('enable')
+        self.assertEqual((code, calls), (1, []))
+        self.assertIn('ip-full', out)
 
     def test_flow_offloading_is_refused(self):
         d = json.loads(self.uci.read_text())

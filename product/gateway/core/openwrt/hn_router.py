@@ -57,21 +57,36 @@ def lock(file):
 class Router:
     def __init__(self, s):
         self.s, self.core, self.changed, self.looked, self.reason = s, None, True, 0, None
-        self.companions = {}  # last rows of second interfaces such as wan6
+        self.six = {}  # last rows that carried IPv6: second interfaces such as wan6, and the LANs
+
+    def layout(self, rows):
+        return hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'])
+
+    def seconds(self):
+        return [n for w in self.s['wans'] if not isinstance(w, str) for n in w[1:]]
+
+    def only_lost_ipv6(self, up):
+        """IPv6 of a link that went down is no reason to interrupt IPv4. The prefix it gave the LAN goes with it."""
+        if all(n in up for n in self.seconds()):
+            return False
+        rows = {**{n: r for n, r in self.six.items() if n not in self.s['lans']}, **up}
+        for n in self.s['lans']:
+            if not rows[n].get('ipv6-prefix-assignment') and n in self.six:
+                rows[n] = {**rows[n], 'ipv6-prefix-assignment': self.six[n].get('ipv6-prefix-assignment')}
+        try:
+            return self.layout(list(rows.values())) == self.core.p
+        except NOT_READY:  # for example IPv4 came back on another device
+            return False
 
     def look(self):
         """The layout netifd reports now, or None while an interface is not ready."""
         try:
             dump = json.loads(cmd('ubus', 'call', 'network.interface', 'dump'))
-            layout = lambda rows: hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'])
-            found, reason = layout(dump['interface']), None
+            found, reason = self.layout(dump['interface']), None
             up = {r['interface']: r for r in dump['interface'] if r.get('up')}
-            if self.core and found != self.core.p:
-                # IPv6 of a link that only went down is no reason to interrupt its IPv4.
-                kept = {**self.companions, **up}
-                if layout(list(kept.values())) == self.core.p:
-                    return self.core.p
-            self.companions = {n: up[n] for w in self.s['wans'] if not isinstance(w, str) for n in w[1:] if n in up}
+            if self.core and found != self.core.p and self.only_lost_ipv6(up):
+                return self.core.p
+            self.six = {n: up[n] for n in (*self.s['lans'], *self.seconds()) if n in up}
         except NOT_READY as e:
             found, reason = None, f'{type(e).__name__} {str(e)[:200]}'
         if reason and reason != self.reason:

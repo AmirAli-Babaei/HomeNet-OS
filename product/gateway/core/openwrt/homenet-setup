@@ -24,6 +24,8 @@ check() {
       if (v["hw_nat"] != "not_loaded" || v["mtk_warp"] != "not_loaded") { print "homenet: hardware offload is active: traffic would bypass every policy"; bad = 1 }
       exit bad
     }' "$run.preflight" || return 1
+  # busybox has a smaller "ip" without the rules that keep the router's own traffic on its link.
+  ip rule help 2>&1 | grep -q uidrange || { say 'program missing: ip with "uidrange" rules (package ip-full)'; return 1; }
   for o in flow_offloading flow_offloading_hw; do
     [ "$(uci -q get "firewall.@defaults[0].$o")" != 1 ] || { say "turn off $o in the firewall first: such connections bypass every policy"; return 1; }
   done
