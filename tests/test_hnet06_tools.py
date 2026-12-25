@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import contextlib
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -89,6 +91,25 @@ class VerifyKitTests(unittest.TestCase):
 
 
 class HygieneTests(unittest.TestCase):
+    def test_scans_staged_content_when_worktree_is_cleaned(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            name = 'گزارش.json'
+            fake_password = 'Secret' + 'Value987'
+            path = root / name
+            path.write_text(json.dumps({'password': fake_password}), encoding='utf-8')
+            subprocess.run(['git', '-C', str(root), 'add', '--', name], check=True)
+            path.write_text('{}', encoding='utf-8')
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = hygiene.main(['--root', str(root), '--skip-artifacts', '--json'])
+            report = json.loads(output.getvalue())
+            self.assertEqual(result, 1)
+            self.assertTrue(any(f['path'] == name and f['rule'] == 'password_field'
+                                and f.get('source') == 'index' for f in report['secret_findings']))
+            self.assertNotIn(fake_password, output.getvalue())
+
     def test_scans_tracked_unicode_filename(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
