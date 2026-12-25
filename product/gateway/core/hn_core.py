@@ -258,7 +258,7 @@ class Core:
         self.tunnels[tid] = run
         # Health exists from the first moment the tunnel does: a partial
         # start must never leave install() indexing a missing entry.
-        self.tunnel_health[tid] = hn_health.Hysteresis()
+        self.tunnel_health[tid] = hn_health.Hysteresis(down=self.TUNNEL_FAILURES)
         if p['type'] == 'wireguard':
             dev = f'hnwg{tid}'
             cmd('ip', 'link', 'add', dev, 'type', 'wireguard', ns=n)
@@ -474,6 +474,9 @@ class Core:
     stale = False  # connections, and after a failure DNS, may still follow the policy before this one
     dns_ready = False
     retry_at, retry_wait = 0, 1
+    # A tunnel is probed inside its own traffic. On a full link two late answers in a row are normal,
+    # and a wrong verdict cuts every connection in it. A dead tunnel leaks nothing in the meantime.
+    TUNNEL_FAILURES = 4
 
     def incomplete(self):
         self.unfinished = True
