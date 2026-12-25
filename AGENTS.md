@@ -29,7 +29,8 @@ Label every technical claim:
 Record URL, repository commit/document revision, access date, exact model/revision, and limitations.
 
 ## Multi-agent rules
-- Main Codex session is Lead Architect and owns scope, assignments, synthesis and decisions.
+- The human project owner and the human responsible for a task set its scope and make decisions within their authority. No agent or model permanently owns the project or its architecture.
+- Humans or authorized agents may act as lead, developer, researcher, or reviewer for a task. Record ownership, scope, dependencies, and decisions in the issue or pull request so others can continue without chat history.
 - Use subagents only for independent, bounded tasks.
 - Default maximum concurrency: four.
 - Never let two agents edit the same file/subsystem in parallel.
