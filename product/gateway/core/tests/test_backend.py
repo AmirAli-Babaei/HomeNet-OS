@@ -511,6 +511,22 @@ class Controller(unittest.TestCase):
         self.assertEqual((list(self.core.tunnels), self.core.unfinished), ([2], True))
         self.assertTrue(any('2000kbit' in (text or '') for argv, text in self.k.log if argv[0] == 'tc'))
 
+    def test_limits_return_after_a_failed_change(self):
+        c, bad = base(vpn={'tunnels': []}), base(vpn={'tunnels': []})
+        c['devices'][0]['downKbit'] = 2000
+        self.core.apply(c, self.core.revision)
+        bad['devices'][0]['downKbit'] = 3000
+        run = hn_core.cmd
+
+        def cmd(*a, **kw):
+            if a[:2] == ('tc', '-batch') and '3000kbit' in kw['input']:
+                raise RuntimeError('INJECTED')
+            return run(*a, **kw)
+        self.k.log.clear()
+        with mock.patch.object(hn_core, 'cmd', cmd), self.assertRaisesRegex(Exception, 'INJECTED|APPLY'):
+            self.core.apply(bad, self.core.revision)
+        self.assertIn('2000kbit', [text for argv, text in self.k.log if argv[:2] == ['tc', '-batch']][-1])
+
     def test_dns_that_fails_at_start_is_started_again(self):
         self.broken_tunnel()
         self.core.close()

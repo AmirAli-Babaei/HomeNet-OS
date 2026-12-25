@@ -418,6 +418,7 @@ class Core:
         self.endpoints = wanted
 
     def shape(self, config):
+        self.shaped = None  # nothing is known to be installed if a step below fails
         for z in self.p.zones:
             cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', ns=self.ns, check=False)
         for ifb in ('hnifbd', 'hnifbu'):
