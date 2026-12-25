@@ -63,6 +63,9 @@ def platform(name, dump, wans, lans=('lan',)):
     for pair in wans:
         names = (pair,) if isinstance(pair, str) else tuple(pair)
         parts = [live(names[0])] + [rows[n] for n in names[1:] if rows.get(n, {}).get('up')]
+        # Wan has a single device for both address families and all policy routes.
+        if any(r.get('l3_device') != parts[0]['l3_device'] for r in parts[1:]):
+            raise ValueError('WAN_DEVICE_MISMATCH')
         found = {}
         for version in (4, 6):
             for r in parts:
