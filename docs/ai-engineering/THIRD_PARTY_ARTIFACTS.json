@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "updated": "2026-12-25",
+  "note": "SHA-256 and byte-size provenance manifest for binary/research archives currently tracked in Git. Update only with human review. UNKNOWN fields require verification before redistribution or release.",
+  "artifacts": [
+    {
+      "path": "lab/gateway-qemu/phase6b/Xray-linux-64.zip",
+      "bytes": 15100223,
+      "sha256": "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
+      "upstream_url": "https://github.com/XTLS/Xray-core/releases/tag/v26.10.21",
+      "version": "26.10.21",
+      "license": "UNKNOWN (upstream Xray-core license not vendored alongside archive; verify MPL-2.0 compliance before redistribution)",
+      "pinned_by": [
+        "lab/gateway-qemu/deploy6b.cjs",
+        "reports/gateway/phase6b/PHASE6B_FINAL_FA.md"
+      ],
+      "distribution_review": "PENDING_HUMAN_DECISION (15 MB binary in Git; evaluate GitHub Releases or LFS)"
+    },
+    {
+      "path": "lab/gateway-qemu/phase6b/wireguard-tools_1.0.20210914-3_amd64.deb",
+      "bytes": 84924,
+      "sha256": "4fc58e193786a86465596c83ebfc10bfcb5241b918e9a4b60113f62e98046fe1",
+      "upstream_url": "https://packages.debian.org/trixie/amd64/wireguard-tools/download",
+      "version": "1.0.20210914-3 (Debian trixie amd64)",
+      "license": "UNKNOWN (Debian package license metadata not archived separately; verify before redistribution)",
+      "pinned_by": [
+        "lab/gateway-qemu/deploy6b.cjs",
+        "reports/gateway/phase6b/PHASE6B_FINAL_FA.md"
+      ],
+      "distribution_review": "PENDING_HUMAN_DECISION"
+    },
+    {
+      "path": "lab/openwrt-25.12.6-status/openwrt-x86-64.img.gz",
+      "bytes": 13619564,
+      "sha256": "f8538784d0288b4133a99ac2a68443e4922ffde6343e80df56a5882364b9d499",
+      "upstream_url": "UNKNOWN (not recorded in PHASE6B/status reports; add exact OpenWrt release URL)",
+      "version": "25.12.6 (per directory name; confirm from image metadata)",
+      "license": "UNKNOWN (OpenWrt image bundle; verify GPL/component notice obligations before redistribution)",
+      "pinned_by": [
+        "reports/d5h/20261217T001247Z-openwrt-status/SHA256SUMS.txt"
+      ],
+      "distribution_review": "PENDING_HUMAN_DECISION (13.6 MB binary in Git; evaluate GitHub Releases or LFS)"
+    },
+    {
+      "path": "HomeNet_D5H_Research_03.zip",
+      "bytes": 77275,
+      "sha256": "b444b06b976a0a99f18d630554d8e67309430374344321f2b03b2fc1292f85c4",
+      "upstream_url": "internal repository baseline (duplicates D5H_Research_03/ directory — verify before deduplicating)",
+      "version": "Research 03",
+      "license": "INTERNAL",
+      "pinned_by": [],
+      "distribution_review": "PENDING_HUMAN_DECISION"
+    }
+  ]
+}

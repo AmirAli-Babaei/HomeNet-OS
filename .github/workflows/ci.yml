@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python-checks:
+    name: Python tests and hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate repository kit structure
+        run: python -B scripts/verify_kit.py
+
+      - name: Run read-only lab preflight
+        run: python -B scripts/lab_preflight.py
+
+      - name: Run repository hygiene and artifact manifest checks
+        run: python -B scripts/check_repo_hygiene.py
+
+      - name: Run baseline Python unit tests
+        run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py
+
+      - name: Run gateway core Python tests when present
+        run: |
+          if [ -d product/gateway/core/tests ]; then
+            python -B -m unittest discover -s product/gateway/core/tests
+          else
+            echo "product/gateway/core/tests not present on this branch; skipping."
+          fi
+
+  node-checks:
+    name: Node.js tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run standalone Node.js test suites
+        run: |
+          node --test \
+            product/d5h/adapter.test.cjs \
+            product/d5h/live.test.cjs \
+            product/d5h/monitor.test.cjs \
+            product/d5h/vnstat-access.test.cjs \
+            product/d5h/wan-discovery.test.cjs \
+            product/gateway/gateway.test.cjs \
+            product/gateway/operational.test.cjs \
+            product/quota/allocation.test.cjs \
+            lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
+            lab/openwrt-policy-panel/compile.test.cjs
+
+      - name: Run C24 archive verification test when logs or skip guard exist
+        run: |
+          if [ -d reports/d5h/4b-20261220T104823Z-task ] || grep -q "skip:" product/quota/verify.test.cjs; then
+            node --test product/quota/verify.test.cjs
+          else
+            echo "::warning::Skipping product/quota/verify.test.cjs: private C24 raw logs are absent and PR #7 skip guard (4f5e7f2) is not yet merged."
+          fi
+
+      - name: Run gateway core Node.js tests when present
+        run: |
+          if [ -f product/gateway/core/tests/host.test.cjs ]; then
+            node --test product/gateway/core/tests/host.test.cjs
+          else
+            echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
+          fi

@@ -5,9 +5,10 @@ import shutil
 import sys
 
 TOOLS = [
-    "git", "codex", "docker", "podman", "qemu-system-x86_64",
-    "qemu-system-aarch64", "binwalk", "unblob", "semgrep",
-    "syft", "grype", "shellcheck"
+    "git", "gh", "python3", "node", "npm", "codex",
+    "docker", "podman", "qemu-system-x86_64", "qemu-system-aarch64",
+    "iptables", "ipset", "nft",
+    "binwalk", "unblob", "semgrep", "syft", "grype", "shellcheck",
 ]
 
 def main():
