@@ -90,7 +90,7 @@ jobs:
       - name: Run gateway core Node.js tests when present
         run: |
           if [ -f product/gateway/core/tests/host.test.cjs ]; then
-            node --test product/gateway/core/tests/host.test.cjs
+            node --test product/gateway/core/tests/host.test.cjs product/gateway/core/tests/panel-contract.test.cjs
           else
             echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
