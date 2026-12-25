@@ -6,10 +6,12 @@ import json
 import os
 from pathlib import Path
 import pwd
+import signal
 import subprocess
 import time
 import uuid
 
+import hn_backend
 import hn_config
 import hn_health
 import hn_render
@@ -18,11 +20,20 @@ from hn_platform import LAB
 
 HERE = Path(__file__).resolve().parent
 RUN = Path('/run/hn-core')
+PROC, MODULES = Path('/proc'), Path('/sys/module')
 FLUSH_ON = ('groups', 'devices', 'unknownDevices', 'rules', 'vpn', 'firewall', 'dns')
 
 
+class DataplaneError(RuntimeError):
+    """The kernel refused a policy or a counter read. The next tick tries again."""
+
+
+def within(ns, *args):
+    return (['ip', 'netns', 'exec', ns] if ns else []) + [str(a) for a in args]
+
+
 def cmd(*args, ns=None, input=None, check=True, timeout=15):
-    argv = (['ip', 'netns', 'exec', ns] if ns else []) + [str(a) for a in args]
+    argv = within(ns, *args)
     p = subprocess.run(argv, input=input, text=True, capture_output=True, timeout=timeout)
     if check and p.returncode:
         raise RuntimeError(f'{" ".join(argv[:8])}: {p.stderr.strip()[:400]}')
@@ -61,8 +72,9 @@ class Core:
 
     def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
         self.p, self.ns, self.state = platform, platform.ns, state
+        self.dataplane = hn_backend.create(platform, cmd)
         self.clock = clock or (lambda: datetime.datetime.now(datetime.timezone.utc))
-        self.config = hn_config.validate(hn_config.DEFAULT, platform)
+        self.config = hn_config.validate(hn_config.default(platform), platform)
         self.revision, self.history, self.days, self.months = 0, [], {}, {}
         self.profiles, self.events, self.pending = {}, [], None
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
@@ -70,6 +82,7 @@ class Core:
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
+        self.spent = set()
         self.load()
 
     # -- persistence ------------------------------------------------------
@@ -116,35 +129,93 @@ class Core:
     def account(self):
         if not self.installed:
             return
-        # Read-and-zero is atomic per counter, so nothing is counted twice.
-        rows = json.loads(cmd('nft', '-j', 'reset', 'counters', 'table', 'inet', 'hn_core', ns=self.ns))['nftables']
         # Attribute to the period the counters were installed for.
         day, month = self.installed_period
-        for row in (r['counter'] for r in rows if 'counter' in r):
-            if row['bytes']:
-                entity, direction = row['name'].rsplit('_', 1)
+        try:
+            counts = self.dataplane.counts()
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            raise DataplaneError(str(e)) from e
+        for (entity, direction), count in counts.items():
+            if count:
                 for bucket in (self.days.setdefault(day, {}), self.months.setdefault(month, {})):
-                    bucket.setdefault(entity, [0, 0])[direction == 'down'] += row['bytes']
-                self.dirty += row['bytes']
+                    bucket.setdefault(entity, [0, 0])[direction == 'down'] += count
+                self.dirty += count
         self.days = dict(sorted(self.days.items())[-62:])
         self.months = dict(sorted(self.months.items())[-24:])
 
     # -- static plumbing --------------------------------------------------
+    def reclaim(self):
+        """Remove what an earlier run left in the router's own network. mwan3 or netifd may
+        use the same priorities, so a rule is named by its whole shape, never by pref alone."""
+        self.end_orphans()
+        for z in self.p.zones:
+            # Before the links: a redirect to a missing device drops everything on the LAN.
+            if any('hnifb' in cmd('tc', 'filter', 'show', 'dev', z.dev, side, check=False).stdout for side in ('ingress', 'egress')):
+                cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', check=False)
+        tunnels = range(1, 9)
+        for dev in ('hnifbd', 'hnifbu', *(f'hnwg{t}' for t in tunnels)):
+            cmd('ip', 'link', 'del', dev, check=False)
+        marks = [*range(1, len(self.p.wans) + 1), *(hn_render.VPN + t for t in tunnels)]
+        rules = [(50, 'oif', w.dev, i) for i, w in enumerate(self.p.wans, 1)] + [(50, 'oif', f'hnwg{t}', hn_render.VPN + t) for t in tunnels]
+        rules += [(70, 'fwmark', m, m) for m in marks]
+        rules += [(80, 'uidrange', f'{uid}-{uid}', i) for uid in map(self.uid, ('dnsmasq', 'hnxray')) for i in range(1, len(self.p.wans) + 1)]
+        for fam in ('-4', '-6'):
+            own = [(60, 'from', a, i) for i, w in enumerate(self.p.wans, 1) if (a := w.addr4 if fam == '-4' else w.addr6)]
+            for pref, key, value, mark in rules + own:
+                cmd('ip', fam, 'rule', 'del', 'pref', pref, key, value, 'lookup', 100 + mark, check=False)
+            for mark in marks:
+                cmd('ip', fam, 'route', 'flush', 'table', 100 + mark, check=False)
+
+    @staticmethod
+    def end_orphans():
+        """After a crash, dnsmasq and Xray still hold their ports. Only processes started with a file of ours match."""
+        def argv(d):
+            try:
+                return (d / 'cmdline').read_text(errors='replace').split('\0')
+            except OSError:  # it ended meanwhile
+                return ['']
+        ours = {str(HERE / 'hn_probe.py'), *(f'--conf-file={RUN}/dns{t}.conf' for t in range(9)), *(f'{RUN}/xray{t}.json' for t in range(1, 9))}
+        found = []
+        for d in PROC.glob('[0-9]*'):
+            args = argv(d)
+            # The name too: an editor may have the same file open.
+            if ours & set(args) and Path(args[0]).name in ('dnsmasq', 'xray', 'python3'):
+                try:
+                    os.kill(int(d.name), signal.SIGKILL)
+                    found.append(d)
+                except ProcessLookupError:
+                    pass
+        end = time.monotonic() + 3
+        while any(argv(d) != [''] for d in found) and time.monotonic() < end:
+            time.sleep(.05)
+
+    @staticmethod
+    def uid(user):
+        return pwd.getpwnam(user).pw_uid
+
     def start(self):
+        bypass = [m for m in self.p.offload if (MODULES / m).exists()]
+        if bypass:
+            # Nothing is changed yet. Policies would look active while traffic passes around them.
+            raise RuntimeError('HARDWARE_OFFLOAD_ACTIVE: ' + ', '.join(bypass))
         RUN.mkdir(mode=0o711, exist_ok=True)
         RUN.chmod(0o711)
-        resolv = Path('/etc/netns') / self.ns / 'resolv.conf'
-        resolv.parent.mkdir(parents=True, exist_ok=True)
-        resolv.write_text('nameserver 127.0.0.1\noptions timeout:1 attempts:2\n')
         n = self.ns
+        if n:
+            resolv = Path('/etc/netns') / n / 'resolv.conf'
+            resolv.parent.mkdir(parents=True, exist_ok=True)
+            resolv.write_text('nameserver 127.0.0.1\noptions timeout:1 attempts:2\n')
+        self.dataplane.start()
         # src_valid_mark must stay 0: with TPROXY marks the client's address would be
         # looked up in the tunnel's "local default" table and dropped as a martian.
         cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
-            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', 'net.mptcp.enabled=1', ns=n)
+            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
         for w in self.p.wans:
             cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=n)
         for z in self.p.zones:
             cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
+        if not n:
+            self.reclaim()
         for ifb in ('hnifbd', 'hnifbu'):
             cmd('ip', 'link', 'add', ifb, 'type', 'ifb', ns=n)
             cmd('ip', 'link', 'set', ifb, 'up', ns=n)
@@ -152,14 +223,17 @@ class Core:
             for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
                 table = 100 + i
                 for z in self.p.zones:
-                    cmd('ip', fam, 'route', 'add', z.net4 if fam == '-4' else z.net6, 'dev', z.dev, 'table', table, ns=n)
-                cmd('ip', fam, 'route', 'add', 'default', 'via', via, 'dev', w.dev, 'table', table, ns=n)
+                    for net in [z.net4] if fam == '-4' else z.nets6:
+                        cmd('ip', fam, 'route', 'add', net, 'dev', z.dev, 'table', table, ns=n)
+                if src:
+                    cmd('ip', fam, 'route', 'add', 'default', *(['via', via] if via else []), 'dev', w.dev, 'table', table, ns=n)
+                    cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=n)
                 cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
                 cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=n)
-                cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=n)
                 cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', i, 'lookup', table, ns=n)
-        cmd('ip', 'mptcp', 'limits', 'set', 'subflows', 8, 'add_addr_accepted', 8, ns=n)
-        self.probe = subprocess.Popen(['ip', 'netns', 'exec', n, 'python3', '-u', str(HERE / 'hn_probe.py')],
+        if self.p.mptcp:
+            cmd('ip', 'mptcp', 'limits', 'set', 'subflows', 8, 'add_addr_accepted', 8, ns=n)
+        self.probe = subprocess.Popen(within(n, 'python3', '-u', HERE / 'hn_probe.py'),
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         # Default-deny is in place before any path is considered usable.
         self.install(self.config)
@@ -207,8 +281,8 @@ class Core:
         caps = '+net_admin,+net_raw,+net_bind_service'
         with (RUN / f'xray{tid}.log').open('w') as log:
             self.tunnels[tid]['process'] = subprocess.Popen(
-                ['ip', 'netns', 'exec', self.ns, 'setpriv', '--reuid', 'hnxray', '--regid', 'hnxray', '--clear-groups', '--no-new-privs',
-                 '--inh-caps', caps, '--ambient-caps', caps, str(HERE / 'xray'), 'run', '-config', str(RUN / f'xray{tid}.json')], stdout=log, stderr=log)
+                within(self.ns, 'setpriv', '--reuid', 'hnxray', '--regid', 'hnxray', '--clear-groups', '--no-new-privs',
+                 '--inh-caps', caps, '--ambient-caps', caps, HERE / 'xray', 'run', '-config', RUN / f'xray{tid}.json'), stdout=log, stderr=log)
 
     def wireguard(self, tid):
         """(Re)configure the peer; re-resolves the endpoint and follows the uplink."""
@@ -229,7 +303,7 @@ class Core:
             if self.uplink:
                 endpoint = f'[{p["host"]}]:{p["port"]}' if ':' in p['host'] else f'{p["host"]}:{p["port"]}'
                 # WG retries DNS for long; bound it. A later tick tries again.
-                r = subprocess.run(['ip', 'netns', 'exec', self.ns, 'timeout', '3', 'wg', 'set', f'hnwg{tid}', 'peer', p['publicKey'], 'endpoint', endpoint],
+                r = subprocess.run(within(self.ns, 'timeout', 3, 'wg', 'set', f'hnwg{tid}', 'peer', p['publicKey'], 'endpoint', endpoint),
                                    capture_output=True, env={**os.environ, 'WG_ENDPOINT_RESOLUTION_RETRIES': '1'})
                 self.tunnels[tid]['endpoint'] = r.returncode == 0
         finally:
@@ -254,7 +328,7 @@ class Core:
     # -- DNS --------------------------------------------------------------
     def dns_start(self, tid=0):
         stop(self.dns.get(tid))
-        listen = [z.gw4 for z in self.p.zones] + [z.gw6 for z in self.p.zones] + (['127.0.0.1'] if not tid else [])
+        listen = [z.gw4 for z in self.p.zones] + [g for z in self.p.zones for g in z.gws6] + (['127.0.0.1'] if not tid else [])
         lines = ['no-resolv', 'no-hosts', 'bind-interfaces', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
                  f'pid-file={RUN}/dns{tid}.pid', *(f'listen-address={a}' for a in listen), *(f'address=/{d}/' for d in self.active['dns']['blocked'])]
         if not tid:
@@ -265,21 +339,28 @@ class Core:
             lines.append(f'server=127.0.0.1#{hn_vpn.DNS_IN + tid}')
         file = RUN / f'dns{tid}.conf'
         file.write_text('\n'.join(lines) + '\n')
-        self.dns[tid] = subprocess.Popen(['ip', 'netns', 'exec', self.ns, 'dnsmasq', '--keep-in-foreground', f'--conf-file={file}'],
+        self.dns[tid] = subprocess.Popen(within(self.ns, 'dnsmasq', '--keep-in-foreground', f'--conf-file={file}'),
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # -- dataplane --------------------------------------------------------
     def order(self, config):
         healthy = [i for i in config['wan']['order'] if config['wan']['enabled'][i - 1] and self.wan_health[i - 1].ok]
-        return self.latency.order(healthy) if config['wan']['mode'] == 'latency' else healthy
+        if config['wan']['mode'] != 'latency':
+            return healthy
+        # Only the best path is chosen by RTT; the order of the others selects nothing.
+        best = self.latency.order(healthy)[:1]
+        return best + [i for i in healthy if i not in best]
 
     def install(self, config):
-        self.account()
         day, month, hour = self.periods()
         up = [t['id'] for t in config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnels and self.tunnel_health[t['id']].ok]
         alive = self.order(config)
-        text = hn_render.nft(config, alive, up, self.profiles, self.usage, hour, self.p)
-        cmd('nft', '-f', '-', ns=self.ns, input=text)
+        try:
+            self.dataplane.install(config, alive, up, self.profiles, self.usage, hour, self.account)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            self.event('INSTALL_FAILED')
+            raise DataplaneError(str(e)) from e
+        self.spent = self.dataplane.spent(config, self.usage)
         self.installed, self.installed_period = (alive, up, hour, day), (day, month)
         lost = [i for i in self.alive if i not in alive] + [hn_render.VPN + t for t in self.up if t not in up]
         # A connection is pinned to its path; when the path is gone, let it start over.
@@ -295,12 +376,12 @@ class Core:
         if uplink != self.uplink:
             dead = self.uplink is not None and self.uplink not in self.alive
             for fam in ('-4', '-6'):
-                while cmd('ip', fam, 'rule', 'del', 'pref', 80, ns=self.ns, check=False).returncode == 0:
-                    pass
-                if uplink:
-                    for user in ('dnsmasq', 'hnxray'):
-                        uid = pwd.getpwnam(user).pw_uid
-                        cmd('ip', fam, 'rule', 'add', 'pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup', 100 + uplink, ns=self.ns)
+                for uid in map(self.uid, ('dnsmasq', 'hnxray')):
+                    rule = ('pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup')
+                    for i in filter(None, (self.uplink, uplink)):
+                        cmd('ip', fam, 'rule', 'del', *rule, 100 + i, ns=self.ns, check=False)
+                    if uplink:
+                        cmd('ip', fam, 'rule', 'add', *rule, 100 + uplink, ns=self.ns)
             self.uplink = uplink
             for tid, run in self.tunnels.items():
                 if run['type'] == 'wireguard':
@@ -327,14 +408,14 @@ class Core:
             cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', ns=self.ns, check=False)
         for ifb in ('hnifbd', 'hnifbu'):
             cmd('tc', 'qdisc', 'del', 'dev', ifb, 'root', ns=self.ns, check=False)
-        lines = hn_render.tc(config, self.p)
+        lines = self.dataplane.tc(config)
         if lines:
             cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(lines) + '\n')
         self.shaped = lines
 
     def activate(self, config):
         """Make the running system match config. Idempotent."""
-        old = getattr(self, 'active', None)
+        old, redo = self.active, self.unfinished
         self.active = config
         wanted = {t['id']: t for t in config['vpn']['tunnels'] if t['enabled']}
         for tid in list(self.tunnels):
@@ -343,18 +424,26 @@ class Core:
                 self.tunnel_stop(tid)
         # Drop what the new policy forbids before anything new starts.
         self.install(config)
-        if old is not None and any(old[k] != config[k] for k in FLUSH_ON):
+        if redo or old is not None and any(old[k] != config[k] for k in FLUSH_ON):
             cmd('conntrack', '-F', ns=self.ns, check=False)
-        if old is None or old['dns'] != config['dns']:
+        if redo or old is None or old['dns'] != config['dns']:
             for tid in (0, *self.tunnels):
                 self.dns_start(tid)
         for tid, t in wanted.items():
             if tid not in self.tunnels:
-                self.tunnel_start(t)
-        if hn_render.tc(config, self.p) != getattr(self, 'shaped', None):
+                try:
+                    self.tunnel_start(t)
+                except Exception:
+                    # A half-built tunnel would look started to the next attempt.
+                    if tid in self.tunnels:
+                        self.tunnel_stop(tid)
+                    raise
+        if self.dataplane.tc(config) != getattr(self, 'shaped', None):
             self.shape(config)
+        self.unfinished = False
 
     active = None
+    unfinished = False  # a rollback failed halfway: tunnels, DNS or old connections may not match the policy
 
     # -- transactions -----------------------------------------------------
     def apply(self, config, revision, confirm_seconds=0, fault=None):
@@ -378,7 +467,11 @@ class Core:
                 self.event('CONFIG_COMMITTED', revision=self.revision)
         except Exception:
             self.pending, self.config, self.revision = None, old, old_revision
-            self.activate(old)
+            try:
+                self.activate(old)
+            except Exception:
+                self.unfinished = True
+                raise
             self.event('CONFIG_ROLLBACK')
             raise
 
@@ -386,7 +479,7 @@ class Core:
         self.history = (self.history + [{'revision': revision, 'at': self.clock().isoformat(timespec='seconds'), 'config': config}])[-10:]
 
     def confirm(self, revision):
-        hn_config.need(self.pending and revision == self.revision, 'NOTHING_TO_CONFIRM')
+        hn_config.need(self.pending and self.pending['deadline'] and revision == self.revision, 'NOTHING_TO_CONFIRM')
         old, self.pending = self.pending, None
         self.remember(old['config'], old['revision'])
         self.save()
@@ -394,11 +487,17 @@ class Core:
 
     def revert(self):
         hn_config.need(self.pending, 'NOTHING_TO_CONFIRM')
-        old, self.pending = self.pending, None
+        old, unconfirmed, self.pending = self.pending, self.config, None
         self.config = old['config']
         # Never reuse a number that a client has already seen for other content.
         self.revision += 1
-        self.activate(self.config)
+        try:
+            self.activate(self.config)
+        except DataplaneError:
+            # Overdue and no longer confirmable: every tick repeats the whole step.
+            self.pending, self.config, self.active = {**old, 'deadline': 0}, unconfirmed, unconfirmed
+            self.revision -= 1
+            raise
         self.save()
         self.event('CONFIG_ROLLBACK', reason='not confirmed')
 
@@ -467,10 +566,19 @@ class Core:
                 self.wireguard(tid)
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
-        if self.installed != (self.order(self.config), up, hour, day):
+        if self.unfinished:
+            try:
+                self.activate(self.config)
+            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+                raise DataplaneError(str(e)) from e
+            self.event('CONFIG_ROLLBACK', reason='completed late')
+        elif self.installed != (self.order(self.config), up, hour, day) or not self.dataplane.intact:
             self.install(self.config)
         else:
             self.account()
+            # Once per exhausted quota, so that the closed rule covers every protocol.
+            if self.dataplane.spent(self.config, self.usage) - self.spent:
+                self.install(self.config)
         if self.dirty >= self.SAVE_BYTES or self.dirty and time.monotonic() - self.saved_at >= self.SAVE_SECONDS:
             self.save()
 

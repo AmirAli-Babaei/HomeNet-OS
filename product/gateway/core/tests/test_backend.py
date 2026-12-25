@@ -1,0 +1,491 @@
+"""The xtables driver and the controller above it, against a small model of the kernel."""
+import copy
+import dataclasses
+import datetime
+import json
+from pathlib import Path
+import sys
+import tempfile
+import types
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+for missing in ('pwd', 'tty'):
+    try:
+        __import__(missing)
+    except ImportError:  # not on Windows
+        sys.modules[missing] = types.ModuleType(missing)
+import hn_backend
+import hn_config as cfg
+import hn_core
+import hn_platform
+import hn_service
+import hn_xtables as xt
+from test_core import base
+
+P = dataclasses.replace(hn_platform.LAB, ns=None, dataplane='xtables', mptcp=False)
+BUILTIN = {'mangle': ('PREROUTING', 'POSTROUTING', 'OUTPUT'), 'nat': ('PREROUTING', 'POSTROUTING'), 'filter': ('INPUT', 'FORWARD')}
+
+
+class FakeKernel:
+    """Tables hold [bytes, rule] rows. A table commits as a whole or not at all."""
+    def __init__(self):
+        self.t = {f: {t: {c: [] for c in chains} for t, chains in BUILTIN.items()} for f in (4, 6)}
+        self.sets, self.links, self.rules, self.routes = {}, set(), [], []
+        self.fail, self.log = lambda argv, text: False, []
+
+    def __call__(self, *args, ns=None, input=None, check=True, timeout=15):
+        argv = [str(a) for a in args]
+        self.log.append((argv, input))
+        try:
+            if self.fail(argv, input or ''):
+                raise RuntimeError('INJECTED')
+            out, code = getattr(self, argv[0].split('-')[0], lambda *_: '')(argv, input) or '', 0
+        except RuntimeError:
+            if check:
+                raise
+            out, code = '', 1
+        return out if check else types.SimpleNamespace(stdout=out, returncode=code)
+
+    def iptables(self, argv, text, fam=4):
+        tables = self.t[fam]
+        if argv[0].endswith('-save'):
+            return '\n'.join(line for t, chains in tables.items() for line in
+                             [f'*{t}', *(f':{c} - [0:0]' for c in chains), *(f'[1:{n}] -A {c} {r}' for c, rows in chains.items() for n, r in rows), 'COMMIT'])
+        if not argv[0].endswith('-restore'):
+            table, chain, rule = argv[4], argv[6], ' '.join(argv[8:])
+            tables[table][chain].insert(0, [0, rule])
+            return None
+        for part in text.split('COMMIT\n')[:-1]:
+            head, *lines = part.splitlines()
+            chains = copy.deepcopy(tables[head[1:]])
+            for line in lines:
+                op, _, rest = line.partition(' ')
+                if op[0] == ':':
+                    chains[op[1:]] = []
+                elif op == '-X':
+                    del chains[rest]
+                else:
+                    chain, _, rule = rest.partition(' ')
+                    target = rule.split(' -j ')[-1].split(' -g ')[-1].removeprefix('-j ').removeprefix('-g ').split()[0]
+                    if target.startswith('HN') and target not in chains or chain not in chains:
+                        raise RuntimeError(f'no chain {target}')
+                    chains[chain].append([0, rule])
+            if '--test' not in argv:
+                tables[head[1:]] = chains
+
+    def ip6tables(self, argv, text):
+        return self.iptables(argv, text, 6)
+
+    def ipset(self, argv, _):
+        a = [x for x in argv[1:] if x != '-exist']
+        if a[0] == 'create':
+            self.sets.setdefault(a[1], None)
+        elif a[0] == 'add':
+            self.sets[a[1]] = 0
+        elif a[0] == 'destroy':
+            del self.sets[a[1]]
+        elif a[1] == '-n':
+            return '\n'.join(self.sets)
+        else:
+            return '' if self.sets[a[1]] is None else f'create x\nadd {a[1]} HN_PORTS packets 1 bytes {self.sets[a[1]]}'
+
+    def ip(self, argv, _):
+        fam, a = (argv[1], argv[2:]) if argv[1] in ('-4', '-6') else ('', argv[1:])
+        if a[:2] == ['link', 'add']:
+            if a[2] in self.links:
+                raise RuntimeError('File exists')
+            self.links.add(a[2])
+        elif a[:2] == ['link', 'del']:
+            if a[2] not in self.links:
+                raise RuntimeError('Cannot find device')
+            self.links.remove(a[2])
+        elif a[0] == 'rule':
+            row = (fam, dict(zip(a[2::2], a[3::2])))
+            found = next((r for r in self.rules if r[0] == fam and row[1].items() <= r[1].items()), None)
+            if a[1] == 'add':
+                if row in self.rules:
+                    raise RuntimeError('File exists')
+                self.rules.append(row)
+            elif found:
+                self.rules.remove(found)
+            else:
+                raise RuntimeError('No such file')
+        elif a[:2] == ['route', 'add']:
+            if (fam, a[2:]) in self.routes:
+                raise RuntimeError('File exists')
+            self.routes.append((fam, a[2:]))
+        elif a[:2] == ['route', 'flush']:
+            self.routes = [r for r in self.routes if not (r[0] == fam and r[1][-1] == a[-1])]
+
+    # -- what other programs and traffic do ---------------------------------
+    def flush(self, table, remove=False):
+        for fam in (4, 6):
+            for c in list(self.t[fam][table]):
+                self.t[fam][table][c] = []
+                if remove and c not in BUILTIN[table]:
+                    del self.t[fam][table][c]
+
+    def count(self, chain, n, fam=4):
+        self.t[fam]['mangle'][chain][0][0] += n
+
+    def guarded(self):
+        return [bool(self.t[f]['mangle'].get('HN_GUARD')) for f in (4, 6)]
+
+
+def restoring(argv, text):
+    return argv[0].endswith('-restore') and '--test' not in argv and ':HN_FWD' in text
+
+
+class Driver(unittest.TestCase):
+    def setUp(self):
+        self.k = FakeKernel()
+        self.x = hn_backend.Xtables(P, self.k)
+        self.x.start()
+        self.config = cfg.validate(base(), P)
+        self.config['devices'][0]['dailyBytes'] = 10 ** 9
+        self.install()
+
+    def install(self):
+        self.x.install(self.config, [1, 2, 3], [], {}, lambda *_: 0, 12, self.x.counts)
+
+    def test_deltas(self):
+        self.k.count('HNC_d1u', 100)
+        self.k.count('HNC_d1u', 20, 6)
+        self.assertEqual(self.x.counts()['d1', 'up'], 120)
+        self.k.count('HNC_d1u', 5)
+        self.assertEqual((self.x.counts()['d1', 'up'], self.x.counts()['d1', 'up']), (5, 0))
+        self.install()
+        self.assertEqual(self.k.t[4]['mangle']['HNC_d1u'][0][0], 105)
+
+    def test_failed_read_counts_nothing(self):
+        self.k.count('HNC_d1u', 100)
+        self.k.fail = lambda argv, _: argv[0].startswith('ip6tables')
+        with self.assertRaises(RuntimeError):
+            self.x.counts()
+        self.k.fail = lambda *_: False
+        self.assertEqual(self.x.counts()['d1', 'up'], 100)
+
+    def test_failed_load_stays_held_until_a_retry(self):
+        for tool in ('iptables', 'ip6tables'):
+            with self.subTest(tool=tool):
+                self.k.fail = lambda argv, text: argv[0].startswith(tool) and restoring(argv, text)
+                with self.assertRaises(RuntimeError):
+                    self.install()
+                self.assertEqual(self.k.guarded(), [True, True])
+                self.x.counts()
+                self.assertFalse(self.x.intact)
+                self.k.fail = lambda *_: False
+                self.install()
+                self.x.counts()
+                self.assertTrue(self.x.intact)
+                self.assertEqual(self.k.guarded(), [False, False])
+
+    def test_failed_check_never_holds(self):
+        before = copy.deepcopy(self.k.t)
+        self.k.fail = lambda argv, _: '--test' in argv
+        with self.assertRaises(RuntimeError):
+            self.install()
+        self.assertEqual(self.k.t, before)
+        self.assertFalse(self.x.intact)
+
+    def test_retry_keeps_a_raised_guard_until_the_end(self):
+        self.k.fail = restoring
+        with self.assertRaises(RuntimeError):
+            self.install()
+        self.k.fail = lambda argv, _: '--test' in argv
+        with self.assertRaises(RuntimeError):
+            self.install()
+        self.assertEqual(self.k.guarded(), [True, True])
+
+    def test_missing_hook(self):
+        self.k.t[6]['filter']['FORWARD'] = []
+        self.x.counts()
+        self.assertFalse(self.x.intact)
+        self.install()
+        self.assertEqual([r for _, r in self.k.t[6]['filter']['FORWARD']], ['-j HN_FWD'])
+        self.assertEqual(len(self.k.t[4]['filter']['FORWARD']), 1)
+
+    def test_empty_counter_is_refilled_once(self):
+        self.k.count('HNC_d1u', 100)
+        self.k.count('HNC_d1d', 70)
+        self.x.counts()
+        self.k.t[4]['mangle']['HNC_d1u'] = []
+        self.x.counts()
+        self.assertFalse(self.x.intact)
+        self.install()
+        self.assertEqual(self.k.t[4]['mangle']['HNC_d1u'], [[0, '-j RETURN']])
+        self.assertEqual(self.k.t[4]['mangle']['HNC_d1d'], [[70, '-j RETURN']])
+        self.k.count('HNC_d1u', 300)
+        out = self.x.counts()
+        self.assertEqual((out['d1', 'up'], out['d1', 'down'], self.x.intact), (300, 0, True))
+
+    def test_flush_between_count_and_snapshot(self):
+        self.k.count('HNC_d1u', 100)
+
+        def account():
+            self.x.counts()
+            self.k.flush('mangle')
+        self.x.install(self.config, [1, 2, 3], [], {}, lambda *_: 0, 12, account)
+        self.k.count('HNC_d1u', 300)
+        self.assertEqual(self.x.counts()['d1', 'up'], 300)
+
+    def test_everything_flushed_and_removed(self):
+        for table in BUILTIN:
+            self.k.flush(table, remove=True)
+        self.x.counts()
+        self.assertFalse(self.x.intact)
+        self.install()
+        self.x.counts()
+        self.assertTrue(self.x.intact)
+        self.assertEqual(self.k.guarded(), [False, False])
+
+    def test_quota_seen(self):
+        self.k.sets['HNQ_d1_day'] = 700
+        self.assertEqual(self.x.quota_seen(['HNQ_d1_day', 'HNQ_g1_day']), {'HNQ_d1_day': 700, 'HNQ_g1_day': 0})
+        self.config['devices'][0]['dailyBytes'] = 0
+        self.install()
+        self.assertEqual(set(self.k.sets), {'HN_PORTS'})
+
+    def test_second_start_does_not_count_again(self):
+        self.k.count('HNC_d1u', 100)
+        x = hn_backend.Xtables(P, self.k)
+        x.start()
+        self.k.count('HNC_d1u', 7)
+        self.assertEqual(x.counts()['d1', 'up'], 7)
+
+    def test_first_deny_leaves_own_services_open(self):
+        k = FakeKernel()
+        zone, wan = dataclasses.replace(P.zones[0], services=(('tcp', 22),)), dataclasses.replace(P.wans[0], services=(('udp', 68),))
+        hn_backend.Xtables(dataclasses.replace(P, zones=(zone,), wans=(wan,)), k).start()
+        rows = [r for _, r in k.t[4]['filter']['HN_IN']]
+        self.assertEqual(rows[-3:], ['-i hnlan -p tcp --dport 22 -j ACCEPT', '-i hnw1 -p udp --dport 68 -j ACCEPT', '-j DROP'])
+
+
+class Nftables(unittest.TestCase):
+    def test_removed_table_is_installed_again(self):
+        state = {'error': None}
+
+        def cmd(*args, **_):
+            if args[1] == '-j':
+                if state['error']:
+                    raise RuntimeError(state['error'])
+                return json.dumps({'nftables': [{'counter': {'name': 'd1_up', 'bytes': 7}}]})
+            state['error'] = None
+        x = hn_backend.Nftables(hn_platform.LAB, cmd)
+        install = lambda: x.install(cfg.validate(base()), [1, 2, 3], [], {}, lambda *_: 0, 12, x.counts)
+        install()
+        self.assertEqual(x.counts(), {('d1', 'up'): 7})
+        for error, intact in (('timeout', True), ('Error: No such file or directory', False)):
+            state['error'] = error
+            with self.assertRaises(RuntimeError):
+                x.counts()
+            self.assertEqual(x.intact, intact)
+        install()
+        self.assertTrue(x.intact and x.ready)
+
+
+class Controller(unittest.TestCase):
+    def setUp(self):
+        self.k, self.rtt = FakeKernel(), {'w1': 10, 'w2': 20, 'w3': 30}
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        process = mock.Mock(**{'poll.return_value': None})
+        # os.O_DIRECTORY, needed by the real atomic(), does not exist on Windows.
+        for target, name, value in ((hn_core, 'cmd', self.k), (hn_core, 'RUN', self.dir / 'run'), (hn_core.subprocess, 'Popen', lambda *_a, **_k: process),
+                                    (hn_core, 'pwd', types.SimpleNamespace(getpwnam=lambda n: types.SimpleNamespace(pw_uid=len(n), pw_gid=1))),
+                                    (hn_core, 'atomic', lambda f, d, mode=0: f.write_text(json.dumps(d))), (hn_core.Core, 'measure', lambda _s: self.rtt)):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.core = self.start()
+
+    def start(self, platform=P):
+        core = hn_core.Core(platform, self.dir, lambda: datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc))
+        core.start()
+        core.tick()
+        self.installs, real = 0, core.dataplane.install
+
+        def install(*a):
+            self.installs += 1
+            real(*a)
+        core.dataplane.install = install
+        return core
+
+    def apply(self, **kw):
+        c = base(vpn={'tunnels': []}, **{k: v for k, v in kw.items() if k != 'confirm'})
+        c['devices'][0]['dailyBytes'] = 1_000_000
+        self.core.apply(c, self.core.revision, kw.get('confirm', 0))
+        self.installs = 0
+
+    def test_exhausted_quota_reinstalls_once(self):
+        self.apply()
+        self.core.tick()
+        self.k.count('HNC_d1u', 1_000_000 - xt.MARGIN - 1)
+        self.core.tick()
+        self.assertEqual(self.installs, 0)
+        self.k.count('HNC_d1u', 1)
+        for _ in range(3):
+            self.core.tick()
+        self.assertEqual(self.installs, 1)
+        self.assertIn('-j DROP', [r for _, r in self.k.t[4]['mangle']['HN_d1u']])
+        self.assertEqual(hn_backend.Nftables(P, self.k).spent(self.core.config, self.core.usage), set())
+
+    def test_order_of_the_other_wans_changes_nothing(self):
+        self.apply(wan={**cfg.DEFAULT['wan'], 'mode': 'latency'})
+        self.core.tick()
+        self.installs = 0
+        self.rtt = {'w1': 10, 'w2': 90, 'w3': 20}
+        for _ in range(8):
+            self.core.tick()
+        self.assertEqual((self.installs, self.core.alive), (0, [1, 2, 3]))
+        self.rtt = {'w1': 200, 'w2': 90, 'w3': 20}
+        for _ in range(12):
+            self.core.tick()
+        self.assertEqual((self.installs, self.core.alive), (1, [3, 1, 2]))
+
+    def test_service_survives_a_failed_install(self):
+        self.apply()
+        self.rtt = {'w1': None, 'w2': 20, 'w3': 30}
+        self.k.fail = restoring
+        with mock.patch('builtins.print') as log:
+            for _ in range(4):
+                hn_service.tick(self.core)
+        self.assertTrue(log.called)
+        self.assertEqual(self.k.guarded(), [True, True])
+        self.assertEqual(self.core.events[-1]['event'], 'INSTALL_FAILED')
+        self.k.fail = lambda *_: False
+        hn_service.tick(self.core)
+        self.assertEqual((self.k.guarded(), self.core.alive), ([False, False], [2, 3]))
+
+    def test_other_failures_still_stop_the_service(self):
+        with mock.patch.object(hn_core.Core, 'measure', side_effect=RuntimeError('PROBE_EXITED')), self.assertRaisesRegex(RuntimeError, 'PROBE_EXITED'):
+            hn_service.tick(self.core)
+
+    def test_failed_revert_is_repeated(self):
+        self.apply()
+        old = self.core.config
+        self.apply(unknownDevices='block', confirm=60)
+        revision = self.core.revision
+        self.core.pending['deadline'] = 0
+        self.k.fail = restoring
+        with mock.patch('builtins.print'):
+            hn_service.tick(self.core)
+        with self.assertRaisesRegex(ValueError, 'NOTHING_TO_CONFIRM'):
+            self.core.confirm(revision)
+        self.assertEqual(self.k.guarded(), [True, True])
+        self.k.fail = lambda *_: False
+        hn_service.tick(self.core)
+        self.assertEqual((self.core.config, self.core.pending, self.core.revision, self.k.guarded()), (old, None, revision + 1, [False, False]))
+
+    def test_failed_rollback_is_completed(self):
+        """A stopped tunnel must return and connections of the rejected policy must end."""
+        self.core.profiles[1] = {'type': 'vless'}
+        started = []
+
+        def tunnel_start(core, t):
+            started.append(t['id'])
+            core.tunnels[t['id']] = {'spec': (json.dumps(core.profiles[t['id']], sort_keys=True), t['bond']), 'type': 'vless', 'process': None}
+            core.tunnel_health[t['id']] = hn_core.hn_health.Hysteresis()
+        with mock.patch.object(hn_core.Core, 'tunnel_start', tunnel_start), mock.patch.object(hn_core.Core, 'tunnel_stop', lambda c, t: (c.tunnels.pop(t), c.tunnel_health.pop(t))), \
+                mock.patch('builtins.print'):
+            c = base()
+            self.core.apply(c, self.core.revision)
+            self.k.fail = restoring
+            with self.assertRaises(hn_core.DataplaneError):
+                self.core.apply({**c, 'vpn': {'tunnels': []}, 'rules': []}, self.core.revision)
+            self.assertEqual((started, self.core.tunnels), ([1], {}))
+            hn_service.tick(self.core)
+            self.assertTrue(self.core.unfinished)
+            self.k.fail = lambda *_: False
+            self.k.log.clear()
+            hn_service.tick(self.core)
+            self.assertEqual((started, list(self.core.tunnels), self.core.unfinished, self.k.guarded()), ([1, 1], [1], False, [False, False]))
+            self.assertIn(['conntrack', '-F'], [argv for argv, _ in self.k.log])
+            hn_service.tick(self.core)
+            self.assertEqual(started, [1, 1])
+
+    def test_half_started_tunnel_is_removed(self):
+        self.core.profiles[1] = {'type': 'vless'}
+        stopped = []
+
+        def tunnel_start(core, t):
+            core.tunnels[t['id']] = {'spec': None, 'type': 'vless', 'process': None}
+            raise RuntimeError('INJECTED')
+        with mock.patch.object(hn_core.Core, 'tunnel_start', tunnel_start), mock.patch.object(hn_core.Core, 'tunnel_stop', lambda c, t: (stopped.append(t), c.tunnels.pop(t))):
+            with self.assertRaisesRegex(RuntimeError, 'INJECTED'):
+                self.core.apply(base(), self.core.revision)
+        self.assertEqual((stopped, self.core.tunnels, self.core.unfinished), ([1], {}, False))
+
+    def test_hardware_offload_refuses_before_any_change(self):
+        self.k.log.clear()
+        (self.dir / 'hw_nat').mkdir()
+        with mock.patch.object(hn_core, 'MODULES', self.dir):
+            with self.assertRaisesRegex(RuntimeError, 'HARDWARE_OFFLOAD_ACTIVE: hw_nat'):
+                self.start(dataclasses.replace(P, offload=('hw_nat', 'mtk_warp')))
+            self.assertEqual(self.k.log, [])
+            self.start(dataclasses.replace(P, offload=('mtk_warp',)))
+
+    def test_only_own_orphans_are_ended(self):
+        proc, run, killed = self.dir / 'proc', hn_core.RUN, []
+        for pid, argv in ((11, ['dnsmasq', '--keep-in-foreground', f'--conf-file={run}/dns0.conf']), (12, ['xray', 'run', '-config', f'{run}/xray3.json']),
+                          (13, ['dnsmasq', '-C', '/etc/dnsmasq.conf']), (14, ['vi', f'{run}/xray3.json'])):
+            (proc / str(pid)).mkdir(parents=True)
+            (proc / str(pid) / 'cmdline').write_text('\0'.join(argv) + '\0')
+
+        def kill(pid, _):
+            killed.append(pid)
+            (proc / str(pid) / 'cmdline').unlink()
+        with mock.patch.object(hn_core, 'PROC', proc), mock.patch.object(hn_core.os, 'kill', kill), mock.patch.object(hn_core.signal, 'SIGKILL', 9, create=True):
+            hn_core.Core.end_orphans()
+        self.assertEqual(sorted(killed), [11, 12])
+
+    def test_tick_repairs_a_missing_hook(self):
+        self.apply()
+        self.k.t[4]['filter']['FORWARD'] = []
+        self.core.tick()
+        self.core.tick()
+        self.assertEqual([r for _, r in self.k.t[4]['filter']['FORWARD']], ['-j HN_FWD'])
+
+    def test_start_again_without_reboot(self):
+        self.apply()
+        self.k.count('HNC_d1u', 5000)
+        foreign = [('-4', {'pref': '70', 'fwmark': '0x100/0xf00', 'lookup': '101'}), ('-4', {'pref': '80', 'to': '192.0.2.1', 'lookup': '250'}),
+                   ('-6', {'pref': '50', 'oif': 'hnw1', 'lookup': '250'})]
+        self.k.rules += foreign
+        self.k.links.add('hnwg3')
+        self.core.close()
+        rules, routes = len(self.k.rules), len(self.k.routes)
+        self.core = self.start()
+        self.assertEqual((len(self.k.rules), len(self.k.routes), self.k.links), (rules, routes, {'hnifbd', 'hnifbu'}))
+        self.assertTrue(all(r in self.k.rules for r in foreign))
+        self.core.tick()
+        self.assertEqual(self.core.usage('d1', 'day'), 5000)
+
+    def test_failed_start_can_be_repeated(self):
+        self.k.fail = lambda argv, _: argv[:4] == ['ip', '-6', 'rule', 'add']
+        with self.assertRaises(RuntimeError):
+            self.start()
+        self.k.fail = lambda *_: False
+        self.start()
+
+    def test_uplink_rule_moves_and_leaves_others(self):
+        other = ('-4', {'pref': '80', 'to': '192.0.2.1', 'lookup': '250'})
+        self.k.rules.append(other)
+        self.core.follow(2)
+        self.assertEqual([r[1]['lookup'] for r in self.k.rules if r[1]['pref'] == '80'], ['250', '102', '102', '102', '102'])
+
+    def test_zone_without_ipv6_gets_no_ipv6_route(self):
+        self.k = FakeKernel()
+        with mock.patch.object(hn_core, 'cmd', self.k):
+            zones = tuple(dataclasses.replace(z, gw6=None, net6=None) for z in P.zones)
+            self.start(dataclasses.replace(P, zones=zones))
+        self.assertFalse(any(z.dev in r for f, r in self.k.routes if f == '-6' for z in zones))
+        self.assertNotIn('listen-address=None', (self.dir / 'run' / 'dns0.conf').read_text())
+
+
+if __name__ == '__main__':
+    unittest.main()

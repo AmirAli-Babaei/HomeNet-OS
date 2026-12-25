@@ -20,6 +20,14 @@ LIMITS = {'downKbit', 'upKbit', 'dailyBytes', 'monthlyBytes'}
 DOMAIN = re.compile(r'(?=.{1,253}\Z)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\Z')
 
 
+def default(platform=LAB):
+    """The initial configuration for a router with this many uplinks."""
+    c, n = copy.deepcopy(DEFAULT), len(platform.wans)
+    c['wan'].update(weights=(c['wan']['weights'] + [1] * n)[:n], enabled=[True] * n, order=list(range(1, n + 1)))
+    c['dns']['upstreams'] = list(platform.dns)
+    return c
+
+
 def need(ok, code):
     if not ok:
         raise ValueError(code)
@@ -66,11 +74,11 @@ def address(value, version, platform, code):
         raise ValueError(code) from None
     need(ip.version == version and getattr(ip, 'scope_id', None) is None, code)
     for z in platform.zones:
-        net = ipaddress.ip_network(z.net4 if version == 4 else z.net6)
-        if ip in net:
-            reserved = {ipaddress.ip_address(z.gw4 if version == 4 else z.gw6), net.network_address}
+        nets = [ipaddress.ip_network(x) for x in ([z.net4] if version == 4 else z.nets6)]
+        if any(ip in net for net in nets):
+            reserved = {ipaddress.ip_address(x) for x in ([z.gw4] if version == 4 else z.gws6)} | {net.network_address for net in nets}
             if version == 4:
-                reserved.add(net.broadcast_address)
+                reserved.add(nets[0].broadcast_address)
             need(ip not in reserved, code)
             return str(ip), z.name
     raise ValueError(code)
@@ -125,6 +133,7 @@ def validate(config, platform=LAB, profiles=None):
         need(integer(t['id'], 1, 8) and type(t['enabled']) is bool and type(t['bond']) is bool, 'INVALID_TUNNEL')
         need(profiles is None or t['id'] in profiles, 'UNKNOWN_PROFILE')
         need(profiles is None or not t['bond'] or profiles[t['id']]['type'] == 'vless', 'BOND_NEEDS_VLESS')
+        need(platform.mptcp or not t['bond'], 'BOND_UNSUPPORTED')
     tunnels = unique(c['vpn']['tunnels'], 'DUPLICATE_TUNNEL')
 
     def device_ref(v):
@@ -150,7 +159,8 @@ def validate(config, platform=LAB, profiles=None):
         device_ref(b['device'])
         service(b, 'INVALID_SERVICE')
         if b['destination'] is not None:
-            need(isinstance(b['destination'], str), 'INVALID_DESTINATION')
+            # ipaddress accepts any text, even a line break, as an IPv6 scope after "%".
+            need(isinstance(b['destination'], str) and '%' not in b['destination'], 'INVALID_DESTINATION')
             try:
                 b['destination'] = str(ipaddress.ip_network(b['destination']))
             except ValueError:

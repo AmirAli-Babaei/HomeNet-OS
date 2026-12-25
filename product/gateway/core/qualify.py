@@ -249,7 +249,9 @@ def _(b):
         total = c.usage('d1', 'day')
         # The kernel stops at the limit. It never overshoots; it can stop up to one
         # aggregated (GSO, 64 KiB) packet early because a packet is never split.
-        assert 300000 - 66000 < total <= 300000, total
+        # ipset enforcement (xtables) reserves one more such packet, so it stops earlier.
+        early = 66000 if c.p.dataplane == 'nftables' else 132000
+        assert 300000 - early < total <= 300000, total
         # Reinstalling the rules must grant only the true remainder, not a fresh quota.
         c.install(c.config)
         for _i in range(3):
@@ -307,7 +309,8 @@ def _(b):
     # Unlisted IPv6 source of the same machine must not bypass the policy.
     assert l.ask('fd42:6:200::50') is None
     # Server 1 dies: fail over to tunnel 2; nothing may appear in clear text.
-    sniff = [capture(GW, f'hnw{i}', f'host {ECHO4} or host fd42:6:9::10') for i in (1, 2, 3)]
+    # Outgoing only: the server may still retransmit into a connection that an earlier test cut.
+    sniff = [capture(GW, f'hnw{i}', f'dst host {ECHO4} or dst host fd42:6:9::10') for i in (1, 2, 3)]
     cmd('ip', 'link', 'set', 'hnsw1', 'down', ns=NET)
     assert b.until(lambda: c.up == [2]) and l.ask() == '10.250.2.2'
     cmd('ip', 'link', 'set', 'hnsw2', 'down', ns=NET)
@@ -315,7 +318,7 @@ def _(b):
     dead = {'v4': l.ask(), 'v6': l.ask(C6), 'dns': l.lookup('dead.gateway.lab'), 'hardcodedDns': l.lookup('dead.gateway.lab', server=DNS)}
     leaks = sum((captured(p) for p in sniff), [])
     assert not any(dead.values()) and not leaks, (dead, leaks[:3])
-    control = capture(GW, 'hnw1', f'host {ECHO4}')
+    control = capture(GW, 'hnw1', f'dst host {ECHO4}')
     assert l.ask(B) == W1 and captured(control), 'capture positive control'
     for i in (1, 2):
         cmd('ip', 'link', 'set', f'hnsw{i}', 'up', ns=NET)
@@ -403,7 +406,7 @@ def _(b):
     if 3 not in c.profiles:
         c.profile_import(3, 'raw', l.xray(3, 'raw'), [DNS])
         time.sleep(1)
-    for bond in (False, True):
+    for bond in (False, True) if c.p.mptcp else (False,):
         b.set(devices=[device(1, 10)], vpn={'tunnels': [{'id': 3, 'enabled': True, 'bond': bond}]}, rules=[rule(1, 'vpn', tunnels=[3])])
         assert b.until(lambda: c.up == [3], 30)
         for step, wan, broken in (('lost', 2, True), ('returned', 1, False)):
@@ -482,6 +485,8 @@ def lab_platform():
 
 def main():
     only = set(sys.argv[1:])
+    if unknown := only - {name for name, _ in check.tests}:
+        raise SystemExit(f'UNKNOWN_TEST {" ".join(sorted(unknown))}')
     lab, state = Lab(), Path(tempfile.mkdtemp(prefix='hn-qualify-', dir='/run'))
     bench = None
     try:
