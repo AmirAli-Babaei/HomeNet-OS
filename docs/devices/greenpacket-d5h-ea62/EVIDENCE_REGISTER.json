@@ -1,0 +1,397 @@
+{
+  "schema": 1,
+  "device": "GreenPacket D5H-EA62",
+  "issue": "HNET-05",
+  "base_commit": "de44a06121732bf383840ae4d7c7a01d3e4664f5",
+  "updated_at": "2026-12-25",
+  "status_vocabulary": [
+    "CONFIRMED",
+    "STRONGLY_SUPPORTED",
+    "REPORTED",
+    "INFERRED",
+    "UNKNOWN"
+  ],
+  "provenance_caveat": "Syslog/backup archives were obtained via official panel downloads on 2026-12-21 with sizes/SHA-256 recorded, but raw files are kept outside Git and HTTP status/Content-Disposition were not recorded. Log-derived facts are therefore STRONGLY_SUPPORTED, not CONFIRMED; backup contents are not cited as confirmed.",
+  "facts": [
+    {
+      "id": "D5H-F01",
+      "claim": "Panel identity: ProductModel and displayed HardwareVersion are both 'D5H-EA62'; SoftwareVersion is 130.4249.401.051.",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/phase5c-live-final-r2-20261221/CAPTURE-2026-12-21T12-35-25-740Z.json",
+        "reports/d5h/device-readonly-20261221T102108Z/DEVICE_REAL_FACTS.md",
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Displayed HardwareVersion equals the model string and does NOT identify the physical board/PCB revision."
+    },
+    {
+      "id": "D5H-F02",
+      "claim": "Live read-only WebUI capture returned network status Connected/LTE, 4G signal metrics (RSRP/RSRQ/RSSI/SINR), connected client count, and DHCP server enabled.",
+      "status": "CONFIRMED",
+      "sources": [
+        "reports/d5h/phase5c-live-final-r2-20261221/CAPTURE-2026-12-21T12-35-25-740Z.json",
+        "product/d5h/PHASE5C_FA.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Momentary values only; client count is aggregate, no names/IP/MAC stored."
+    },
+    {
+      "id": "D5H-F03",
+      "claim": "No verified readable WAN traffic counter (RX/TX bytes/packets) exists via approved paths on build 130.4249.401.051; traffic is UNAVAILABLE, not estimated.",
+      "status": "CONFIRMED",
+      "sources": [
+        "product/d5h/PHASE5C_FA.md",
+        "product/d5h/PHASE5D_FA.md",
+        "product/d5h/PHASE5E_FA.md",
+        "product/d5h/live.cjs"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Scoped negative result: an undiscovered interface in unextracted components remains UNKNOWN."
+    },
+    {
+      "id": "D5H-F04",
+      "claim": "Direct API use is not live-approved: every catalog entry has liveApproved:false; backup/logs are EXPORT_ACTION/BLOCKED.",
+      "status": "CONFIRMED",
+      "sources": [
+        "product/d5h/catalog.cjs",
+        "product/d5h/adapter.cjs",
+        "product/d5h/README_FA.md"
+      ],
+      "observed_at": null,
+      "notes": "Code state on main de44a061; ordinary WebUI observation is the only approved live path."
+    },
+    {
+      "id": "D5H-F05",
+      "claim": "Project state is LAB_ONLY with a narrow D5H_WEBUI_READ_ONLY exception for the owner's own panel; config writes, install, upgrade, reboot, reset and shell remain prohibited.",
+      "status": "CONFIRMED",
+      "sources": [
+        "docs/ai-engineering/PROJECT_STATE.md",
+        "docs/devices/greenpacket-d5h-ea62/AUTHORIZATION_REQUIREMENTS.md"
+      ],
+      "observed_at": null,
+      "notes": "Policy fact, not a device capability."
+    },
+    {
+      "id": "D5H-F06",
+      "claim": "Kernel version 4.19.205 appears in early_system.log inside the official Syslog archive (SHA-256 recorded in the report).",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_SYSLOG_ANALYSIS.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Raw archive is kept outside Git; HTTP status/Content-Disposition were not recorded, so provenance is incomplete."
+    },
+    {
+      "id": "D5H-F07",
+      "claim": "Syslog identifies a MediaTek MT7531AE rev 1 Ethernet switch.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_SYSLOG_ANALYSIS.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Port mapping, PHY/MAC and offload behavior UNKNOWN."
+    },
+    {
+      "id": "D5H-F08",
+      "claim": "MT7915 Wi-Fi driver initialization appears in syslog; MT7915 also appears in the backup profile.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_SYSLOG_ANALYSIS.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Radio wiring, PCI attachment and RF calibration UNKNOWN. Backup contents are not cited as confirmed."
+    },
+    {
+      "id": "D5H-F09",
+      "claim": "Syslog announces 50 MTK-NAND partitions; 49 MTD ranges were extracted with names/offsets/sizes.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_SYSLOG_ANALYSIS.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Log-derived map, no physical validation; the highest range end does not prove physical NAND capacity."
+    },
+    {
+      "id": "D5H-F10",
+      "claim": "A/B layout names exist: boot_a/boot_b (32 MiB each), rootfs_a/rootfs_b (64 MiB each), rootfs_sig_a/rootfs_sig_b (1 MiB each), lk/tee/md1img A/B pairs.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "product/d5h/README_FA.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Active slot, fallback policy and signature policy UNKNOWN."
+    },
+    {
+      "id": "D5H-F11",
+      "claim": "user_data partition range is 462,946,304 bytes (~441.5 MiB) in the log-derived MTD map.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Range size from log only; filesystem, free space and writability UNKNOWN."
+    },
+    {
+      "id": "D5H-F12",
+      "claim": "Vendor modem-stack dependencies appear in syslog: CCCI v6, DPMAIF, mt6880 platform/driver naming, SCP dependency.",
+      "status": "STRONGLY_SUPPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "mt6880 is a driver/platform name in the log; exact SoC is NOT established."
+    },
+    {
+      "id": "D5H-F13",
+      "claim": "Official Backup Configuration and Syslog downloads were obtained once via the panel (sizes and SHA-256 recorded); restore was never tested.",
+      "status": "REPORTED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_BACKUP_ANALYSIS.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_SYSLOG_ANALYSIS.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Raw files live outside Git (private-d5h-extract); HTTP status not recorded; config backup is not a firmware/recovery backup."
+    },
+    {
+      "id": "D5H-F14",
+      "claim": "Etisalat branding and owner-reported Super Admin access.",
+      "status": "REPORTED",
+      "sources": [
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md",
+        "docs/ai-engineering/PROJECT_STATE.md",
+        "docs/devices/greenpacket-d5h-ea62/DEVICE_PROFILE.md"
+      ],
+      "observed_at": null,
+      "notes": "Session level and system access unconfirmed."
+    },
+    {
+      "id": "D5H-F15",
+      "claim": "Thermal warning message and shutdown under heat/load have been reported.",
+      "status": "REPORTED",
+      "sources": [
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md",
+        "docs/knowledge-base/20_RISK_REGISTER.md"
+      ],
+      "observed_at": null,
+      "notes": "No numeric temperature, sensor location, PMIC or root cause."
+    },
+    {
+      "id": "D5H-F16",
+      "claim": "Related D5H family models use MediaTek T750 / MT6890 platform.",
+      "status": "REPORTED",
+      "sources": [
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md",
+        "docs/knowledge-base/18_EVIDENCE_LEDGER.md"
+      ],
+      "observed_at": null,
+      "notes": "RELATED-MODEL only; must not be generalized to this board/SKU."
+    },
+    {
+      "id": "D5H-F17",
+      "claim": "Presence of rootfs_sig_a/rootfs_sig_b suggests some signature/check mechanism exists for rootfs.",
+      "status": "INFERRED",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "product/d5h/README_FA.md"
+      ],
+      "observed_at": "2026-12-21",
+      "notes": "Algorithm, keys, enforcement and unlock policy UNKNOWN."
+    },
+    {
+      "id": "D5H-F18",
+      "claim": "Exact board/PCB revision is unknown; displayed HardwareVersion does not identify it.",
+      "status": "UNKNOWN",
+      "sources": [
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md",
+        "reports/d5h/device-readonly-20261221T102108Z/DEVICE_REAL_FACTS.md"
+      ],
+      "observed_at": null,
+      "notes": "No CONFIRMED-EXACT board-level identification exists."
+    },
+    {
+      "id": "D5H-F19",
+      "claim": "RAM capacity/type and exact flash type/capacity/geometry are unknown.",
+      "status": "UNKNOWN",
+      "sources": [
+        "docs/knowledge-base/07_D5H_EA62_ETISALAT_PROFILE.md",
+        "docs/ai-engineering/PROJECT_STATE.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md"
+      ],
+      "observed_at": null,
+      "notes": "Partition ranges give at most a lower bound, not capacity."
+    },
+    {
+      "id": "D5H-F20",
+      "claim": "Exact SoC, CPU architecture/cores, DTB and full kernel config are unknown.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "docs/ai-engineering/PROJECT_STATE.md"
+      ],
+      "observed_at": null,
+      "notes": "Family-level T750/MT6890 and log mt6880 naming do not settle this."
+    },
+    {
+      "id": "D5H-F21",
+      "claim": "Boot chain details (preloader/lk/tee roles, active slot, fallback, unlock) are unknown beyond partition names.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_OPENWRT_FEASIBILITY.md",
+        "product/d5h/README_FA.md"
+      ],
+      "observed_at": null,
+      "notes": ""
+    },
+    {
+      "id": "D5H-F22",
+      "claim": "No signed factory firmware image matching this exact device/build is in hand.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/FIRMWARE_FEASIBILITY.md",
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_OPENWRT_FEASIBILITY.md"
+      ],
+      "observed_at": null,
+      "notes": "Local Firmware Update menu presence does not prove image availability or acceptance."
+    },
+    {
+      "id": "D5H-F23",
+      "claim": "No independent recovery method (separate from normal boot/config restore) is proven.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/FIRMWARE_FEASIBILITY.md",
+        "docs/knowledge-base/21_OPEN_QUESTIONS.md"
+      ],
+      "observed_at": null,
+      "notes": "Config backup restore is untested and is not firmware recovery."
+    },
+    {
+      "id": "D5H-F24",
+      "claim": "Calibration/NV data location and preservation method (nvcfg/nvdata/protect/nvram partitions exist by name) are unknown.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_HARDWARE_ARCHITECTURE.md",
+        "docs/ai-engineering/PROJECT_STATE.md"
+      ],
+      "observed_at": null,
+      "notes": "Partition names only; contents must not be read/copied without authorization."
+    },
+    {
+      "id": "D5H-F25",
+      "claim": "Thermal root cause is unknown.",
+      "status": "UNKNOWN",
+      "sources": [
+        "docs/knowledge-base/20_RISK_REGISTER.md",
+        "docs/knowledge-base/21_OPEN_QUESTIONS.md"
+      ],
+      "observed_at": null,
+      "notes": "Needs time-stamped temperature/power evidence under an approved plan."
+    },
+    {
+      "id": "D5H-F26",
+      "claim": "Vendor support path (GreenPacket/Etisalat SDK, official image, recovery tooling, permission) is unknown/unobtained.",
+      "status": "UNKNOWN",
+      "sources": [
+        "reports/d5h/device-readonly-20261221T102108Z/D5H_OPENWRT_FEASIBILITY.md"
+      ],
+      "observed_at": null,
+      "notes": "SDK and matching official image still to be requested."
+    }
+  ],
+  "recovery_gates": [
+    {
+      "id": "GATE-01",
+      "gate": "Exact board revision identified",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F01",
+        "D5H-F18"
+      ],
+      "next_step": "Obtain non-sensitive PCB/board identification via owner-approved read-only means (label/photo of markings, vendor documentation); do not open/modify hardware without a separate approved plan."
+    },
+    {
+      "id": "GATE-02",
+      "gate": "RAM and flash capacity/type/geometry known",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F09",
+        "D5H-F19"
+      ],
+      "next_step": "Find vendor datasheet for the exact SKU or an approved read-only source; partition ranges alone are insufficient."
+    },
+    {
+      "id": "GATE-03",
+      "gate": "Partition map and boot chain understood (active slot, fallback, roles)",
+      "status": "PARTIAL",
+      "evidence": [
+        "D5H-F09",
+        "D5H-F10",
+        "D5H-F21"
+      ],
+      "next_step": "Corroborate the log-derived MTD map with a second independent read-only source and document slot/fallback semantics from vendor docs; no boot experiments."
+    },
+    {
+      "id": "GATE-04",
+      "gate": "Kernel config / DTB / ABI known",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F06",
+        "D5H-F20"
+      ],
+      "next_step": "Obtain matching kernel config/DTB from vendor SDK or official image metadata; do not extract from device without authorization."
+    },
+    {
+      "id": "GATE-05",
+      "gate": "Signed factory image for exact device/build in hand",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F17",
+        "D5H-F22"
+      ],
+      "next_step": "Request official signed image + hashes from GreenPacket/Etisalat for build 130.4249.401.051; verify provenance before any use."
+    },
+    {
+      "id": "GATE-06",
+      "gate": "Independent recovery proven",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F23",
+        "D5H-F13"
+      ],
+      "next_step": "Document and, only under a separate written hardware plan, prove a recovery path that does not depend on normal boot; config-backup restore alone does not satisfy this."
+    },
+    {
+      "id": "GATE-07",
+      "gate": "Calibration/NV preservation method known",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F24"
+      ],
+      "next_step": "Identify calibration/NV partitions and a vendor-supported preservation/restore method on paper first; never read or copy NV contents without explicit authorization."
+    },
+    {
+      "id": "GATE-08",
+      "gate": "Thermal root cause identified",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F15",
+        "D5H-F25"
+      ],
+      "next_step": "Collect time-stamped temperature/power observations under an approved read-only plan; stop on any thermal warning."
+    },
+    {
+      "id": "GATE-09",
+      "gate": "Vendor support / SDK / permission obtained",
+      "status": "BLOCKED",
+      "evidence": [
+        "D5H-F26"
+      ],
+      "next_step": "Contact GreenPacket/Etisalat support for SDK, official image and recovery documentation; record the answer in this register."
+    }
+  ]
+}
