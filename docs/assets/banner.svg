@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1026"/><stop offset=".55" stop-color="#123a6d"/><stop offset="1" stop-color="#0e7c86"/>
+    </linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <g stroke="#ffffff" stroke-opacity=".14"><path d="M0 260 C300 200 500 300 800 230 S1200 160 1280 190" fill="none"/><path d="M0 300 C350 240 600 330 900 260 S1200 210 1280 230" fill="none"/></g>
+  <g fill="none" stroke="url(#acc)" stroke-width="5" stroke-linecap="round">
+    <path d="M150 210 V120"/><path d="M110 150 a55 55 0 0 1 80 0"/><path d="M85 120 a90 90 0 0 1 130 0"/>
+  </g>
+  <circle cx="150" cy="222" r="11" fill="#34d399"/>
+  <text x="270" y="140" font-family="Segoe UI, Arial, sans-serif" font-size="76" font-weight="800" fill="#ffffff">HomeNet OS</text>
+  <text x="274" y="192" font-family="Segoe UI, Arial, sans-serif" font-size="30" fill="#cfe8ff">Multi-WAN gateway firmware for D5H + X28</text>
+  <text x="274" y="238" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#9fd8c9">Persian RTL panel · VPN policy · Failover · QoS · LAB_ONLY</text>
+</svg>
