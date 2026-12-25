@@ -461,6 +461,64 @@ def _(b):
     return {'revision': rev, 'dayBytes': used}
 
 
+QUERY = '''import socket,sys,os,struct
+kind,src,dst,port,name=sys.argv[1:6];i=os.urandom(2)
+q=i+bytes.fromhex('01000001000000000000')+b''.join(bytes([len(x)])+x.encode() for x in name.split('.'))+bytes.fromhex('0000010001')
+s=socket.socket(socket.AF_INET6 if ':' in dst else socket.AF_INET,socket.SOCK_DGRAM if kind=='udp' else socket.SOCK_STREAM)
+s.settimeout(1.5);s.bind((src,0))
+try:s.connect((dst,int(port)));s.send(q if kind=='udp' else struct.pack('!H',len(q))+q);r=s.recv(2048)
+except OSError:print('DENIED');sys.exit()
+r=r if kind=='udp' else r[2:]
+print('ANSWER' if r[:2]==i and r[3]&15==0 and r[6:8]!=b'\\0\\0' else 'OTHER')
+'''
+
+
+@check('internal_dns_ports_are_private')
+def _(b):
+    # A tunnel's resolver is reached only through the redirect of port 53, never
+    # directly, and with a global VPN rule unlisted clients cannot sidestep it.
+    c, l = b.core, b.lab
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+
+    def query(kind, src, port, name):
+        gateway = 'fd42:6:200::1' if ':' in src else '10.200.0.1'
+        return cmd('python3', '-c', QUERY, kind, src, gateway, port, f'{name}.gateway.lab', ns=LAN, timeout=20).strip()
+
+    unlisted6 = 'fd42:6:200::50'
+    b.set()
+    assert query('udp', unlisted6, 53, 'control') == 'ANSWER', 'positive control'
+    vpn = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}
+    cases = [(k, s) for k in ('udp', 'tcp') for s in (A, C6, B, D6)]
+    b.set(devices=[device(1, 10), device(2, 11)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])])
+    assert b.until(lambda: c.up == [1]), c.rtt
+    l.dnslog.write_text('')
+    normal = [query(k, s, 53, f'n{i}') for i, (k, s) in enumerate(cases)]
+    direct = [query(k, s, 5301, f'd{i}') for i, (k, s) in enumerate(cases)]
+    log = l.dnslog.read_text()
+    assert normal == ['ANSWER'] * 8 and direct == ['DENIED'] * 8, (normal, direct)
+    # Device 1 was answered by the tunnel's resolver, so there is one to protect.
+    path = ['10.250.1.2' if s in (A, C6) else W1 for _, s in cases]
+    assert all(f'n{i}.gateway.lab from {x}' in log for i, x in enumerate(path)) and not any(f'd{i}.gateway' in log for i in range(8)), log
+    b.set(devices=[device(1, 10)], vpn=vpn, rules=[rule(None, 'vpn', tunnels=[1])])
+    assert b.until(lambda: c.up == [1]), c.rtt
+    # Unlisted IPv6 is closed whenever a policy exists; unlisted IPv4 uses the tunnel.
+    cases = [('udp', B), ('tcp', B), ('udp', unlisted6)]
+    l.dnslog.write_text('')
+    found, log = [query(k, s, 53, f'up{i}') for i, (k, s) in enumerate(cases)], l.dnslog.read_text()
+    assert found == ['ANSWER', 'ANSWER', 'DENIED'] and all(f'up{i}.gateway.lab from 10.250.1.2' in log for i in (0, 1)) and 'up2.' not in log, (found, log)
+    cmd('ip', 'link', 'set', 'hnsw1', 'down', ns=NET)
+    try:
+        assert b.until(lambda: c.up == []), c.rtt
+        l.dnslog.write_text('')
+        found, log = [query(k, s, 53, f'down{i}') for i, (k, s) in enumerate(cases)], l.dnslog.read_text()
+        assert found == ['DENIED'] * 3 and 'down' not in log, (found, log)
+    finally:
+        cmd('ip', 'link', 'set', 'hnsw1', 'up', ns=NET)
+    assert b.until(lambda: c.up == [1], 40), c.rtt
+    return {'answeredOnPort53': 8, 'answeredOnPort5301': 0, 'unlistedDnsOutsideTunnel': 0}
+
+
 def reset(lab):
     """Return the gateway namespace to its pre-core state, as after a reboot."""
     cmd('nft', 'flush', 'ruleset', ns=GW)
