@@ -461,6 +461,53 @@ def _(b):
     return {'revision': rev, 'dayBytes': used}
 
 
+@check('tunnel_that_cannot_start_leaves_other_connections')
+def _(b):
+    """A rollback whose tunnel does not come back: denied for its device, invisible to the others."""
+    c, l = b.core, b.lab
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    cfg = dict(devices=[device(1, 10), device(2, 11)], vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+    b.set(**cfg)
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2'
+    tries = []
+
+    def broken(_t):
+        tries.append(time.monotonic())
+        raise RuntimeError('LAB_TUNNEL')
+
+    def fault():
+        raise RuntimeError('LAB_FAULT')
+    code = ("import socket,sys\ns=socket.create_connection(('198.18.9.10',46000),3,('10.200.0.11',0));s.settimeout(1.5)\n"
+            "for line in sys.stdin:\n try:s.send(b'x');print(s.recv(99).decode() or 'CLOSED',flush=True)\n except OSError as e:print('CUT',flush=True)\n")
+    c.tunnel_start = broken
+    try:
+        try:
+            c.apply({**b.base, 'devices': cfg['devices']}, c.revision, fault=fault)
+            raise AssertionError('accepted')
+        except RuntimeError as e:
+            assert str(e) == 'LAB_TUNNEL', e
+        p = l.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        seen, end = [], time.monotonic() + 25
+        while time.monotonic() < end:
+            try:
+                c.tick()
+            except hn_core.DataplaneError:
+                pass
+            p.stdin.write('\n')
+            p.stdin.flush()
+            seen.append(p.stdout.readline().strip())
+            time.sleep(1)
+        hn_core.stop(p)
+        assert set(seen) == {W1} and l.ask() is None and l.ask(C6) is None, seen
+        gaps = [round(y - x, 1) for x, y in zip(tries, tries[1:])]
+        assert 3 <= len(tries) <= 6 and gaps[-1] > gaps[1], gaps
+    finally:
+        del c.tunnel_start
+    assert b.until(lambda: c.up == [1], 70) and l.ask() == '10.250.1.2' and not c.unfinished
+    return {'answersOnOneConnection': len(seen), 'secondsBetweenTries': gaps}
+
+
 QUERY = '''import socket,sys,os,struct
 kind,src,dst,port,name=sys.argv[1:6];i=os.urandom(2)
 q=i+bytes.fromhex('01000001000000000000')+b''.join(bytes([len(x)])+x.encode() for x in name.split('.'))+bytes.fromhex('0000010001')

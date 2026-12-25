@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 RUN = Path('/run/hn-core')
 PROC, MODULES = Path('/proc'), Path('/sys/module')
 FLUSH_ON = ('groups', 'devices', 'unknownDevices', 'rules', 'vpn', 'firewall', 'dns')
+KERNEL_ERRORS = (RuntimeError, OSError, subprocess.SubprocessError)
 
 
 class DataplaneError(RuntimeError):
@@ -133,7 +134,7 @@ class Core:
         day, month = self.installed_period
         try:
             counts = self.dataplane.counts()
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        except KERNEL_ERRORS as e:
             raise DataplaneError(str(e)) from e
         for (entity, direction), count in counts.items():
             if count:
@@ -237,7 +238,15 @@ class Core:
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         # Default-deny is in place before any path is considered usable.
         self.install(self.config)
-        self.activate(self.config)
+        try:
+            self.activate(self.config)
+        except DataplaneError:
+            raise
+        except KERNEL_ERRORS as e:
+            # One tunnel that cannot start must not take the whole router down: its own
+            # traffic is denied by the installed policy, and tick() tries again.
+            self.incomplete()
+            self.event('TUNNEL_START_FAILED', error=str(e)[:200])
         self.event('SERVICE_READY')
         self.save()
 
@@ -362,7 +371,7 @@ class Core:
         alive = self.order(config)
         try:
             self.dataplane.install(config, alive, up, self.profiles, self.usage, hour, self.account)
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        except KERNEL_ERRORS as e:
             self.event('INSTALL_FAILED')
             raise DataplaneError(str(e)) from e
         self.spent = self.dataplane.spent(config, self.usage)
@@ -420,7 +429,8 @@ class Core:
 
     def activate(self, config):
         """Make the running system match config. Idempotent."""
-        old, redo = self.active, self.unfinished
+        old, redo = self.active, self.stale
+        self.stale = redo or old is not None and any(old[k] != config[k] for k in FLUSH_ON)
         self.active = config
         wanted = {t['id']: t for t in config['vpn']['tunnels'] if t['enabled']}
         for tid in list(self.tunnels):
@@ -429,11 +439,12 @@ class Core:
                 self.tunnel_stop(tid)
         # Drop what the new policy forbids before anything new starts.
         self.install(config)
-        if redo or old is not None and any(old[k] != config[k] for k in FLUSH_ON):
+        if self.stale:
             cmd('conntrack', '-F', ns=self.ns, check=False)
         if redo or old is None or old['dns'] != config['dns']:
             for tid in (0, *self.tunnels):
                 self.dns_start(tid)
+        self.stale = False
         for tid, t in wanted.items():
             if tid not in self.tunnels:
                 try:
@@ -454,7 +465,26 @@ class Core:
         self.unfinished = False
 
     active = None
-    unfinished = False  # a rollback failed halfway: tunnels, DNS or old connections may not match the policy
+    unfinished = False  # a rollback failed halfway: a tunnel or the shaping may not match the policy
+    stale = False  # connections, and after a failure DNS, may still follow the policy before this one
+    retry_at, retry_wait = 0, 1
+
+    def incomplete(self):
+        self.unfinished = True
+        self.retry_at, self.retry_wait = 0, 1
+
+    def complete(self):
+        """Finish what a failed rollback left. While only a tunnel is missing the right policy
+        is in force, so tries get rarer (2 s to a minute) and connections are cut once, not each time."""
+        try:
+            self.activate(self.config)
+        except DataplaneError:
+            raise  # the policy itself is not in: urgent, and nothing gets cut before it is
+        except KERNEL_ERRORS as e:
+            self.retry_wait = min(60, self.retry_wait * 2)
+            self.retry_at = time.monotonic() + self.retry_wait
+            raise DataplaneError(str(e)) from e
+        self.event('CONFIG_ROLLBACK', reason='completed late')
 
     # -- transactions -----------------------------------------------------
     def apply(self, config, revision, confirm_seconds=0, fault=None):
@@ -481,7 +511,7 @@ class Core:
             try:
                 self.activate(old)
             except Exception:
-                self.unfinished = True
+                self.incomplete()
                 raise
             self.event('CONFIG_ROLLBACK')
             raise
@@ -509,6 +539,12 @@ class Core:
             self.pending, self.config, self.active = {**old, 'deadline': 0}, unconfirmed, unconfirmed
             self.revision -= 1
             raise
+        except KERNEL_ERRORS as e:
+            # The old policy is installed; only a tunnel is missing.
+            self.incomplete()
+            self.save()
+            self.event('CONFIG_ROLLBACK', reason='not confirmed', error=str(e)[:200])
+            raise DataplaneError(str(e)) from e
         self.save()
         self.event('CONFIG_ROLLBACK', reason='not confirmed')
 
@@ -577,12 +613,8 @@ class Core:
                 self.tunnel_unhealthy(tid)
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
-        if self.unfinished:
-            try:
-                self.activate(self.config)
-            except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-                raise DataplaneError(str(e)) from e
-            self.event('CONFIG_ROLLBACK', reason='completed late')
+        if self.unfinished and time.monotonic() >= self.retry_at:
+            self.complete()
         elif self.installed != (self.order(self.config), up, hour, day) or not self.dataplane.intact:
             self.install(self.config)
         else:
