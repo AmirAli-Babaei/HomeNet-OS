@@ -32,3 +32,11 @@ node product/d5h/export.cjs --mock D5H_MOCK_SNAPSHOT.json
 - بازبین مستقل: اشکالات تغییر mode، رقابت نشست و اعتبارسنجی snapshot گزارش و اصلاح شدند؛ تست رگرسیون اضافه شد.
 
 بازگشت نرم‌افزاری با کنار گذاشتن پوشه `product/d5h` و حذف تغییرات کوچک import/script از `product/index.html`, `product/panel.js`, `product/browser.cjs` انجام می‌شود. پروژه Git نیست. قدم بعد ثبت schema واقعی و اثر endpointهای نمایشی از UI معمولی و تبدیل catalog به allowlist محدود بر اساس شواهد است.
+
+## فیکسچرهای مصنوعی Mock (2026-12-26)
+
+فایل `mock-fixtures.cjs` فیکسچرهای کاملاً مصنوعی و LAB_ONLY برای همهٔ ورودی‌های کاتالوگ است و `mock.cjs` از همان‌ها تغذیه می‌شود. مقادیر غیرحساس با مشاهدات فقط‌خواندنی پنل وب در `reports/d5h/webui-readonly-2026-12-25.md` هم‌خوان‌اند: اتصال هم‌زمان 5G NSA روی باند N78 و 4G روی B3/B7، چهار پروفایل Multi-APN (Class IDهای 0/1/7/8 و فقط Class 8 فعال)، Wi-Fi 6 دو بانده (5 GHz کانال 48/HT80 و 2.4 GHz کانال 11/HT20)، DHCP فعال با Lease ‏86400 ثانیه و رابط‌های مسیریابی `ccmni1` و `br-lan`.
+
+- همهٔ ورودی‌ها `liveApproved: false` و `synthetic: true` دارند؛ فیکسچر هیچ تماس زنده‌ای را مجاز نمی‌کند و خواندن‌های با schema ناشناخته همچنان `null`/مسدود می‌مانند.
+- هیچ شناسه یا راز واقعی وجود ندارد: نشانی‌ها فقط از پیشوندهای مستنداتی `192.0.2.0/24` و `198.51.100.0/24`، نام APNها `.example` و SSIDها با پیشوند `SYNTHETIC-` هستند؛ IMEI/IMSI/MSISDN/MAC/Serial/Cell ID/کلید Wi-Fi/گذرواژه ثبت نشده است.
+- اعتبارسنجی: `node --test product/d5h/*.test.cjs` (شامل `mock-fixtures.test.cjs`).
