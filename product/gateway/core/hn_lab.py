@@ -229,7 +229,8 @@ class Lab:
         return p.stdout.strip() if p.returncode == 0 else None
 
     def iperf(self, src='10.200.0.10', seconds=3, down=True, extra=(), port=5201):
-        p = cmd('iperf3', '-c', ECHO4, '-B', src, '-p', port, *(['-t', seconds] if '-n' not in extra else []), *(['-R'] if down else []), *extra, '-J', ns=LAN, check=False, timeout=seconds + 15)
+        # Only whole blocks are counted. The default of 128 KiB is a sixth of what 2 Mbit/s carries in 3 s.
+        p = cmd('iperf3', '-c', ECHO4, '-B', src, '-p', port, *([] if '-l' in extra else ['-l', '8K']), *(['-t', seconds] if '-n' not in extra else []), *(['-R'] if down else []), *extra, '-J', ns=LAN, check=False, timeout=seconds + 15)
         r = json.loads(p.stdout)
         assert 'sum_received' in r.get('end', {}), r.get('error')
         return r['end']['sum_received']['bits_per_second'] / 1000

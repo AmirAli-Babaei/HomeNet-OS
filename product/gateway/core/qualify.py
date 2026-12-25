@@ -3,10 +3,12 @@ import copy
 import datetime
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 
@@ -30,6 +32,42 @@ def group(i, **kw):
 
 def rule(dev, action, wan=None, tunnels=(), protocol=None, port=None):
     return {'device': dev, 'action': action, 'wan': wan, 'tunnels': list(tunnels), 'protocol': protocol, 'port': port}
+
+
+class Pauses:
+    """The time in which a thread that only wants to wake up got no CPU: the emulator was not running,
+    or the guest had more work than it can do. TCP slows down then, but it never gets faster."""
+    def __enter__(self):
+        self.lost, self.began, self.on = 0, time.monotonic(), True
+
+        def watch():
+            last = self.began
+            while self.on:
+                time.sleep(.01)
+                now = time.monotonic()
+                self.lost += now - last if now - last > .03 else 0
+                last = now
+        self.thread = threading.Thread(target=watch, daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.on = False
+        self.thread.join()
+        self.share = self.lost / (time.monotonic() - self.began)
+
+
+def rate(measure, low, high):
+    """measure() returns kbit/s. Above high is always a failure. Below low is one as well,
+    unless the guest was paused meanwhile: then the number says nothing and is taken again."""
+    for _i in range(5):
+        with Pauses() as p:
+            got = measure()
+        assert not high(got), ('above the cap', got)
+        if not low(got):
+            return got
+        assert p.share > .15, ('below the floor on a guest that was running', got, round(p.share, 2))
+    raise AssertionError(f'HOST_TOO_SLOW: paused {p.share:.0%} of the time, last {got}')
 
 
 class Bench:
@@ -212,17 +250,18 @@ def _(b):
     b.set()
     out['baseline'] = l.iperf(seconds=1)
     b.set(groups=[group(1, downKbit=6000)], devices=[device(1, 10, downKbit=2000, upKbit=1000, group=1), device(2, 11, group=1)])
-    out['down1'] = l.iperf()
-    out['up1'] = l.iperf(down=False, seconds=8)
-    both = [subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', s, '-p', p, '-t', '4', '-R', '-J'], stdout=subprocess.PIPE, text=True) for s, p in ((A, '5201'), (B, '5202'))]
-    rates = [json.loads(p.communicate(timeout=20)[0])['end']['sum_received']['bits_per_second'] / 1000 for p in both]
-    out['together'] = rates
+    out['down1'] = rate(l.iperf, lambda x: x <= 1500, lambda x: x >= 2100)
+    out['up1'] = rate(lambda: l.iperf(down=False, seconds=5), lambda x: x <= 700, lambda x: x >= 1100)
+
+    def both():
+        run = [subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', s, '-p', p, '-t', '4', '-l', '8K', '-R', '-J'], stdout=subprocess.PIPE, text=True) for s, p in ((A, '5201'), (B, '5202'))]
+        return [json.loads(p.communicate(timeout=20)[0])['end']['sum_received']['bits_per_second'] / 1000 for p in run]
+    out['together'] = rate(both, lambda x: sum(x) <= 4800 or x[1] <= 3000, lambda x: sum(x) >= 6300 or x[0] >= 2100)
     l.spawn(NET, 'iperf3', '-s', '-B', 'fd42:6:9::10', '-p', '5203')
     time.sleep(.3)
-    r = json.loads(cmd('iperf3', '-c', 'fd42:6:9::10', '-B', C6, '-p', 5203, '-t', 3, '-R', '-J', ns=LAN, timeout=20))
-    out['down1v6'] = r['end']['sum_received']['bits_per_second'] / 1000
-    assert out['baseline'] > 50000 and 1500 < out['down1'] < 2100 and 700 < out['up1'] < 1100 and 1500 < out['down1v6'] < 2100, out
-    assert 4800 < sum(rates) < 6300 and rates[0] < 2100 and rates[1] > 3000, out
+    six = lambda: json.loads(cmd('iperf3', '-c', 'fd42:6:9::10', '-B', C6, '-p', 5203, '-t', 3, '-l', '8K', '-R', '-J', ns=LAN, timeout=20))['end']['sum_received']['bits_per_second'] / 1000
+    out['down1v6'] = rate(six, lambda x: x <= 1500, lambda x: x >= 2100)
+    assert out['baseline'] > 50000, out
     return out
 
 
@@ -368,22 +407,29 @@ def _(b):
 @check('bonding_mptcp')
 def _(b):
     c, l, out = b.core, b.lab, {}
-    rates = (4, 6, 8)
-    for i, r in enumerate(rates, 1):
-        l.netem(i, 'tbf', 'rate', f'{r}mbit', 'burst', '16kb', 'latency', '100ms')
+    tun = {'tunnels': [{'id': 3, 'enabled': True, 'bond': True}]}
+    b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[3])])
+    assert b.until(lambda: c.up == [3], 30)
+    # Encryption in the emulator is slow. With links faster than that, this would measure the
+    # host's CPU. All links shrink by one factor, so every ratio asked for below stays the same.
+    out['tunnelLimitKbit'] = round(min(max(l.iperf(down=d) for _i in range(2)) for d in (True, False)))
+    scale = min(1, .6 * out['tunnelLimitKbit'] / 18000)
+    assert scale > .06, f'HOST_TOO_SLOW: {out}'
+    links = [round(1000 * scale * r) for r in (4, 6, 8)]
+    out['linksKbit'] = links
+    for i, r in enumerate(links, 1):
+        l.netem(i, 'tbf', 'rate', f'{r}kbit', 'burst', '16kb', 'latency', '100ms')
     try:
         out['singleKbit'] = []
         for i in (1, 2, 3):
             b.set(devices=[device(1, 10)], rules=[rule(1, 'forced', i)])
-            out['singleKbit'].append(round(l.iperf()))
-        tun = {'tunnels': [{'id': 3, 'enabled': True, 'bond': True}]}
+            out['singleKbit'].append(round(rate(l.iperf, lambda x: x < .8 * links[i - 1], lambda x: x > 1.05 * links[i - 1])))
         b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[3])])
         assert b.until(lambda: c.up == [3], 30)
         for name, down in (('bondedDownKbit', True), ('bondedUpKbit', False)):
-            out[name] = round(l.iperf(seconds=6, down=down))
-            assert out[name] > max(out['singleKbit']) * 1.4, out
+            out[name] = round(rate(lambda: l.iperf(seconds=6, down=down), lambda x: x <= max(out['singleKbit']) * 1.4, lambda x: x > sum(links) * 1.05))
         # One path dies while a single TCP connection is transferring.
-        p = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', '5201', '-t', '14', '-i', '1', '-R', '-J'], stdout=subprocess.PIPE, text=True)
+        p = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', '5201', '-t', '14', '-i', '1', '-l', '8K', '-R', '-J'], stdout=subprocess.PIPE, text=True)
         time.sleep(4)
         l.outage(3, True)
         b.until(lambda: p.poll() is not None, 30)
@@ -391,7 +437,7 @@ def _(b):
         assert 'error' not in r, r.get('error')
         per = [round(x['sum']['bits_per_second'] / 1000) for x in r['intervals']]
         out['sameConnectionKbitPerSecond'] = per
-        assert len(r['intervals'][0]['streams']) == 1 and sum(per[-4:]) / 4 > 4000, out
+        assert len(r['intervals'][0]['streams']) == 1 and sum(per[-4:]) / 4 > .4 * (links[0] + links[1]), out
     finally:
         for i in (1, 2, 3):
             l.netem(i)
@@ -701,7 +747,16 @@ def _(b):
     log += l.dnslog.read_text()
     assert 'llmixed' not in log, (out, log)
     b.set()
-    out['dnsWithoutPolicy'] = query('llfree')
+    # Positive control. The two dataplanes differ here: nftables never answers this address (AUDIT F4),
+    # so its own counter must show the questions; xtables answers while no policy restricts a device.
+    counter = lambda: int(re.search(r'counter packets (\d+) [^\n]*comment "link_local_dns"', cmd('nft', 'list', 'chain', 'inet', 'hn_core', 'admit', ns=GW))[1])
+    if c.p.dataplane == 'nftables':
+        before = counter()
+        out['dnsWithoutPolicy'] = query('llfree')
+        assert out['dnsWithoutPolicy'] == 'DENIED' and counter() > before, ('positive control', out)
+    else:
+        out['dnsWithoutPolicy'] = query('llfree')
+        assert out['dnsWithoutPolicy'] == 'ANSWER', ('positive control', out)
     assert not leaked and out['routed'] == out['throughXray'] == 'DENIED' and out['dnsWithoutTunnel'] == 'DENIED' and 'lldown' not in log, (out, leaked[:2], log)
     return out
 
