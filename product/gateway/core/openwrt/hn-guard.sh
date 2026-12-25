@@ -61,8 +61,9 @@ clean() {
         sub(/^[0-9]+:[ \t]*/, ""); gsub(/\[detached\] /, ""); print "pref " p " " $0 }' | while read -r r; do
       # shellcheck disable=SC2086 # the rule is a list of words
       ip $f rule del $r
+      # Only a table that one of our rules named.
+      ip $f route flush table "${r##* }" 2>/dev/null
     done
-    for t in 101 102 103 104 105 106 107 108 117 118 119 120 121 122 123 124; do ip $f route flush table $t 2>/dev/null; done
   done
 }
 

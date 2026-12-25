@@ -95,10 +95,12 @@ class Service(unittest.TestCase):
     def test_hold_until_ready(self):
         self.dump = dump(up=False)
         for _ in range(3):
+            self.r.looked = -10  # five seconds between looks while waiting
             self.assertEqual(self.step(False), ['hold on'])
+            self.assertEqual(self.step(False), [])
             self.assertFalse((self.run_dir / 'ready').exists())
         self.dump = dump()
-        self.assertEqual(self.step(False), ['hold on', 'hold on', ('new', '10.64.0.9', '2001:db8:1::/64'), 'start', 'hold off', 'tick'])
+        self.assertEqual(self.step(), ['hold on', 'hold on', ('new', '10.64.0.9', '2001:db8:1::/64'), 'start', 'hold off', 'tick'])
         self.assertTrue((self.run_dir / 'ready').exists())
 
     def test_same_layout_changes_nothing(self):
@@ -119,6 +121,21 @@ class Service(unittest.TestCase):
         self.assertEqual(self.step(False), ['tick'])
         self.r.looked -= hn_router.LOOK_SECONDS
         self.assertIn('hold on', self.step(False))
+
+    def test_lost_ipv6_of_a_link_keeps_the_layout(self):
+        six = lambda up, addr='2001:db8:9::9': {'interface': 'wan6', 'up': up, 'l3_device': 'ccmni0', 'ipv6-address': [{'address': addr, 'mask': 64}] if up else []}
+        both = lambda row, **kw: {'interface': dump(**kw)['interface'] + [row]}
+        self.dump = both(six(True))
+        self.step()
+        for lost in (both(six(False)), dump()):
+            self.dump = lost
+            self.assertEqual(self.step(), ['tick'])
+        self.dump = both(six(True))
+        self.assertEqual(self.step(), ['tick'])
+        self.dump = both(six(True, '2001:db8:9::77'))
+        self.assertIn('reclaim', self.step())
+        self.dump = both(six(False), wan4='10.64.0.77')  # a new IPv4 address counts either way
+        self.assertIn('reclaim', self.step())
 
     def test_running_core_survives_a_lost_interface(self):
         self.step()
@@ -158,6 +175,13 @@ class Package(unittest.TestCase):
                 todo += [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if isinstance(node, ast.ImportFrom) else []
         self.assertEqual(seen - {'hn_router'}, packed)
         self.assertFalse({'hn_lab', 'hn_service', 'qualify'} & packed)
+
+    def test_check_and_preflight_use_the_same_names(self):
+        preflight, setup = (CORE / 'hn-preflight.sh').read_text(), (OPENWRT / 'homenet-setup').read_text()
+        lists = [x.split('"')[0].split() for x in setup.split('split("')[1:]]
+        self.assertEqual(lists[0], OPTIONS)
+        for name in (*lists[0], *lists[1], 'iptables-legacy', 'hw_nat', 'mtk_warp'):
+            self.assertRegex(preflight, rf'(?<![\w-]){name}(?![\w-])')
 
     def test_init_script(self):
         text = (OPENWRT / 'files' / 'homenet-core.init').read_text()
@@ -280,6 +304,40 @@ json.dump(d, open(f, 'w'))
         self.setup_('enable')
         self.assertEqual(json.loads(self.uci.read_text())['dhcp.lan.dhcp_option'], ['6,192.168.1.5'])
 
+    def test_flow_offloading_is_refused(self):
+        d = json.loads(self.uci.read_text())
+        self.uci.write_text(json.dumps({**d, 'firewall.@defaults[0].flow_offloading': '1'}))
+        code, out, calls = self.setup_('enable')
+        self.assertEqual((code, calls), (1, []))
+        self.assertIn('flow_offloading', out)
+
+    def test_old_ready_file_does_not_count(self):
+        (self.root / 'var/run/hn-core/ready').touch()
+        self.assertEqual(self.setup_('enable', NEVER_READY='1')[0], 1)
+
+    def test_foreign_process_with_the_old_number_survives(self):
+        self.setup_('enable')
+        other = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+        self.addCleanup(other.kill)
+        (self.root / 'proc' / str(other.pid)).mkdir()
+        (self.root / 'proc' / str(other.pid) / 'cmdline').write_text('other')
+        (self.root / 'var/run/hn-core/pid').write_text(str(other.pid))
+        self.assertEqual(self.setup_('disable')[0], 0)
+        self.assertIsNone(other.poll())
+
+    def test_dns_returns_after_an_upgrade_that_dropped_the_package(self):
+        before = json.loads(self.uci.read_text())
+        self.setup_('enable')
+        script = self.root / 'etc/uci-defaults/95-homenet-restore'
+        boot = lambda: subprocess.run([SH, '-c', f'( . "{script}" ) && rm -f "{script}"'], env={'PATH': f'{self.bin}:{os.environ["PATH"]}', 'HN_ROOT': str(self.root)})
+        now = self.uci.read_text()
+        boot()
+        self.assertTrue(script.exists() and self.uci.read_text() == now)
+        shutil.rmtree(self.root / 'usr/lib/homenet')
+        boot()
+        self.assertEqual(json.loads(self.uci.read_text()), before)
+        self.assertFalse(script.exists() or (self.root / 'etc/homenet/enabled').exists())
+
     def test_not_ready_rolls_back(self):
         before = self.state()
         code, out, calls = self.setup_('enable', NEVER_READY='1')
@@ -299,6 +357,7 @@ json.dump(d, open(f, 'w'))
             code, out, calls = self.setup_('disable', FAIL=broken)
             self.assertEqual(code, 1, out)
             self.assertNotIn('hold off', calls)
+            self.assertEqual(calls[-1], 'hold on')
         code, _, calls = self.setup_('disable')
         self.assertEqual((code, calls[-1]), (0, 'hold off'))
 

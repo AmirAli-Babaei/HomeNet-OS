@@ -1,0 +1,12 @@
+# Run by /etc/init.d/boot at every start while HomeNet is enabled; a non-zero result keeps it.
+# After an upgrade that kept /etc but not the package, nothing answers DNS on the LAN:
+# give dnsmasq its previous settings back, before it starts.
+[ -e "${HN_ROOT:-}/usr/lib/homenet/hn_router.py" ] && exit 1
+back=${HN_ROOT:-}/etc/homenet/restore
+[ -e "$back/complete" ] || exit 0
+port=$(cat "$back/port")
+if [ -n "$port" ]; then uci set "dhcp.@dnsmasq[0].port=$port"; else uci -q delete 'dhcp.@dnsmasq[0].port'; fi
+while read -r n; do uci -q del_list "dhcp.$n.dhcp_option=6,0.0.0.0"; done < "$back/lans"
+uci commit dhcp || exit 1
+rm -rf "$back" "${HN_ROOT:-}/etc/homenet/enabled"
+exit 0
