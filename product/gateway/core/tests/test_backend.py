@@ -415,7 +415,7 @@ class Controller(unittest.TestCase):
 
         def tunnel_start(core, t):
             self.tries.append(self.now)
-            if not self.works:
+            if not self.works and t['id'] == 1:
                 raise RuntimeError('INJECTED')
             core.tunnels[t['id']] = {'spec': (json.dumps(core.profiles[t['id']], sort_keys=True), t['bond']), 'type': 'vless', 'process': None}
             core.tunnel_health[t['id']] = hn_core.hn_health.Hysteresis()
@@ -495,6 +495,61 @@ class Controller(unittest.TestCase):
         self.works = True
         self.ticks(4)
         self.assertEqual((list(self.core.tunnels), self.core.unfinished), ([1], False))
+
+    def test_broken_tunnel_keeps_limits_and_other_tunnels(self):
+        self.broken_tunnel()
+        self.core.profiles[2] = {'type': 'vless'}
+        (self.dir / 'profiles.json').write_text(json.dumps(self.core.profiles))
+        c = base(vpn={'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in (1, 2)]})
+        c['devices'][0]['downKbit'] = 2000
+        self.core.apply(c, self.core.revision)
+        self.core.close()
+        self.works = False
+        self.core = hn_core.Core(P, self.dir)
+        self.k.log.clear()
+        self.core.start()
+        self.assertEqual((list(self.core.tunnels), self.core.unfinished), ([2], True))
+        self.assertTrue(any('2000kbit' in (text or '') for argv, text in self.k.log if argv[0] == 'tc'))
+
+    def test_limits_return_after_a_failed_change(self):
+        c, bad = base(vpn={'tunnels': []}), base(vpn={'tunnels': []})
+        c['devices'][0]['downKbit'] = 2000
+        self.core.apply(c, self.core.revision)
+        bad['devices'][0]['downKbit'] = 3000
+        run = hn_core.cmd
+
+        def cmd(*a, **kw):
+            if a[:2] == ('tc', '-batch') and '3000kbit' in kw['input']:
+                raise RuntimeError('INJECTED')
+            return run(*a, **kw)
+        self.k.log.clear()
+        with mock.patch.object(hn_core, 'cmd', cmd), self.assertRaisesRegex(Exception, 'INJECTED|APPLY'):
+            self.core.apply(bad, self.core.revision)
+        self.assertIn('2000kbit', [text for argv, text in self.k.log if argv[:2] == ['tc', '-batch']][-1])
+
+    def test_dns_that_fails_at_start_is_started_again(self):
+        self.broken_tunnel()
+        self.core.close()
+        self.core, starts = hn_core.Core(P, self.dir), []
+
+        def dns_start(_core, tid=0):
+            starts.append(tid)
+            if len(starts) == 1:
+                raise OSError('INJECTED')
+        with mock.patch.object(hn_core.Core, 'dns_start', dns_start):
+            self.core.start()
+            self.assertTrue(self.core.unfinished)
+            self.core.tick()
+        self.assertEqual((starts, self.core.unfinished), ([0, 0], False))
+
+    def test_failed_start_writes_nothing(self):
+        self.core.close()
+        core = hn_core.Core(P, self.dir)
+        with mock.patch.object(core.dataplane, 'start', side_effect=RuntimeError('INJECTED')), mock.patch.object(hn_core, 'atomic') as atomic:
+            with self.assertRaises(RuntimeError):
+                core.start()
+            core.close()
+        atomic.assert_not_called()
 
     def test_half_started_tunnel_is_removed(self):
         self.core.profiles[1] = {'type': 'vless'}
