@@ -64,12 +64,12 @@ def scan_text_for_secrets(text: str, rel_path: str) -> list[dict[str, object]]:
 
 def _git_ls_files(root: Path, *extra_args: str) -> list[str]:
     out = subprocess.check_output(
-        ["git", "-C", str(root), "ls-files", *extra_args],
+        ["git", "-C", str(root), "ls-files", "-z", *extra_args],
         text=True,
         encoding="utf-8",
         errors="replace",
     )
-    return [line for line in out.splitlines() if line]
+    return [path for path in out.split("\0") if path]
 
 
 def scan_tracked_secrets(root: Path) -> list[dict[str, object]]:
