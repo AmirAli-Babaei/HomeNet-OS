@@ -3,6 +3,7 @@ import copy
 import datetime
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -34,8 +35,8 @@ def rule(dev, action, wan=None, tunnels=(), protocol=None, port=None):
 
 
 class Pauses:
-    """How long this guest was not running although it had work. The emulator gets no CPU while the
-    host is busy; a shaped transfer loses that time and TCP slows down, but it never gets faster."""
+    """The time in which a thread that only wants to wake up got no CPU: the emulator was not running,
+    or the guest had more work than it can do. TCP slows down then, but it never gets faster."""
     def __enter__(self):
         self.lost, self.began, self.on = 0, time.monotonic(), True
 
@@ -746,8 +747,16 @@ def _(b):
     log += l.dnslog.read_text()
     assert 'llmixed' not in log, (out, log)
     b.set()
-    out['dnsWithoutPolicy'] = query('llfree')
-    assert out['dnsWithoutPolicy'] == 'ANSWER', ('positive control: DNS from this address works at all', out)
+    # Positive control. The two dataplanes differ here: nftables never answers this address (AUDIT F4),
+    # so its own counter must show the questions; xtables answers while no policy restricts a device.
+    counter = lambda: int(re.search(r'counter packets (\d+) [^\n]*comment "link_local_dns"', cmd('nft', 'list', 'chain', 'inet', 'hn_core', 'admit', ns=GW))[1])
+    if c.p.dataplane == 'nftables':
+        before = counter()
+        out['dnsWithoutPolicy'] = query('llfree')
+        assert out['dnsWithoutPolicy'] == 'DENIED' and counter() > before, ('positive control', out)
+    else:
+        out['dnsWithoutPolicy'] = query('llfree')
+        assert out['dnsWithoutPolicy'] == 'ANSWER', ('positive control', out)
     assert not leaked and out['routed'] == out['throughXray'] == 'DENIED' and out['dnsWithoutTunnel'] == 'DENIED' and 'lldown' not in log, (out, leaked[:2], log)
     return out
 
