@@ -88,6 +88,26 @@ def scan_tracked_secrets(root: Path) -> list[dict[str, object]]:
     return findings
 
 
+def scan_staged_secrets(root: Path) -> list[dict[str, object]]:
+    """Scan changed stage-0 blobs as well as the separate working copy."""
+    paths = subprocess.check_output(
+        ["git", "-C", str(root), "diff", "--cached", "--name-only", "-z",
+         "--diff-filter=ACMRT", "--"], encoding="utf-8", errors="replace")
+    findings: list[dict[str, object]] = []
+    for rel in filter(None, paths.split("\0")):
+        if Path(rel).suffix.lower() not in TEXT_EXTS:
+            continue
+        blob = ":0:" + rel
+        size = int(subprocess.check_output(["git", "-C", str(root), "cat-file", "-s", blob]))
+        if size > MAX_TEXT_BYTES:
+            continue
+        data = subprocess.check_output(["git", "-C", str(root), "cat-file", "blob", blob])
+        for finding in scan_text_for_secrets(data.decode("utf-8", errors="ignore"), rel):
+            finding["source"] = "index"
+            findings.append(finding)
+    return findings
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -138,7 +158,8 @@ def format_report(report: dict[str, object]) -> str:
     ignored = report["tracked_ignored_warnings"]
     lines.append(f"Secret/PII findings: {len(secrets)}")
     for item in secrets:
-        lines.append(f"  - {item['rule']}: {item['path']}:{item['line']}")
+        source = " [index]" if item.get("source") == "index" else ""
+        lines.append(f"  - {item['rule']}: {item['path']}:{item['line']}{source}")
     if not report["artifacts_skipped"]:
         lines.append(f"Artifact manifest errors: {len(artifacts)}")
         for item in artifacts:
@@ -160,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
-    secret_findings = scan_tracked_secrets(root)
+    secret_findings = scan_tracked_secrets(root) + scan_staged_secrets(root)
     artifact_errors = [] if args.skip_artifacts else verify_artifact_manifest(root)
     tracked_ignored = find_tracked_ignored_files(root)
 
