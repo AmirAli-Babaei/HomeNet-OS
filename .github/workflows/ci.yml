@@ -69,10 +69,10 @@ jobs:
 
       - name: Run C24 archive verification test when logs or skip guard exist
         run: |
-          if [ -d reports/d5h/4b-20261220T104823Z-task ] || grep -q "skip:" product/quota/verify.test.cjs; then
+          if [ -f reports/d5h/4b-20261220T104823Z-task/guest.log ] || grep -q "skip:" product/quota/verify.test.cjs; then
             node --test product/quota/verify.test.cjs
           else
-            echo "::warning::Skipping product/quota/verify.test.cjs: private C24 raw logs are absent and PR #7 skip guard (4f5e7f2) is not yet merged."
+            echo "::warning::Skipping product/quota/verify.test.cjs: private C24 guest.log is absent and PR #7 skip guard (4f5e7f2) is not yet merged."
           fi
 
       - name: Run gateway core Node.js tests when present
