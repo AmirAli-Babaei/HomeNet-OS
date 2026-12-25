@@ -80,7 +80,9 @@ jobs:
             product/d5h/wan-discovery.test.cjs \
             product/gateway/gateway.test.cjs \
             product/gateway/operational.test.cjs \
+            product/gateway/backup.test.cjs \
             product/quota/allocation.test.cjs \
+            product/quota/ledger.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
             lab/openwrt-policy-panel/compile.test.cjs
 
@@ -104,7 +106,9 @@ jobs:
               product/subscription/select-refresh.test.cjs \
               product/subscription/tcp-probe.test.cjs \
               product/subscription/core-bridge.test.cjs \
-              product/subscription/engine-router.test.cjs
+              product/subscription/engine-router.test.cjs \
+              product/subscription/geo-profile.test.cjs \
+              product/subscription/config-render.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
