@@ -17,8 +17,8 @@ GLOBAL_VPN = [{'device': None, 'action': 'vpn', 'wan': None, 'tunnels': [1], 'pr
 EXEMPT = [{'device': 1, 'action': 'preferred', 'wan': 1, 'tunnels': [], 'protocol': None, 'port': None}] + GLOBAL_VPN
 
 
-def nft(c, up=()):
-    return render.nft(cfg.validate(c), [1, 2, 3], list(up), {1: {'type': 'wireguard'}}, lambda *_: 0, 12)
+def nft(c, up=(), alive=(1, 2, 3)):
+    return render.nft(cfg.validate(c), list(alive), list(up), {1: {'type': 'wireguard'}}, lambda *_: 0, 12)
 
 
 def chain(text, name):
@@ -26,8 +26,8 @@ def chain(text, name):
     return text[start:text.index('\n}', start)]
 
 
-def xt_rules(c, fam=4, up=()):
-    t = xt.tables(fam, cfg.validate(c), [1, 2, 3], list(up), {1: {'type': 'wireguard'}}, lambda *_: 0, 12, {}, P)
+def xt_rules(c, fam=4, up=(), alive=(1, 2, 3)):
+    t = xt.tables(fam, cfg.validate(c), list(alive), list(up), {1: {'type': 'wireguard'}}, lambda *_: 0, 12, {}, P)
     return {name: rows for table in t.values() for name, rows in table.items()}
 
 
@@ -114,6 +114,44 @@ class GlobalVpnDns(unittest.TestCase):
             self.assertIn('-p tcp --dport 53 -j DROP', r['HN_DNS_DOWN'])
         self.assertNotIn('HN_DNS_DOWN', xt_rules(base()))
         self.assertNotIn('HN_DNS_GLOBAL', xt_rules(base(), up=[1]))
+
+
+FWD = [{'wan': 1, 'protocol': 'udp', 'port': 51820, 'device': 1, 'toPort': 51820}]
+VPN_ONLY = [{'device': 1, 'action': 'vpn', 'wan': None, 'tunnels': [1], 'protocol': None, 'port': None}]
+
+
+def with_forward(**kw):
+    c = base(**kw)
+    c['firewall'] = {'blocks': [], 'forwards': [dict(FWD[0])]}
+    return c
+
+
+class PortForwardPolicy(unittest.TestCase):
+    def test_allowed_forward_renders_both_backends(self):
+        self.assertIn('dnat ip to 10.200.0.10:51820', chain(nft(with_forward()), 'nat_in'))
+        self.assertTrue(any('DNAT --to-destination 10.200.0.10:51820' in x
+                            for x in xt_rules(with_forward())['HN_DNAT']))
+
+    def test_blocked_device_gets_no_forward(self):
+        c = with_forward(); c['devices'][0]['blocked'] = True
+        self.assertNotIn('51820', chain(nft(c), 'nat_in'))
+        self.assertFalse(any('51820' in x for x in xt_rules(c)['HN_DNAT']))
+
+    def test_vpn_only_device_gets_no_direct_forward(self):
+        for up in ([1], []):  # tunnel up or down: never direct inbound
+            c = with_forward(rules=VPN_ONLY)
+            self.assertNotIn('dnat ip to 10.200.0.10:51820', chain(nft(c, up=up), 'nat_in'))
+            self.assertFalse(any('51820' in x for x in xt_rules(c, up=up)['HN_DNAT']))
+        c = with_forward(rules=GLOBAL_VPN)  # global VPN covers device too
+        self.assertNotIn('dnat ip to 10.200.0.10:51820', chain(nft(c, up=[1]), 'nat_in'))
+
+    def test_disabled_or_down_wan_gets_no_forward(self):
+        c = with_forward(); c['wan']['enabled'] = [False, True, True]
+        self.assertNotIn('51820', chain(nft(c), 'nat_in'))
+        self.assertFalse(any('51820' in x for x in xt_rules(c)['HN_DNAT']))
+        c = with_forward()
+        self.assertNotIn('51820', chain(nft(c, alive=(2, 3)), 'nat_in'))
+        self.assertFalse(any('51820' in x for x in xt_rules(c, alive=(2, 3))['HN_DNAT']))
 
 
 if __name__ == '__main__':

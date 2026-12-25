@@ -47,6 +47,15 @@ def dns_tunnel(config, device_id, up):
     return False
 
 
+def forward_allowed(config, forward, alive, up):
+    """Port forwards must not bypass device policy: no forward to a blocked or
+    whole-traffic-VPN device (direct inbound + direct replies would leak around
+    the tunnel), and none on a disabled or unhealthy WAN."""
+    device = next(d for d in config['devices'] if d['id'] == forward['device'])
+    return (not device['blocked'] and config['wan']['enabled'][forward['wan'] - 1]
+            and forward['wan'] in alive and dns_tunnel(config, device['id'], up) is False)
+
+
 def remaining(row, used_day, used_month):
     out = {}
     if row['dailyBytes']:
@@ -180,7 +189,8 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     # 4. DNS steering and port forwards.
     rows = []
     for f in c['firewall']['forwards']:
-        rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
+        if forward_allowed(c, f, alive, up):
+            rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}')
     for d in c['devices']:
         t = dns_tunnel(c, d['id'], up)
         if t:
