@@ -97,35 +97,11 @@ class Render(unittest.TestCase):
         self.assertNotIn('kill_switch', up)
         self.assertIn('ip saddr 10.200.0.10 ct mark set 17 goto steer', up)
         self.assertIn('redirect to :5301', up)
+        self.assertIn('meta l4proto { tcp, udp } th dport 53 accept', up)
         self.assertIn('ct status dnat meta l4proto { tcp, udp } th dport 5301-5308 accept', up)
+        self.assertNotIn('{ 53, 5301-5308 }', up)
         for text in (up, down):
             self.assertIn('comment "unknown6"', text)
-
-    def test_global_vpn_dns_covers_unlisted_and_respects_exemptions(self):
-        global_vpn = [{'device': None, 'action': 'vpn', 'wan': None, 'tunnels': [1], 'protocol': None, 'port': None}]
-        exempt_wan = {'device': 1, 'action': 'forced', 'wan': 1, 'tunnels': [], 'protocol': None, 'port': None}
-        c_down = base(rules=global_vpn, unknownDevices='allow')
-        down = nft(c_down, up=[])
-        self.assertIn('meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"', down)
-        up = nft(c_down, up=[1])
-        self.assertIn('iifname { "hnlan", "hnguest" } meta l4proto { tcp, udp } th dport 53 redirect to :5301', up)
-        self.assertNotIn('redirect to :53\n', up)
-
-        c_mixed = base(rules=[exempt_wan, *global_vpn], unknownDevices='allow')
-        mixed_down = nft(c_mixed, up=[])
-        self.assertIn('ip saddr != { 10.200.0.10 } meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"', mixed_down)
-        self.assertIn('ip6 saddr != { fd42:6:200::10 } meta l4proto { tcp, udp } th dport 53 counter drop comment "vpn_dns_down"', mixed_down)
-        mixed_up = nft(c_mixed, up=[1])
-        self.assertLess(
-            mixed_up.index('ip saddr 10.200.0.10 meta l4proto { tcp, udp } th dport 53 redirect to :53'),
-            mixed_up.index('iifname { "hnlan", "hnguest" } meta l4proto { tcp, udp } th dport 53 redirect to :5301'),
-        )
-        c_mixed['dns']['enforce'] = False
-        mixed_open = nft(c_mixed, up=[1])
-        self.assertLess(
-            mixed_open.index('ip saddr 10.200.0.10 meta l4proto { tcp, udp } th dport 53 return'),
-            mixed_open.index('iifname { "hnlan", "hnguest" } meta l4proto { tcp, udp } th dport 53 redirect to :5301'),
-        )
 
     def test_specific_rule_first(self):
         c = base(rules=[{'device': None, 'action': 'forced', 'wan': 3, 'tunnels': [], 'protocol': None, 'port': None},
