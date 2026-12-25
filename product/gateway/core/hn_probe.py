@@ -10,21 +10,30 @@ import sys
 import time
 
 
-def probe(job):
+def probe(job, sock_factory=socket.socket, clock=time.monotonic, urandom=os.urandom):
+    # Each server gets an equal share of a one-second round. The deadline is
+    # overall, not per receive: mismatched or spoofed replies must not reset
+    # the clock and freeze the single-threaded caller (confirm/rollback).
+    budget = 1 / len(job['servers'])
     for server in job['servers']:
-        ident = os.urandom(2)
+        ident = urandom(2)
         try:
-            with socket.socket(socket.AF_INET6 if ':' in server else socket.AF_INET, socket.SOCK_DGRAM) as s:
+            with sock_factory(socket.AF_INET6 if ':' in server else socket.AF_INET, socket.SOCK_DGRAM) as s:
                 if job.get('dev'):
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, job['dev'].encode())
-                s.settimeout(1 / len(job['servers']))
-                start = time.monotonic()
+                start = clock()
+                deadline = start + budget
+                s.settimeout(budget)
                 s.connect((server, job.get('port', 53)))
                 s.send(ident + bytes.fromhex('01000001000000000000' '00' '0002' '0001'))
                 while True:
+                    remaining = deadline - clock()
+                    if remaining <= 0:
+                        break
+                    s.settimeout(remaining)
                     reply = s.recv(4096)
                     if reply[:2] == ident and len(reply) > 2 and reply[2] & 0x80:
-                        return round((time.monotonic() - start) * 1000, 2)
+                        return round((clock() - start) * 1000, 2)
         except OSError:
             continue
     return None

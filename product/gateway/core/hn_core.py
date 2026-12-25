@@ -247,6 +247,9 @@ class Core:
         table, mark = 100 + hn_render.VPN + tid, hn_render.VPN + tid
         run = {'spec': (json.dumps(p, sort_keys=True), t['bond']), 'type': p['type'], 'process': None, 'log': None}
         self.tunnels[tid] = run
+        # Health exists from the first moment the tunnel does: a partial
+        # start must never leave install() indexing a missing entry.
+        self.tunnel_health[tid] = hn_health.Hysteresis()
         if p['type'] == 'wireguard':
             dev = f'hnwg{tid}'
             cmd('ip', 'link', 'add', dev, 'type', 'wireguard', ns=n)
@@ -275,7 +278,6 @@ class Core:
         for fam in ('-4', '-6'):
             cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', mark, 'lookup', table, ns=n)
         self.dns_start(tid)
-        self.tunnel_health[tid] = hn_health.Hysteresis()
 
     def xray(self, tid):
         caps = '+net_admin,+net_raw,+net_bind_service'
@@ -311,7 +313,11 @@ class Core:
                 f.unlink(missing_ok=True)
 
     def tunnel_stop(self, tid):
-        run = self.tunnels.pop(tid)
+        run = self.tunnels.pop(tid, None)
+        self.tunnel_health.pop(tid, None)
+        if run is None:
+            stop(self.dns.pop(tid, None))
+            return
         stop(run['process'])
         stop(self.dns.pop(tid, None))
         table = 100 + hn_render.VPN + tid
@@ -323,7 +329,6 @@ class Core:
             cmd('ip', 'link', 'del', f'hnwg{tid}', ns=self.ns, check=False)
         for suffix in ('json', 'log'):
             (RUN / f'xray{tid}.{suffix}').unlink(missing_ok=True)
-        self.tunnel_health.pop(tid, None)
 
     # -- DNS --------------------------------------------------------------
     def dns_start(self, tid=0):
@@ -353,7 +358,7 @@ class Core:
 
     def install(self, config):
         day, month, hour = self.periods()
-        up = [t['id'] for t in config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnels and self.tunnel_health[t['id']].ok]
+        up = [t['id'] for t in config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnels and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
         alive = self.order(config)
         try:
             self.dataplane.install(config, alive, up, self.profiles, self.usage, hour, self.account)
@@ -434,9 +439,15 @@ class Core:
                 try:
                     self.tunnel_start(t)
                 except Exception:
-                    # A half-built tunnel would look started to the next attempt.
-                    if tid in self.tunnels:
+                    # A half-built tunnel would look started to the next attempt,
+                    # and a failing cleanup must not mask the original error or
+                    # leave state that breaks the rollback install.
+                    try:
                         self.tunnel_stop(tid)
+                    except Exception:
+                        self.tunnels.pop(tid, None)
+                        self.tunnel_health.pop(tid, None)
+                        stop(self.dns.pop(tid, None))
                     raise
         if self.dataplane.tc(config) != getattr(self, 'shaped', None):
             self.shape(config)
@@ -562,8 +573,8 @@ class Core:
         # encrypted or dropped either way.
         judge = self.uplink is None or self.rtt[f'w{self.uplink}'] is not None
         for tid, h in self.tunnel_health.items() if judge else ():
-            if not h.update(self.rtt.get(f't{tid}') is not None) and self.tunnels[tid]['type'] == 'wireguard' and self.uplink:
-                self.wireguard(tid)
+            if not h.update(self.rtt.get(f't{tid}') is not None) and self.uplink:
+                self.tunnel_unhealthy(tid)
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
         if self.unfinished:
@@ -581,6 +592,22 @@ class Core:
                 self.install(self.config)
         if self.dirty >= self.SAVE_BYTES or self.dirty and time.monotonic() - self.saved_at >= self.SAVE_SECONDS:
             self.save()
+
+    def tunnel_unhealthy(self, tid, now=None):
+        run = self.tunnels.get(tid)
+        if run is None:
+            return
+        if run['type'] == 'wireguard':
+            self.wireguard(tid)
+        elif not run['spec'][1]:
+            # Xray connections can stay bound to a WAN that died after the
+            # uplink moved; restart on the new uplink, but not every tick.
+            now = time.monotonic() if now is None else now
+            if now - run.get('restarted_at', -30) >= 30:
+                run['restarted_at'] = now
+                stop(run['process'])
+                self.event('TUNNEL_RESTARTED', tunnel=tid, reason='unhealthy')
+                self.xray(tid)
 
     def status(self):
         self.account()
