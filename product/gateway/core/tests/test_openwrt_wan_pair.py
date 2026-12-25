@@ -28,11 +28,12 @@ class WanPairDevice(unittest.TestCase):
         self.assertIsNone(hn_openwrt.platform('zlt-x28', dump, [('wan', 'wan6')]).wans[0].addr6)
 
     def test_up_secondary_must_use_the_primary_device(self):
-        for dev in ('eth1', None, ''):
-            dump = copy.deepcopy(DUMP)
-            dump['interface'][2]['l3_device'] = dev
-            with self.subTest(dev=dev), self.assertRaisesRegex(ValueError, '^WAN_DEVICE_MISMATCH$'):
-                hn_openwrt.platform('zlt-x28', dump, [('wan', 'wan6')])
+        for target in ('zlt-x28', 'd5h-ea62'):
+            for dev in ('eth1', None, ''):
+                dump = copy.deepcopy(DUMP)
+                dump['interface'][2]['l3_device'] = dev
+                with self.subTest(target=target, dev=dev), self.assertRaisesRegex(ValueError, '^WAN_DEVICE_MISMATCH$'):
+                    hn_openwrt.platform(target, dump, [('wan', 'wan6')])
 
 
 if __name__ == '__main__':
