@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const {
   sanitizeProfileName,
+  redactPayload,
   filterVlessNodes,
   buildProfileImportPayload,
   refreshAndSelect,
@@ -22,12 +23,33 @@ const TROJAN = 'trojan://supersecret@trojan.example.com:8443#Trojan';
 const VMESS = 'vmess://' + Buffer.from(JSON.stringify({ ps: 'VMess', add: 'vmess.example.com', port: '443' })).toString('base64');
 const SUB_TEXT = [TROJAN, VMESS, VLESS_A, VLESS_B, 'garbage'].join('\n');
 
-test('sanitizeProfileName respects hn_config limits and preserves Persian ZWNJ', () => {
+test('sanitizeProfileName respects hn_config limits, strips unsafe chars, rejects secrets, and preserves surrogate pairs', () => {
   assert.equal(sanitizeProfileName('سرور\u200cتست', 1), 'سرور\u200cتست');
   assert.equal(sanitizeProfileName('a\nb\tc', 2), 'a b c');
   assert.equal(sanitizeProfileName('   \n  ', 3), 'sub-vless-3');
   assert.equal(sanitizeProfileName(null, 4), 'sub-vless-4');
-  assert.equal(sanitizeProfileName('x'.repeat(80), 5).length, 40);
+  assert.equal(sanitizeProfileName('x'.repeat(20), 5), 'x'.repeat(20));
+  assert.equal(sanitizeProfileName('germany-frankfurt-01-fast', 6), 'germany-frankfurt-01-fast');
+  // AUDIT F2: secret-like names fall back to a safe placeholder.
+  assert.equal(sanitizeProfileName(`node-${UUID_A}`, 7), 'sub-vless-7');
+  assert.equal(sanitizeProfileName('vless://secret@host:443', 8), 'sub-vless-8');
+  assert.equal(sanitizeProfileName('A'.repeat(24), 1), 'sub-vless-1');
+  assert.equal(sanitizeProfileName('0123456789abcdef0123456789abcdef', 2), 'sub-vless-2');
+  assert.equal(sanitizeProfileName('<script>alert(1)</script>', 3), 'scriptalert(1)/script');
+  // Trailing ZWNJ trimmed and emoji surrogate pairs never split.
+  assert.equal(sanitizeProfileName('سرور\u200c', 4), 'سرور');
+  const emojis = '🚀'.repeat(45);
+  const sliced = sanitizeProfileName(emojis, 5);
+  assert.equal(Array.from(sliced).length, 40);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(sliced), 'must not leave lone high surrogate');
+});
+
+test('redactPayload removes raw link and credentials', () => {
+  assert.equal(redactPayload(null), null);
+  const redacted = redactPayload({ id: 3, name: 'Fast Node', text: VLESS_B, dns: ['9.9.9.9'] });
+  assert.deepEqual(redacted, { id: 3, name: 'Fast Node', dns: ['9.9.9.9'], redacted: true });
+  const dumped = JSON.stringify(redacted);
+  assert.ok(!dumped.includes(UUID_B) && !dumped.includes('vless://'));
 });
 
 test('filterVlessNodes keeps only valid VLESS entries', () => {
@@ -57,6 +79,10 @@ test('refreshAndSelect picks fastest VLESS, hides credentials from summary, and 
     probeOnce,
     { id: 2, dns: ['9.9.9.9'], nowMs: now, samples: 2, concurrency: 2 },
   );
+  // AUDIT F1: default return must NOT include raw state or selection lists.
+  assert.deepEqual(Object.keys(r1).sort(), ['payload', 'summary']);
+  assert.equal('state' in r1, false);
+  assert.equal('selection' in r1, false);
   assert.equal(r1.summary.refreshReason, 'refreshed');
   assert.equal(r1.summary.vlessCount, 2);
   assert.equal(r1.summary.skippedNonVless, 2);
@@ -65,15 +91,25 @@ test('refreshAndSelect picks fastest VLESS, hides credentials from summary, and 
   assert.equal(r1.summary.selectedLatencyMs, 20);
   assert.equal(r1.payload.id, 2);
   assert.equal(r1.payload.text, VLESS_B);
-  // Summary must never leak UUIDs, secrets, or raw links.
-  const dumped = JSON.stringify(r1.summary);
+  // Summary + redacted payload must never leak UUIDs, secrets, or raw links.
+  const dumped = JSON.stringify({ summary: r1.summary, payload: redactPayload(r1.payload) });
   for (const secret of [UUID_A, UUID_B, 'supersecret', 'vless://', 'trojan://', 'vmess://']) {
-    assert.ok(!dumped.includes(secret), `summary leaked ${secret}`);
+    assert.ok(!dumped.includes(secret), `output leaked ${secret}`);
   }
+
+  // Explicit opt-in exposes sensitiveState/sensitiveSelection for follow-up hysteresis.
+  const rWithState = await refreshAndSelect(
+    null,
+    async () => SUB_TEXT,
+    probeOnce,
+    { id: 2, dns: ['9.9.9.9'], nowMs: now, samples: 2, concurrency: 2, includeSensitiveState: true },
+  );
+  assert.ok(rWithState.sensitiveState && rWithState.sensitiveSelection);
+  assert.equal('state' in rWithState, false);
 
   // Hysteresis keeps current node when challenger is barely faster.
   const rHyst = await refreshAndSelect(
-    r1.state,
+    rWithState.sensitiveState,
     async () => { throw new Error('offline'); },
     async (node) => ({ latencyMs: node.host === 'fast.example.com' ? 95 : 100 }),
     { id: 2, dns: ['9.9.9.9'], nowMs: now + 1000, force: true, samples: 1, currentRaw: VLESS_A, hysteresisMs: 20 },

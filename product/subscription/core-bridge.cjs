@@ -13,14 +13,35 @@ const { selectFastest } = require('./select.cjs');
 const MAX_NAME_LEN = 40;
 const MIN_TUNNEL_ID = 1;
 const MAX_TUNNEL_ID = 8;
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const TOKEN_RE = /(?:[A-Za-z0-9+/=]{24,}|[A-Za-z0-9_]{24,})/;
 
 // Match hn_config.name(): 1..40 printable chars; allow Persian ZWNJ (\u200c).
+// Reject names that look like embedded secrets/URLs/UUIDs/tokens (AUDIT F2).
 function sanitizeProfileName(rawName, fallbackId) {
   const fallback = `sub-vless-${fallbackId}`;
   if (typeof rawName !== 'string') return fallback;
-  const cleaned = rawName.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  let cleaned = rawName
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+    .replace(/[<>"'`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!cleaned) return fallback;
-  return cleaned.slice(0, MAX_NAME_LEN).trim() || fallback;
+  if (cleaned.includes('://') || UUID_RE.test(cleaned) || TOKEN_RE.test(cleaned)) {
+    return fallback;
+  }
+  cleaned = Array.from(cleaned).slice(0, MAX_NAME_LEN).join('').replace(/\u200c+$/g, '').trim();
+  return cleaned || fallback;
+}
+
+function redactPayload(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  return {
+    id: payload.id,
+    name: payload.name,
+    dns: Array.isArray(payload.dns) ? [...payload.dns] : [],
+    redacted: true,
+  };
 }
 
 function validateTunnelId(id) {
@@ -102,11 +123,19 @@ async function refreshAndSelect(state, fetchText, probeOnce, opts = {}) {
     selectedLossPct: selection.selected ? selection.selected.probe.lossPct : null,
     tunnelId: id,
   };
-  return { state: ref.state, selection, payload, summary };
+  // Default return omits raw node lists/credentials (AUDIT F1). Callers that need
+  // state/selection for follow-up refresh/hysteresis must opt in explicitly.
+  const out = { payload, summary };
+  if (opts.includeSensitiveState === true) {
+    out.sensitiveState = ref.state;
+    out.sensitiveSelection = selection;
+  }
+  return out;
 }
 
 module.exports = {
   sanitizeProfileName,
+  redactPayload,
   filterVlessNodes,
   selectFastestVless,
   buildProfileImportPayload,
