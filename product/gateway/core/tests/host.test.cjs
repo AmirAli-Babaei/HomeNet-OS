@@ -22,7 +22,7 @@ test('roles: viewer reads, only admin changes',()=>withServer(async(call,seen)=>
   assert.equal((await call('/api/status')).status,401);
   assert.equal((await call('/api/status',{token:'x'})).status,401);
   assert.equal((await (await call('/api/status',{token:tokens.viewer})).json()).role,'viewer');
-  for(const p of ['config','confirm','revert','restore','profile-import','profile-remove','subscription-preview','subscription-import','lab-outage','lab-profile'])assert.equal((await call('/api/'+p,{token:tokens.viewer,body:{}})).status,403,p);
+  for(const p of ['config','confirm','revert','restore','profile-import','profile-remove','subscription-preview','subscription-import','backup-export','backup-preview','lab-outage','lab-profile'])assert.equal((await call('/api/'+p,{token:tokens.viewer,body:{}})).status,403,p);
   assert.equal(seen.length,1);
   assert.equal((await call('/api/config',{token:tokens.admin,body:{config:{},revision:1}})).status,200);
 }));
@@ -55,7 +55,7 @@ test('request validation: json content-type, malformed json, array body and body
   assert.equal(seen.length,0);
 }));
 test('static assets serve with strict security headers',()=>withServer(async(call)=>{
-  for(const [p,ct] of [['/','text/html; charset=utf-8'],['/panel.css','text/css; charset=utf-8'],['/panel.js','text/javascript; charset=utf-8']]){
+  for(const [p,ct] of [['/','text/html; charset=utf-8'],['/panel.css','text/css; charset=utf-8'],['/panel-i18n.js','text/javascript; charset=utf-8'],['/panel.js','text/javascript; charset=utf-8']]){
     const r=await call(p);assert.equal(r.status,200,p);
     assert.equal(r.headers.get('content-type'),ct);
     assert.equal(r.headers.get('x-content-type-options'),'nosniff');
@@ -99,6 +99,28 @@ test('subscription-import validates input and forwards sanitized profile-import 
   assert.equal(ok.status,200);
   const body=await ok.json();assert.equal(body.role,'admin');assert.equal(body.revision,1);
   assert.deepEqual(seen,[['profile-import',{id:3,name:'Tehran Edge',text:SAMPLE_VLESS,dns:['1.1.1.1','9.9.9.9']}]]);
+}));
+test('backup-export strips secrets and backup-preview validates integrity offline',()=>withServer(async(call,seen)=>{
+  const exp=await call('/api/backup-export',{token:tokens.admin,body:{target:'d5h-ea62',entries:{'config.json':{schema:2,password:'top-secret',token:'tok-1',mode:'failover'}}}});
+  assert.equal(exp.status,200);
+  const expRaw=await exp.text(),expData=JSON.parse(expRaw);
+  assert.equal(seen.length,0);
+  assert.equal(expData.bundle.removedFieldsCount,2);
+  assert.ok(!expRaw.includes('top-secret'));
+  assert.ok(!expRaw.includes('tok-1'));
+
+  const ok=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:expData.bundle,currentEntries:{'config.json':{schema:2,mode:'weighted'}}}});
+  assert.equal(ok.status,200);
+  const okData=await ok.json();
+  assert.deepEqual(okData.diff.updated,['config.json']);
+
+  const tampered=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:{...expData.bundle,files:{'config.json':{schema:2,mode:'strict'}}}}});
+  assert.equal(tampered.status,400);
+  assert.equal((await tampered.json()).error,'SHA256_MISMATCH');
+
+  const trav=await call('/api/backup-export',{token:tokens.admin,body:{entries:{'../etc/passwd':{}}}});
+  assert.equal(trav.status,400);
+  assert.equal((await trav.json()).error,'UNSAFE_PATH');
 }));
 test('guessing is throttled',()=>withServer(async(call)=>{
   for(let i=0;i<20;i++)assert.equal((await call('/api/status',{token:'bad'})).status,401);
