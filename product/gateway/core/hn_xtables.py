@@ -91,6 +91,10 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
             rows.append(m + '-j DROP')
         elif m and dns_tunnel(c, d['id'], up) is None:
             rows += dns(m, 'DROP')
+    if dns_tunnel(c, None, up) is None:
+        # Global VPN kill switch for unregistered clients; registered/exempt return.
+        M['HN_DNS_DOWN'] = [f'-s {a} -j RETURN' for a in ip.values() if a] + dns('', 'DROP')
+        rows.append('-j HN_DNS_DOWN')
     for b in c['firewall']['blocks']:
         m, dest = match(b['device']), b['destination']
         if m is not None and not (dest and (':' in dest) == v4):
@@ -154,7 +158,10 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     M['HN_DOWN'] = [f'-s {a} -j RETURN' for a in ([z.gw4 for z in zones] if v4 else [g for z in zones for g in z.gws6] + ['fe80::/10'])]
     M['HN_DOWN'] += [f'-d {a} -j HN_d{i}d' for i, a in ip.items() if a]
     local = 'LOCAL,BROADCAST,MULTICAST' if v4 else 'LOCAL,MULTICAST'
-    M['HN_LAN'] = ['-j HN_ADMIT', f'-m addrtype --dst-type {local} -j RETURN', '-j HN_SELECT', '-j HN_UP', '-j HN_STEER']
+    # Link-local/unspecified sources are ND/DHCPv6/local only (addrtype return above);
+    # never route them to a WAN/VPN or policy (blocked/quota/VPN-only/unknown) is bypassed.
+    M['HN_LAN'] = ['-j HN_ADMIT', f'-m addrtype --dst-type {local} -j RETURN'] + \
+        ([] if v4 else ['-s fe80::/10 -j DROP', '-s ::/128 -j DROP']) + ['-j HN_SELECT', '-j HN_UP', '-j HN_STEER']
     M['HN_PRE'] = ['-j HN_GUARD'] + [f'-i {w.dev} -m connmark --mark 0 -j CONNMARK --set-mark {i}' for i, w in enumerate(wans, 1)]
     M['HN_PRE'] += [f'-i {z.dev} -j HN_LAN' for z in zones]
     M['HN_POST'] = [f'-o {z.dev} -j HN_DOWN' for z in zones]
@@ -164,17 +171,25 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     if v4:
         for f in c['firewall']['forwards']:
             rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
+    gt = dns_tunnel(c, None, up)
     for z in zones:
         for d in c['devices']:
             t, m = dns_tunnel(c, d['id'], up), match(d['id'])
             if t and m:
                 rows += dns(f'-i {z.dev} {m}', f'REDIRECT --to-ports {DNS_OUT + t}')
+        if gt:
+            # Global VPN catch-all for unregistered clients; registered/exempt return
+            # from HN_DNS_GLOBAL and fall through to the enforce rule below.
+            rows.append(f'-i {z.dev} -j HN_DNS_GLOBAL')
         if c['dns']['enforce']:
             rows += dns(f'-i {z.dev} ', 'REDIRECT --to-ports 53')
     N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]}
+    if gt:
+        N['HN_DNS_GLOBAL'] = [f'-s {a} -j RETURN' for a in ip.values() if a] + dns('', f'REDIRECT --to-ports {DNS_OUT + gt}')
 
     # 5. Default-deny forwarding: the egress must equal the selected path.
-    rows = ['-m conntrack --ctstate INVALID -j DROP', '-p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu']
+    rows = ['-m conntrack --ctstate INVALID -j DROP', '-p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu'] + \
+        ([] if v4 else ['-s fe80::/10 -j DROP', '-s ::/128 -j DROP'])
     for dev, mark in [(w.dev, i) for i, w in enumerate(wans, 1)] + [(f'hnwg{t}', VPN + t) for t in wg]:
         for z in zones:
             rows += [f'-i {z.dev} -o {dev} -m connmark --mark {mark} -j ACCEPT',
