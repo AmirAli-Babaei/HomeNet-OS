@@ -194,6 +194,7 @@ function buildSingboxTransport(transport, params, httpHostFallback = '') {
 
 // Render a deterministic Xray outbound JSON object (no random/clock fields).
 function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
+  if (node && node.error === 'duplicate-query-param') throw new Error('DUPLICATE_QUERY_PARAM');
   const f = extractNodeFeatures(node);
   if (!f.valid) throw new Error('INVALID_NODE');
 
@@ -289,6 +290,7 @@ function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
 
 // Render a deterministic sing-box outbound JSON object (no random/clock fields).
 function renderSingboxOutbound(node, { tag = 'proxy' } = {}) {
+  if (node && node.error === 'duplicate-query-param') throw new Error('DUPLICATE_QUERY_PARAM');
   const f = extractNodeFeatures(node);
   if (!f.valid) throw new Error('INVALID_NODE');
   if (f.transport === 'xhttp') throw new Error('XHTTP_REQUIRES_XRAY');

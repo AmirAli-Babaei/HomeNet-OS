@@ -105,17 +105,16 @@ function validateSubscriptionUrl(rawUrl, { allowHttp = false, allowPrivate = fal
 }
 
 function validateRedirect(fromUrl, toUrl, opts = {}) {
-  const checked = validateSubscriptionUrl(toUrl, opts);
-  if (!checked.ok) return checked;
   try {
     const f = new URL(fromUrl);
-    if (f.protocol === 'https:' && checked.scheme === 'http:' && !opts.allowDowngrade) {
+    const t = new URL(toUrl);
+    if (f.protocol === 'https:' && t.protocol === 'http:' && !opts.allowDowngrade) {
       return { ok: false, error: 'INSECURE_REDIRECT_DOWNGRADE' };
     }
   } catch {
     return { ok: false, error: 'INVALID_URL' };
   }
-  return checked;
+  return validateSubscriptionUrl(toUrl, opts);
 }
 
 function redactText(text) {
