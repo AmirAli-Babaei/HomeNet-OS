@@ -1,4 +1,5 @@
 """Path selection state machines with hysteresis. Pure."""
+import math
 
 
 class Hysteresis:
@@ -24,7 +25,7 @@ class LatencyOrder:
         self.rtt, self.best, self.streak = {}, None, 0
 
     def observe(self, wan, rtt):
-        if rtt is not None:
+        if rtt is not None and isinstance(rtt, (int, float)) and not isinstance(rtt, bool) and math.isfinite(rtt) and rtt >= 0:
             old = self.rtt.get(wan)
             self.rtt[wan] = rtt if old is None else old * .7 + rtt * .3
 
