@@ -747,6 +747,7 @@ def _(b):
     assert 'llmixed' not in log, (out, log)
     b.set()
     out['dnsWithoutPolicy'] = query('llfree')
+    assert out['dnsWithoutPolicy'] == 'ANSWER', ('positive control: DNS from this address works at all', out)
     assert not leaked and out['routed'] == out['throughXray'] == 'DENIED' and out['dnsWithoutTunnel'] == 'DENIED' and 'lldown' not in log, (out, leaked[:2], log)
     return out
 
