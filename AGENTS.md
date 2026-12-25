@@ -1,5 +1,7 @@
 # HomeNet OS — Repository Engineering Rules
 
+> **محدوده سخت‌افزاری: فقط D5H و X28.** هیچ مدل دیگری هدف پروژه نیست؛ بقیه فقط مرجع تحقیق‌اند. جزئیات: [docs/SCOPE_FA.md](docs/SCOPE_FA.md)
+
 ## Owner authorization — read-only D5H inspection
 The owner authorizes read-only inspection of their D5H-EA62 management interface and verified read-only functions, including static analysis of existing frontend assets and official read-only backup or log export. Verify device identity and the effect of every operation. Unknown endpoints are analyzed statically and are not requested until their read-only semantics are established. Never collect credentials or private identifiers in reports. This authorization supersedes the older narrower WIFI-01 prohibitions below only where they conflict. Flashing, updates, reset, reboot, configuration changes, shell commands, exploitation and authentication bypass remain prohibited. Other equipment stays LAB_ONLY.
 

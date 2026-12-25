@@ -1,5 +1,7 @@
 # Working together
 
+> **محدوده سخت‌افزاری: فقط D5H و X28.** هیچ مدل دیگری هدف پروژه نیست؛ بقیه فقط مرجع تحقیق‌اند. جزئیات: [docs/SCOPE_FA.md](docs/SCOPE_FA.md)
+
 Read [AGENTS.md](AGENTS.md) and [README.md](README.md) before starting. The latest validated gateway results and current limitations are in [Phase 6C](reports/gateway/phase6c/PHASE6C_FINAL_FA.md). For requirements and prior architecture use [knowledge base](docs/knowledge-base/00_MASTER_README.md). Source code and laboratory scripts live in `product/` and `lab/`.
 
 ## Team workflow

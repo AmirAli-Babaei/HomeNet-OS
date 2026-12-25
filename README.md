@@ -1,5 +1,7 @@
 # HomeNet OS
 
+> **محدوده سخت‌افزاری: فقط D5H و X28.** هیچ مدل دیگری هدف پروژه نیست؛ بقیه فقط مرجع تحقیق‌اند. جزئیات: [docs/SCOPE_FA.md](docs/SCOPE_FA.md)
+
 HomeNet OS is a hardware-independent network management and gateway project. The initial hardware target is GreenPacket D5H-EA62. Project goals include multi-WAN routing, failover, load balancing, true bonding, QoS, traffic accounting, VPN policy, cellular monitoring, firewall, DNS, and a Persian/English dashboard.
 
 ## Start here
