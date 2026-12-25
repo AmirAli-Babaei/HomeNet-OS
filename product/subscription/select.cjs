@@ -26,7 +26,7 @@ function selectFastest(nodes, probes, opts = {}) {
     if (!node || !node.valid || !node.raw) continue;
     const p = get(node.raw);
     if (!p) continue;
-    if (Number.isFinite(p.atMs) && nowMs - p.atMs > maxAgeMs) continue; // stale probe
+    if (Number.isFinite(p.atMs) && (p.atMs > nowMs || nowMs - p.atMs > maxAgeMs)) continue; // future or stale probe
     const score = scoreProbe(p);
     if (score === null) continue;
     ranked.push({ node, probe: p, score });

@@ -94,6 +94,18 @@ jobs:
             echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
 
+      - name: Run subscription Node.js test suites when present
+        run: |
+          if [ -d product/subscription ]; then
+            node --test \
+              product/subscription/parse.test.cjs \
+              product/subscription/probe.test.cjs \
+              product/subscription/select-refresh.test.cjs \
+              product/subscription/tcp-probe.test.cjs
+          else
+            echo "product/subscription not present on this branch; skipping."
+          fi
+
   nft-syntax-check:
     name: nftables syntax check (nft -c)
     runs-on: ubuntu-latest

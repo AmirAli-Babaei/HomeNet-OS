@@ -28,6 +28,10 @@ assert.equal(r.selected.node.name, 'A');
 r = selectFastest(valid, probes, { nowMs: now + 10 * 60 * 1000, maxAgeMs: 5 * 60 * 1000 });
 assert.equal(r.selected, null);
 assert.equal(r.reason, 'no-healthy-node');
+// future-dated probes excluded
+r = selectFastest(valid, probes, { nowMs: now - 1000, maxAgeMs: 5 * 60 * 1000 });
+assert.equal(r.selected, null);
+assert.equal(r.reason, 'no-healthy-node');
 // current dead -> switch
 const dead = { ...probes, [valid[0].raw]: { ok: false, atMs: now } };
 r = selectFastest(valid, dead, { nowMs: now, currentRaw: valid[0].raw });

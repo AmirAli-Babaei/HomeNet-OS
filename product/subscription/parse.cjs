@@ -22,13 +22,21 @@ function parseNode(line){
   if (hash >= 0) { try { name = decodeURIComponent(raw.slice(hash+1)); } catch { name = raw.slice(hash+1); } }
   if (protocol === 'vmess') {
     try {
-      const j = JSON.parse(Buffer.from(raw.slice('vmess://'.length).split('#')[0],'base64').toString('utf8'));
-      return {protocol, name: name || j.ps || null, host: j.add || null, port: Number(j.port)||null, raw, valid: !!(j.add && j.port)};
+      const b64 = raw.slice('vmess://'.length).split('#')[0].replace(/\s+/g, '');
+      const j = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+      const host = typeof j.add === 'string' && j.add.trim() && !/\s/.test(j.add.trim()) ? j.add.trim() : null;
+      const portNum = Number(j.port);
+      const port = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 ? portNum : null;
+      const valid = !!(host && port);
+      return {protocol, name: name || j.ps || null, host, port, raw, valid, ...(valid ? {} : {error:'bad-vmess-endpoint'})};
     } catch { return {protocol, name, host:null, port:null, raw, valid:false, error:'bad-vmess-json'}; }
   }
   try {
     const u = new URL(raw);
-    return {protocol, name, host: u.hostname || null, port: u.port ? Number(u.port) : null, raw, valid: !!u.hostname};
+    const port = u.port ? Number(u.port) : null;
+    const validPort = port === null || (Number.isInteger(port) && port >= 1 && port <= 65535);
+    const valid = !!(u.hostname && validPort);
+    return {protocol, name, host: u.hostname || null, port: validPort ? port : null, raw, valid, ...(valid ? {} : {error:'bad-endpoint'})};
   } catch { return {protocol, name, host:null, port:null, raw, valid:false, error:'bad-url'}; }
 }
 function parseSubscription(text){
