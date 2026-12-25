@@ -126,8 +126,22 @@ class ProbeDeadline(unittest.TestCase):
         self.assertTrue(all(t <= 1.0 for t in made[0].timeouts))
 
     def test_matching_reply_still_measured(self):
-        good = b'\x12\x34\x81\x80' + b'\x00' * 8
+        good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
         result, elapsed, _ = self.run_probe([b'\x99\x99\x81\x80', good])
+        self.assertIsNotNone(result)
+        self.assertLessEqual(elapsed, 1.0)
+
+    def test_truncated_or_mismatched_response_is_not_healthy(self):
+        good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
+        for reply in (good[:3], good[:12], good[:4] + b'\x00\x00' + good[6:],
+                      good[:12] + b'\x00\x00\x01\x00\x01', good[:2] + b'\x89' + good[3:]):
+            with self.subTest(reply=reply):
+                result, _, _ = self.run_probe([reply])
+                self.assertIsNone(result)
+
+    def test_invalid_reply_does_not_prevent_later_valid_reply(self):
+        good = b'\x12\x34\x81\x80\x00\x01' + b'\x00' * 6 + b'\x00\x00\x02\x00\x01'
+        result, elapsed, _ = self.run_probe([good[:3], good])
         self.assertIsNotNone(result)
         self.assertLessEqual(elapsed, 1.0)
 
