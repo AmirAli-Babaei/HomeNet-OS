@@ -85,7 +85,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     for z in platform.zones:
         rows += [f'iifname "{z.dev}" ip saddr 0.0.0.0 udp dport 67 return',
                  f'iifname "{z.dev}" ip saddr != {z.net4} counter drop comment "spoof4"',
-                 f'iifname "{z.dev}" ip6 saddr != {braces([z.net6, "fe80::/10", "::"])} counter drop comment "spoof6"']
+                 f'iifname "{z.dev}" ip6 saddr != {braces([*z.nets6, "fe80::/10", "::"])} counter drop comment "spoof6"']
     known4 = [d['ipv4'] for d in c['devices']]
     known6 = [d['ipv6'] for d in c['devices'] if d['ipv6']] + ['fe80::/10', '::']
     if c['unknownDevices'] == 'block':
@@ -156,7 +156,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
             chain(f'{k}_{direction}_chain', '', body)
     up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
     down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
-                 f'ip6 saddr {braces([z.gw6 for z in platform.zones] + ["fe80::/10"])} return']
+                 f'ip6 saddr {braces([g for z in platform.zones for g in z.gws6] + ["fe80::/10"])} return']
     for d in c['devices']:
         up_rows += [f'{m} jump d{d["id"]}_up_chain' for m in matches(d, 'saddr')]
         down_rows += [f'{m} jump d{d["id"]}_down_chain' for m in matches(d, 'daddr')]
@@ -190,6 +190,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
         rows.append(f'iifname {lans} meta mark {braces(str(VPN + t) for t in xr)} accept')
     rows += [f'iifname {lans} meta l4proto {{ tcp, udp }} th dport {{ 53, {DNS_OUT + 1}-{DNS_OUT + 8} }} accept',
              f'iifname {lans} icmp type echo-request limit rate 20/second accept',
+             *(f'iifname "{x.dev}" {p} dport {port} accept' for x in (*platform.zones, *platform.wans) for p, port in x.services),
              'icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept',
              f'iifname {lans} icmpv6 type echo-request limit rate 20/second accept', 'counter drop comment "input_denied"']
     chain('local_in', 'type filter hook input priority filter; policy drop;', rows)

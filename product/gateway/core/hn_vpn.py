@@ -12,7 +12,8 @@ PUBLIC = ('type', 'name', 'host', 'port', 'dns', 'security', 'transport')
 
 
 def host(value):
-    need(isinstance(value, str), 'INVALID_ENDPOINT')
+    # ipaddress accepts any text after "%" as an IPv6 scope.
+    need(isinstance(value, str) and '%' not in value, 'INVALID_ENDPOINT')
     try:
         return str(ipaddress.ip_address(value))
     except ValueError:
@@ -51,6 +52,7 @@ def parse_wireguard(text, name):
     need(m, 'INVALID_ENDPOINT')
     port = int(m[2] or m[4])
     need(integer(port, 1, 65535), 'INVALID_ENDPOINT')
+    need(not any('%' in (get(*k) or '') for k in (('interface', 'address'), ('interface', 'dns'), ('peer', 'allowedips'))), 'INVALID_WG_ADDRESS')
     try:
         addresses = [str(ipaddress.ip_interface(x.strip())) for x in (get('interface', 'address') or '').split(',')]
         allowed = [ipaddress.ip_network(x.strip(), strict=False) for x in (get('peer', 'allowedips') or '').split(',')]
