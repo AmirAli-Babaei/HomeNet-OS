@@ -12,7 +12,7 @@ import traceback
 
 import hn_core
 from hn_core import Core, cmd
-from hn_lab import DNS, ECHO4, GUEST, GW, ISP, LAN, NET, XRAY_EXIT, Lab
+from hn_lab import DNS, ECHO, ECHO4, GUEST, GW, ISP, LAN, NET, XRAY_EXIT, Lab
 
 results = []
 W1, W2, W3 = '10.101.1.1', '10.102.1.1', '10.103.1.1'
@@ -517,6 +517,168 @@ def _(b):
         cmd('ip', 'link', 'set', 'hnsw1', 'up', ns=NET)
     assert b.until(lambda: c.up == [1], 40), c.rtt
     return {'answeredOnPort53': 8, 'answeredOnPort5301': 0, 'unlistedDnsOutsideTunnel': 0}
+
+
+# A client with a given source: does TCP to the echo server connect?
+CONNECT6 = '''import socket,sys
+src,dst,dev=sys.argv[1:4];s=socket.socket(socket.AF_INET6);s.settimeout(3)
+s.bind((src,0,0,socket.if_nametoindex(dev) if src.startswith('fe80') else 0))
+try:s.connect((dst,46000));print('CONNECTED')
+except OSError:print('DENIED')
+'''
+QUERY6 = '''import socket,sys,os
+src,dst,dev,name=sys.argv[1:5];n=socket.if_nametoindex(dev);i=os.urandom(2)
+q=i+bytes.fromhex('01000001000000000000')+b''.join(bytes([len(x)])+x.encode() for x in name.split('.'))+bytes.fromhex('0000010001')
+s=socket.socket(socket.AF_INET6,socket.SOCK_DGRAM);s.settimeout(3);s.bind((src,0,0,n))
+try:s.sendto(q,(dst,53,0,n));r=s.recv(2048);print('ANSWER' if r[3]&15==0 and r[6:8]!=b'\\0\\0' else 'RCODE%d'%(r[3]&15))
+except OSError:print('DENIED')
+'''
+# The question of the health probe, and the code of the answer.
+ROOT = '''import socket,sys
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(3);s.bind((sys.argv[1],0))
+s.sendto(bytes.fromhex('123401000001000000000000'+'0000020001'),(sys.argv[2],53));print(s.recv(2048)[3]&15)
+'''
+# Every port at once from each "source,router" pair. A refusal counts as reached: a closed port must stay silent.
+SWEEP = '''import socket,sys,json,threading
+q=bytes.fromhex('123401000001000000000000'+'046f70656e'+'0767617465776179'+'036c6162'+'0000010001');found=[]
+def go(kind,src,dst,port):
+ s=socket.socket(socket.AF_INET6 if ':' in dst else socket.AF_INET,socket.SOCK_STREAM if kind=='tcp' else socket.SOCK_DGRAM);s.settimeout(3)
+ try:
+  s.bind((src,0));s.connect((dst,port))
+  if kind=='udp':s.send(q);s.recv(2048)
+ except ConnectionRefusedError:
+  if src==dst:return
+ except OSError:return
+ found.append((kind,src,port))
+jobs=[threading.Thread(target=go,args=(k,*a.split(','),p)) for a in sys.argv[1:] for k in ('tcp','udp') for b in (5300,5350,12340) for p in range(b+1,b+9)]
+[t.start() for t in jobs];[t.join() for t in jobs];print(json.dumps(sorted(found)))
+'''
+
+
+@check('port_forwards_follow_device_policy')
+def _(b):
+    # A forward must not reach a device that its own policy closes or sends through a tunnel.
+    c, l = b.core, b.lab
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    l.spawn(LAN, 'python3', '-u', '-c', ECHO, A)
+    time.sleep(.4)
+    rows = [{'wan': w, 'protocol': 'tcp', 'port': 8080, 'device': 1, 'toPort': 46000} for w in (1, 2)]
+    vpn = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}
+
+    def inbound(**kw):
+        b.set(**{'devices': [device(1, 10)], 'firewall': {'blocks': [], 'forwards': rows}, **kw})
+        return probe()
+    probe = lambda: [l.ask(f'198.18.{w}.2', a, 'tcp', 8080, ns=NET) is not None for w, a in ((1, W1), (2, W2))]
+    out = {'allowed': inbound(), 'blocked': inbound(devices=[device(1, 10, blocked=True)]), 'disabledWan': inbound(wan={'enabled': [False, True, True]})}
+    out['vpnStarting'] = inbound(vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])])
+    assert b.until(lambda: c.up == [1]), c.rtt
+    out['vpnUp'] = probe()
+    out['globalVpn'] = inbound(vpn=vpn, rules=[rule(None, 'vpn', tunnels=[1])])
+    out['exemptFromGlobalVpn'] = inbound(vpn=vpn, rules=[rule(None, 'vpn', tunnels=[1]), rule(1, 'forced', 1)])
+    # WAN 1 loses only DNS: it counts as down while packets from outside still arrive.
+    b.set(devices=[device(1, 10)], firewall={'blocks': [], 'forwards': rows})
+    cmd('nft', '-f', '-', ns=ISP[0], input='table inet hn_fault { chain f { type filter hook forward priority 0; udp dport 53 drop; }\n}\n')
+    try:
+        assert b.until(lambda: c.alive == [2, 3]), c.rtt
+        out['unhealthyWan'] = probe()
+    finally:
+        l.outage(1, False)
+    assert b.until(lambda: c.alive == [1, 2, 3]) and probe() == [True, True]
+    both, none, second = [True, True], [False, False], [False, True]
+    assert out == {'allowed': both, 'blocked': none, 'disabledWan': second, 'vpnStarting': none, 'vpnUp': none, 'globalVpn': none,
+                   'exemptFromGlobalVpn': both, 'unhealthyWan': second}, out
+    return out
+
+
+@check('path_needs_a_resolver_that_answers')
+def _(b):
+    # An error reply proves that something answers, not that names resolve on this path.
+    c, l = b.core, b.lab
+    b.set()
+    assert c.alive == [1, 2, 3] and l.ask() == W1
+    l.resolver(root=False)
+    try:
+        raw = cmd('python3', '-c', ROOT, W1, DNS, ns=GW).strip()
+        assert raw not in ('', '0'), 'control: the server must answer with an error, not stay silent'
+        assert b.until(lambda: c.alive == []) and l.ask() is None and l.ask(C6) is None, c.rtt
+    finally:
+        l.resolver()
+    assert b.until(lambda: c.alive == [1, 2, 3]) and l.ask() == W1 and cmd('python3', '-c', ROOT, W1, DNS, ns=GW).strip() == '0'
+    return {'rcodeWithoutRoot': int(raw)}
+
+
+def link_local(ns, dev):
+    return next(a['local'] for a in json.loads(cmd('ip', '-6', '-j', 'address', 'show', 'dev', dev, 'scope', 'link', ns=ns))[0]['addr_info'] if 'local' in a)
+
+
+@check('link_local_source_stays_on_the_lan')
+def _(b):
+    # Any client has a link-local address, and no per-device rule can name it.
+    c, l = b.core, b.lab
+    if 3 not in c.profiles:
+        c.profile_import(3, 'raw', l.xray(3, 'raw'), [DNS])
+        time.sleep(1)
+    source, router = link_local(LAN, 'hncli'), link_local(GW, 'hnlan')
+    connect = lambda src: cmd('python3', '-c', CONNECT6, src, 'fd42:6:9::10', 'hncli', ns=LAN).strip()
+    sniff = [capture(GW, f'hnw{i}', 'ip6 and dst host fd42:6:9::10') for i in (1, 2, 3)]
+    b.set(devices=[device(1, 10)])
+    out = {'routed': connect(source)}
+    leaked = sum((captured(p) for p in sniff), [])
+    control = capture(GW, 'hnw1', 'ip6 and dst host fd42:6:9::10')
+    assert connect(C6) == 'CONNECTED' and captured(control), 'positive control'
+    # Xray accepts on the router itself, where the kernel's own refusal to forward does not apply.
+    vpn = {'tunnels': [{'id': 3, 'enabled': True, 'bond': False}]}
+    b.set(devices=[device(1, 10)], vpn=vpn, rules=[rule(None, 'vpn', tunnels=[3])])
+    assert b.until(lambda: c.up == [3], 30), c.rtt
+    assert connect(C6) == 'CONNECTED', 'positive control'
+    out['throughXray'] = connect(source)
+    # The router's link-local address is a usual DNS server for IPv6 clients.
+    l.dnslog.write_text('')
+    query = lambda name: cmd('python3', '-c', QUERY6, source, router, 'hncli', f'{name}.gateway.lab', ns=LAN).strip()
+    out['dnsWithTunnel'], log = query('llup'), l.dnslog.read_text()
+    assert f'llup.gateway.lab from {XRAY_EXIT}' in log or 'llup' not in log, log
+    c.tunnels[3]['process'].kill()
+    for _i in range(3):
+        c.tunnel_health[3].update(False)
+    c.install(c.config)
+    assert c.up == []
+    l.dnslog.write_text('')
+    out['dnsWithoutTunnel'], log = query('lldown'), l.dnslog.read_text()
+    # One device is for VPN only. A question from its link-local address cannot be told apart
+    # from another device's, so it must not reach the ordinary resolver either.
+    b.set(devices=[device(1, 10)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[3])])
+    l.dnslog.write_text('')
+    out['dnsBesideVpnOnlyDevice'] = query('llmixed')
+    time.sleep(.3)
+    log += l.dnslog.read_text()
+    assert 'llmixed' not in log, (out, log)
+    b.set()
+    out['dnsWithoutPolicy'] = query('llfree')
+    assert not leaked and out['routed'] == out['throughXray'] == 'DENIED' and out['dnsWithoutTunnel'] == 'DENIED' and 'lldown' not in log, (out, leaked[:2], log)
+    return out
+
+
+@check('tunnel_ports_are_closed_to_every_zone')
+def _(b):
+    # Resolvers 5301-5308, Xray's DNS inputs 5351-5358 and its proxy ports 12341-12348.
+    c, l = b.core, b.lab
+    for i, make in ((1, lambda: (l.wireguard(1), [])), (3, lambda: (l.xray(3, 'raw'), [DNS]))):
+        if i not in c.profiles:
+            text, dns = make()
+            c.profile_import(i, f't{i}', text, dns)
+    time.sleep(1)
+    vpn = {'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in (1, 3)]}
+    b.set(devices=[device(1, 10), device(2, 11)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1]), rule(2, 'vpn', tunnels=[3])])
+    assert b.until(lambda: c.up == [1, 3], 30), c.rtt
+    sweep = lambda ns, *pairs: json.loads(cmd('python3', '-c', SWEEP, *pairs, ns=ns, timeout=40))
+    router = sweep(GW, '10.200.0.1,10.200.0.1', 'fd42:6:200::1,fd42:6:200::1')
+    assert {(k, p) for k, _a, p in router} >= {(k, p) for k in ('tcp', 'udp') for p in (5301, 5303)}, f'positive control {router}'
+    lan = sweep(LAN, *(f'{s},{"fd42:6:200::1" if ":" in s else "10.200.0.1"}' for s in (A, B, C6, D6)))
+    guest = sweep(GUEST, '10.200.1.10,10.200.1.1', 'fd42:6:201::10,fd42:6:201::1', '10.200.1.10,10.200.0.1')
+    assert not lan and not guest, (lan, guest)
+    assert l.lookup('open.gateway.lab') == ECHO4 and l.lookup('open.gateway.lab', B) == ECHO4 and l.lookup('open.gateway.lab', '10.200.1.10', '10.200.1.1', GUEST) == ECHO4
+    return {'openOnTheRouterItself': sorted({p for _k, _a, p in router}), 'openToClients': 0, 'portsTried': 24}
 
 
 def reset(lab):
