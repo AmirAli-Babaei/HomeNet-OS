@@ -14,6 +14,10 @@ test('planes never promote COMPUTED to APPLIED/VERIFIED',()=>{
   const real=policyPlanes({computed:{},applied:{status:'APPLIED',validationOk:true},verified:{status:'VERIFIED',trafficVerified:true}});
   assert.equal(real.applied.status,'APPLIED');assert.equal(real.verified.status,'VERIFIED');
   assert.equal(policyPlanes(null).computed.status,'UNAVAILABLE');
+  const scoped=policyPlanes({computed:{},applied:{status:'APPLIED'},verified:{status:'VERIFIED',trafficVerified:true,verificationScope:'outbound-health-only',routingRulesVerified:false}});
+  assert.equal(scoped.verified.verificationScope,'outbound-health-only');
+  assert.equal(scoped.verified.routingRulesVerified,false);
+  assert.equal('verificationScope' in real.verified,false,'absent scope omitted, not defaulted');
 });
 
 test('telemetry shared/hybrid, budget INFERRED, refresh secret-free',()=>{
@@ -30,6 +34,13 @@ test('telemetry shared/hybrid, budget INFERRED, refresh secret-free',()=>{
   assert.equal('etag' in t.refresh.sources[0],false);
   assert.equal(normalizeTelemetry(null).status,'UNAVAILABLE');
   assert.equal(normalizeTelemetry({runtime:{architecture:'bogus'}}).architecture,null);
+  assert.equal('budgetEnforced' in t,false,'absent budgetEnforced omitted');
+  const honest=normalizeTelemetry({runtime:{architecture:'shared',budgetEnforced:false,
+    budget:{profile:'minimal',status:'OK',budgetEnforced:false},
+    policyStatus:{computed:1,applied:1,verified:1,lastVerificationScope:'outbound-health-only',routingRulesVerified:false}}});
+  assert.equal(honest.budgetEnforced,false);assert.equal(honest.budget.budgetEnforced,false);
+  assert.equal(honest.policyStatus.verificationScope,'outbound-health-only');
+  assert.equal(honest.policyStatus.routingRulesVerified,false);
 });
 
 test('conflicts/groups normalized, country never verified',()=>{

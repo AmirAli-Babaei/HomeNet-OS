@@ -29,9 +29,16 @@ function policyPlanes(input){
     ?{status:'APPLIED',validationOk:appliedRaw.validationOk===true}
     :{status:appliedRaw?.status==='FAILED'?'FAILED':'NOT_APPLIED',validationOk:null};
   const verifiedRaw=obj(d.verified)?d.verified:null;
-  const verified=verifiedRaw&&verifiedRaw.status==='VERIFIED'&&verifiedRaw.trafficVerified===true
+  // AGY #153 honesty: verificationScope (e.g. 'outbound-health-only')
+  // is surfaced verbatim when present and omitted when absent; it
+  // never promotes the plane (outbound health != routing verified).
+  const scope=str(verifiedRaw?.verificationScope);
+  const verified={...(verifiedRaw&&verifiedRaw.status==='VERIFIED'&&verifiedRaw.trafficVerified===true
     ?{status:'VERIFIED',trafficVerified:true}
-    :{status:'UNVERIFIED',trafficVerified:false};
+    :{status:'UNVERIFIED',trafficVerified:false}),
+    ...(scope?{verificationScope:scope}:{}),
+    ...(typeof verifiedRaw?.routingRulesVerified==='boolean'
+      ?{routingRulesVerified:verifiedRaw.routingRulesVerified}:{})};
   return {computed,applied,verified,
     noteFa:'محاسبه سیاست (COMPUTED) به معنی اعمال (APPLIED) یا عبور تأییدشده ترافیک (VERIFIED) نیست.'};
 }
@@ -54,7 +61,14 @@ function normalizeTelemetry(data){
     else health.unknown++;
   }
   const b=obj(r.budget)?r.budget:null;
+  // AGY #153 honesty fields: surfaced only when actually present
+  // (boolean/string), omitted when absent — never defaulted.
+  const budgetEnforced=[b?.budgetEnforced,r.budgetEnforced,data.budgetEnforced]
+    .find(v=>typeof v==='boolean');
+  const verificationScope=str(r.policyStatus?.verificationScope)
+    ??str(r.policyStatus?.lastVerificationScope)??str(r.verificationScope);
   const budget=b?{profile:str(b.profile),hardwareEvidenceLabel:str(b.hardwareEvidenceLabel)??'INFERRED',
+    ...(budgetEnforced!==undefined?{budgetEnforced}:{}),
     maxRssMb:num(b.maxRssMb),maxProcesses:int(b.maxProcesses),maxOutbounds:int(b.maxOutbounds),
     measuredRssMb:num(b.measuredRssMb),rssSource:str(b.rssSource)??'UNAVAILABLE',
     status:['OK','CONSTRAINED','OVER_BUDGET'].includes(b.status)?b.status:'UNAVAILABLE',
@@ -72,8 +86,12 @@ function normalizeTelemetry(data){
     activeCores:int(r.activeCores),activeOutbounds:int(r.activeOutbounds),
     sharedCoreCount:int(r.sharedCoreCount),dedicatedCoreCount:int(r.dedicatedCoreCount),
     outbounds,budget,refresh,health,lastError:str(r.lastError),
+    ...(budgetEnforced!==undefined?{budgetEnforced}:{}),
     policyStatus:obj(r.policyStatus)?{computed:int(r.policyStatus.computed),
-      applied:int(r.policyStatus.applied),verified:int(r.policyStatus.verified)}:null,
+      applied:int(r.policyStatus.applied),verified:int(r.policyStatus.verified),
+      ...(verificationScope?{verificationScope}:{}),
+      ...(typeof r.policyStatus.routingRulesVerified==='boolean'
+        ?{routingRulesVerified:r.policyStatus.routingRulesVerified}:{})}:null,
     noteFa:'بودجه منابع برآورد آزمایشگاهی (INFERRED) است و شاهد سخت‌افزاری D5H/X28 نیست.'};
 }
 
