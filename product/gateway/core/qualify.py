@@ -299,6 +299,17 @@ def _(b):
     c.tick()
     time.sleep(.4)
     assert l.lookup('fresh2.gateway.lab') == ECHO4
+    # The operator took the prefix of the LAN back, and DNS starts anew without that address.
+    gone = ('fd42:6:200::1/64', 'dev', 'hnlan')
+    cmd('ip', '-6', 'address', 'del', *gone, ns=GW)
+    try:
+        c.dns_start(0)
+        time.sleep(1)
+        out['withoutPrefix'] = l.lookup('fresh3.gateway.lab')
+    finally:
+        cmd('ip', '-6', 'address', 'add', *gone, 'nodad', ns=GW)
+    assert out['withoutPrefix'] == ECHO4, out
+    assert b.until(lambda: l.lookup('fresh4.gateway.lab', C6, 'fd42:6:200::1') == ECHO4, 10), 'the address that came back'
     return out
 
 
@@ -391,7 +402,9 @@ def _(b):
     """One device fills the line; what does another one wait? The operator's queue holds 200 packets."""
     c, l, out = b.core, b.lab, {'cakeInThisKernel': b.core.cake}
     line = lambda mbit: l.netem(1, 'netem', 'delay', '10ms', 'rate', f'{mbit}mbit', 'limit', 200)
-    shape = lambda **kw: {'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 0, 'upMinKbit': 0, **kw}, None, None]}
+    # Only this uplink: a queue this long makes it look dead, and then the pings would take an idle one.
+    only = {'enabled': [True, False, False]}
+    shape = lambda **kw: {**only, 'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 0, 'upMinKbit': 0, **kw}, None, None]}
 
     def load(down, seconds=7, skip=2):
         # The core keeps running meanwhile, as it would.
@@ -404,29 +417,42 @@ def _(b):
         while ping.poll() is None:
             c.tick()
             time.sleep(.5)
-        ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate(timeout=30)[0])
-        assert 'sum_received' in r.get('end', {}), r.get('error')
-        return {'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000)}
+        # A line that counts as down comes back only while the core runs. A download that never ends counts as nothing.
+        end = time.monotonic() + 30
+        while run.poll() is None and time.monotonic() < end:
+            c.tick()
+            time.sleep(.5)
+        run.kill()
+        ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate()[0] or '{}')
+        r = r.get('end', {}).get('sum_received', {}).get('bits_per_second', 0)
+        lost, stuck = sum(x >= 3000 for x in ms), sum(x for x in ms if x > 300) / (sum(ms) + 50 * len(ms))
+        ms = [x for x in ms if x < 3000] or [3000]
+        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r / 1000), 'stuck': round(stuck, 2)}
     real = c.cake
     try:
         line(6)
         for name, down in (('download', True), ('upload', False)):
-            b.set()
-            row = out[name] = {'withoutQueue': load(down)}
+            b.set(wan=only)
+            row = out[name] = {'withoutQueue': load(down, 12)}
             for kind in ([True] if real else []) + [False]:
-                b.set()
+                b.set(wan=only)
                 c.cake = kind
                 b.set(wan=shape())
                 assert c.shapers[1].now()['downKbit'] == 5100
-                row['cake' if kind else 'htbFqCodel'] = load(down)
+                # Only a throughput below the floor is taken again, and only if the guest was paused (see rate).
+                row['cake' if kind else 'htbFqCodel'] = rate(lambda: load(down), lambda x: x['kbit'] <= .6 * 5100, lambda x: x['kbit'] > 5100 * 1.05)
         # A mobile link: the capacity falls to a third while the rate was set for all of it.
-        b.set()
-        c.cake = real
-        b.set(wan=shape(downMinKbit=1000))
-        line(2)
-        out['afterTheLineShrank'] = {'adaptive': load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
+        a = out['afterTheLineShrank'] = {}
+        for kind in {real, False}:
+            line(6)
+            b.set(wan=only)
+            c.cake = kind
+            b.set(wan=shape(downMinKbit=1000))
+            line(2)
+            a['adaptiveCake' if kind else 'adaptiveHtb'] = {**load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
         b.set(wan=shape())
-        out['afterTheLineShrank']['fixed'] = load(True, 9, 4)
+        # Long enough for the flows to fill the queue again after the losses of their start.
+        a['fixed'] = load(True, 18, 6)
     finally:
         c.cake = real
         l.netem(1)
@@ -436,11 +462,59 @@ def _(b):
     for row in (out['download'], out['upload']):
         bad = row.pop('withoutQueue')
         assert bad['medianMs'] > 150, ('control: the line has a long queue', out, bad)
-        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['kbit'] > .6 * 5100 for r in row.values()), (out, bad)
+        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['p95Ms'] < bad['p95Ms'] / 2 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
-    a = out['afterTheLineShrank']
-    assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['kbit'] > 1000, out
+    # With the fixed rate the queue grows until pings are lost, the line counts as down and its flows are cut. What
+    # stays the same is the share of the time in which somebody waits more than 300 ms, lost pings included.
+    assert a['fixed']['stuck'] > .3, ('control: a fixed rate leaves a long queue', out)
+    assert all(r['medianMs'] < 100 and r['stuck'] < .1 and r['lost'] == 0 and r['kbit'] > 1000 for k, r in a.items() if k != 'fixed'), out
     return out
+
+
+@check('accounting_matches_the_wire')
+def _(b):
+    """What the core counts for a device against what its own network card counted, less 14 bytes of Ethernet each."""
+    c, l, out = b.core, b.lab, {}
+    # Enough devices for the split lists of hn_xtables.per_device; the second one counted is in another part.
+    b.set(devices=[device(1, 10), device(2, 50), *(device(i, 97 + i) for i in range(3, 36))])
+    if c.p.dataplane == 'xtables':
+        chains = lambda: re.findall(r'^-N (HN_(?:UP|DOWN)_\d+)', cmd('iptables-legacy', '-t', 'mangle', '-S', ns=GW), re.M)
+        assert len(chains()) >= 8, chains()
+    c.account()
+    second = lambda: list(c.days.get(day, {}).get('d2', [0, 0]))
+    day = c.periods()[0]
+    before = second()
+    l.iperf(src='10.200.0.50', seconds=1)
+    c.account()
+    out['otherPart'] = [x - y for x, y in zip(second(), before)]
+    assert out['otherPart'][1] > 100000, out
+
+    def wire():
+        s = next(r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', 'show', 'dev', 'hncli', ns=LAN)))
+        return [s[d]['bytes'] - 14 * s[d]['packets'] for d in ('tx', 'rx')]
+
+    def counted():
+        c.account()
+        return list(c.days.get(day, {}).get('d1', [0, 0]))
+    l.spawn(NET, 'iperf3', '-s', '-B', ECHO6, '-p', '5204')
+    time.sleep(.5)
+    for name, args in {'tcpDown': ('-c', ECHO4, '-B', A, '-p', 5201, '-R', '-n', '3M'), 'tcpUp': ('-c', ECHO4, '-B', A, '-p', 5201, '-n', '3M'),
+                       'udpUp': ('-c', ECHO4, '-B', A, '-p', 5201, '-u', '-b', '8M', '-n', '1M', '-l', 1200), 'tcpDownV6': ('-c', ECHO6, '-B', C6, '-p', 5204, '-R', '-n', '3M')}.items():
+        w0, c0 = wire(), counted()
+        cmd('iperf3', *args, ns=LAN, timeout=40)
+        time.sleep(.5)
+        c1, w1 = counted(), wire()
+        out[name] = {'wire': [x - y for x, y in zip(w1, w0)], 'counted': [x - y for x, y in zip(c1, c0)]}
+    b.set(devices=[device(1, 10)])
+    if c.p.dataplane == 'xtables':
+        assert not chains(), 'lists of the larger policy stayed'
+    other = out.pop('otherPart')
+    for name, r in out.items():
+        main = 0 if 'Up' in name else 1
+        assert r['wire'][main] > 900000, ('control', out)
+        # Neighbour discovery and the like cross the wire but are nobody's traffic.
+        assert all(-.01 * w - 3000 <= n - w <= .001 * w + 200 for n, w in zip(r['counted'], r['wire'])), out
+    return {**out, 'otherPart': other}
 
 
 @check('quota_accounting_schedule')
@@ -516,11 +590,24 @@ def captured(p):
     return [x for x in p.communicate(timeout=5)[0].splitlines() if x]
 
 
+def heard(ears, port):
+    """What the ears on uplinks 1 to 3 heard for this port of ECHO4, after proof that each of them does hear."""
+    code = "import socket,sys\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind((sys.argv[1],45999));s.sendto(b'x',(sys.argv[2],int(sys.argv[3])))"
+    for w in (W1, W2, W3):
+        cmd('python3', '-c', code, w, ECHO4, port, ns=GW)
+    rows = [captured(p) for p in ears]
+    assert len(rows) == 3 and all(any('.45999 > ' in x for x in r) for r in rows), ('control: an ear is deaf', [len(r) for r in rows])
+    return [x for r in rows for x in r if '.45999 > ' not in x]
+
+
 @check('vpn_wireguard')
 def _(b):
     c, l = b.core, b.lab
     for i in (1, 2):
-        c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+        if i not in c.profiles:  # an earlier check may have made the first one
+            c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+    b.set()  # a tunnel that an earlier check left on has to prove itself again
+    assert b.until(lambda: c.up == []), c.up
     tun = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}, {'id': 2, 'enabled': True, 'bond': False}]}
     cfg = dict(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[1, 2])])
     c_ = b.set(**cfg)
@@ -574,9 +661,13 @@ def _(b):
     for first, second in ((3, 4), (4, 3)):
         b.set(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[first, second])])
         assert b.until(lambda: c.up == [3, 4], 20), c.rtt
-        got = {'tcp': l.ask(kind='tcp'), 'udp': l.ask(), 'other': l.ask(B)}
-        assert got == {'tcp': XRAY_EXIT, 'udp': XRAY_EXIT, 'other': W1}, got
-        out[c.profiles[first]['transport']] = got
+        # The first handshake may outlast the client on a slow host. An answer from anywhere but the tunnel never passes.
+        tries = [l.ask(kind='tcp')]
+        while tries[-1] is None and len(tries) < 4:
+            tries.append(l.ask(kind='tcp'))
+        got = {'tcp': tries[-1], 'udp': l.ask(), 'other': l.ask(B)}
+        assert got == {'tcp': XRAY_EXIT, 'udp': XRAY_EXIT, 'other': W1}, (got, tries)
+        out[c.profiles[first]['transport']] = {**got, 'tcpTries': len(tries)}
     l.dnslog.write_text('')
     assert l.lookup('xr.gateway.lab') == ECHO4 and f'xr.gateway.lab from {XRAY_EXIT}' in l.dnslog.read_text()
     before = c.usage('d1', 'day')
@@ -976,19 +1067,22 @@ def kernel_state(c):
         rows = [f'{t} {x}' for t in ('iptables', 'ip6tables') for x in cmd(f'{t}-legacy-save', ns=GW).splitlines() if x[:1] in '*:-']
         rows = [re.sub(r' \[\d+:\d+\]', '', x) for x in rows] + sorted(cmd('ipset', 'list', '-n', ns=GW).split())
     for fam in ('-4', '-6'):
-        rows += cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()
-        rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
-    for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu'):
-        rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()]
+        # Rules of one priority match different devices, marks or addresses, so only the order of the priorities counts.
+        rows += sorted((f'{x} [{fam}]' for x in cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()), key=lambda x: (int(x.split(':')[0]), x))
+        rows += sorted(f'{x} [{fam}]' for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
+    for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu', 'hnw1', 'hnw2', 'hnw3'):
+        # Listed as they were made, and each names its parent. The classes left out are the flows of this moment.
+        rows += sorted(f'{dev} ' + re.sub(r'\b[89a-f][0-9a-f]{3}:', 'auto:', x) for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()
+                       if not x.startswith(('class fq_codel', 'class cake')))
         rows += [f'{dev} {side} {re.sub("(fh|handle) [0-9a-fx:]+|index [0-9]+", "", x)}' for side in ('ingress', 'egress', 'root') for x in cmd('tc', 'filter', 'show', 'dev', dev, side, ns=GW, check=False).stdout.splitlines()]
-    rows += [x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines()]
+    rows += sorted(x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines())
     rows += [f'dns{tid} {(hn_core.RUN / f"dns{tid}.conf").read_text()} running={p.poll() is None}' for tid, p in sorted(c.dns.items())]
     # Handles from 8000: on are numbers the kernel hands out itself.
     return [re.sub(r'\b[89a-f][0-9a-f]{3}:', 'auto:', x).rstrip() for x in rows]
 
 
 def differ(want, got):
-    return {'missing': [x for x in want if x not in got][:8], 'extra': [x for x in got if x not in want][:8], 'sameLinesInAnotherOrder': sorted(want) == sorted(got)}
+    return {'missing': [x for x in want if x not in got][:8], 'extra': [x for x in got if x not in want][:8], 'moved': [(x, y) for x, y in zip(want, got) if x != y][:8] if sorted(want) == sorted(got) else None}
 
 
 @check('failure_at_every_step_rolls_back')
@@ -1002,7 +1096,8 @@ def _(b):
     vpn = lambda *ids: {'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in ids]}
     old = dict(devices=[device(1, 10, downKbit=20000), device(2, 11)], vpn=vpn(1), rules=[rule(1, 'vpn', tunnels=[1])])
     new = b.set(devices=[device(1, 10, downKbit=30000, upKbit=9000, group=1), device(2, 11, dailyBytes=10 ** 9)], groups=[group(1, downKbit=40000)], vpn=vpn(1, 2),
-                rules=[rule(1, 'vpn', tunnels=[1, 2]), rule(2, 'preferred', 2)], dns={'blocked': ['ads.lab']}, wan={'order': [2, 1, 3]},
+                rules=[rule(1, 'vpn', tunnels=[1, 2]), rule(2, 'preferred', 2)], dns={'blocked': ['ads.lab']},
+                wan={'order': [2, 1, 3], 'shape': [{'downKbit': 60000, 'upKbit': 30000, 'downMinKbit': 0, 'upMinKbit': 0}, None, None]},
                 firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 2, 'toPort': 46000}]})
     b.set(**old)
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2', c.rtt
@@ -1032,7 +1127,7 @@ def _(b):
     # A client that keeps asking, and an ear on every uplink for its question outside the tunnel.
     chatter = l.spawn(LAN, 'python3', '-c', f"import socket,time\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('{A}',45001))\nwhile True:s.sendto(b'x',('{ECHO4}',46000));time.sleep(.02)")
     sniff = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and udp port 46000') for i, w in ((1, W1), (2, W2), (3, W3))]
-    steps, bad, slow = [], [], 0
+    steps, bad, slow, leaked = [], [], 0, None
     try:
         total = attempt(None, False)
         names = list(calls)
@@ -1065,9 +1160,12 @@ def _(b):
             while not heal():
                 assert time.monotonic() < end, ('did not heal', n, [x for x in before if x not in kernel_state(c)][:6], [x for x in kernel_state(c) if x not in before][:6])
                 time.sleep(.5)
+        assert chatter.poll() is None, 'control: the client went on asking'
+        leaked = heard(sniff, 46000)
     finally:
         hn_core.stop(chatter)
-        leaked = sum((captured(p) for p in sniff), [])
+        for p in sniff:
+            hn_core.stop(p)
     assert not bad and not leaked, (bad[:6], len(bad), leaked[:3])
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1
     return {'stepsFailedOneByOne': total, 'slowestRollbackSeconds': round(slow, 1), 'packetsOutsideTunnel': 0}

@@ -4,10 +4,11 @@ Pure: it only writes tc lines. CAKE where the kernel has it, otherwise HTB with 
 config['wan']['shape'] is optional: one entry per uplink, None or
 {'downKbit', 'upKbit', 'downMinKbit', 'upMinKbit'}; 0 means no limit. With a minimum the rate follows the line
 between the two values (hn_autorate), for mobile links whose capacity changes."""
-from hn_autorate import CakeAutorate
+from hn_autorate import CakeAutorate, packets_time
 
 KEYS = {'downKbit': 'downMinKbit', 'upKbit': 'upMinKbit'}
 HANDLE = '4e1'  # by this number hn-guard.sh recognises a queue of ours on a device of somebody else
+LEAF = '4e2'
 
 
 def ifb(i):
@@ -20,8 +21,9 @@ def wanted(config, i):
 
 
 def leaf(rate):
-    # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
-    target = max(5000, 1514 * 8 * 1500 // rate)
+    # A lone packet waits for the one on the wire and the next, each of up to two frames. Below about 10 Mbit that
+    # is longer than CoDel's 5 ms, and pings and DNS answers of a quiet device would be dropped as a standing queue.
+    target = max(5000, 4 * 1514 * 8 * 1000 // rate)
     return f'fq_codel target {target}us interval {95000 + target}us'
 
 
@@ -32,7 +34,7 @@ def queue(dev, rate, cake, download):
     quantum = min(60000, max(1514, rate * 125 // 10 // 8))
     return [f'qdisc add dev {dev} root handle {HANDLE}: htb default 1',
             f'class add dev {dev} parent {HANDLE}: classid {HANDLE}:1 htb rate {rate}kbit ceil {rate}kbit quantum {quantum}',
-            f'qdisc add dev {dev} parent {HANDLE}:1 {leaf(rate)}']
+            f'qdisc add dev {dev} parent {HANDLE}:1 handle {LEAF}: {leaf(rate)}']
 
 
 def change(dev, rate, cake):
@@ -40,7 +42,8 @@ def change(dev, rate, cake):
     if cake:
         return [f'qdisc change dev {dev} root handle {HANDLE}: cake bandwidth {rate}kbit']
     quantum = min(60000, max(1514, rate * 125 // 10 // 8))
-    return [f'class change dev {dev} parent {HANDLE}: classid {HANDLE}:1 htb rate {rate}kbit ceil {rate}kbit quantum {quantum}']
+    return [f'class change dev {dev} parent {HANDLE}: classid {HANDLE}:1 htb rate {rate}kbit ceil {rate}kbit quantum {quantum}',
+            f'qdisc change dev {dev} parent {HANDLE}:1 handle {LEAF}: {leaf(rate)}']
 
 
 def lines(i, dev, rates, cake):
@@ -59,12 +62,17 @@ class Rates:
     def now(self):
         return {k: self.auto[k].rate_kbit if k in self.auto else self.row[k] for k in KEYS}
 
-    def step(self, rtt_ms, load):
-        """load: {'downKbit': measured, 'upKbit': measured}. Returns the keys whose rate changed.
+    def step(self, rtt_ms, load, least=None):
+        """load: {'downKbit': measured, 'upKbit': measured}; least: the delay of the line when it was empty, if known.
+        Returns the keys whose rate changed.
         A question that got no answer on a busy line means a queue so long that it was dropped."""
         old = self.now()
+        # The question goes up and the answer comes down, so the slower of the busy directions counts for both.
+        packets = max((packets_time(v) for k, v in old.items() if v and load[k] >= v / 2), default=0)
         for k, a in self.auto.items():
+            if a.baseline_rtt_ms is None:
+                a.baseline_rtt_ms = least  # the line may be full already when the queue is made
             busy = load[k] >= a.min_kbit * a.high_load_ratio
             if rtt_ms is not None or busy:
-                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k])
+                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k], lost=rtt_ms is None, packets_ms=packets)
         return [k for k, v in self.now().items() if v != old[k]]

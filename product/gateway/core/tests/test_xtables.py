@@ -1,6 +1,7 @@
 """The xtables renderer must express the same policy as the nftables one."""
 import copy
 import dataclasses
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 import sys
 import unittest
@@ -48,6 +49,28 @@ class Xtables(unittest.TestCase):
     def test_accounting_precedes_tproxy(self):
         lan = rules(base(rules=VPN_RULE), up=[1], kind='vless')['HN_LAN']
         self.assertLess(lan.index('-j HN_UP'), lan.index('-j HN_STEER'))
+
+    def test_a_packet_reads_few_rules_however_many_devices(self):
+        one = base()['devices'][0]
+        for n in (1, 16, 17, 100):
+            c = base(devices=[{**one, 'id': i, 'ipv4': f'10.200.0.{i + 9}', 'ipv6': f'fd42:6:200::{i * 600:x}'} for i in range(1, n + 1)])
+            for chain, flag, way in (('HN_UP', '-s', 'u'), ('HN_DOWN', '-d', 'd')):
+                r = rules(c)
+                for i in range(1, n + 1):  # follow the packet of each device
+                    a, read, hits = ip_address(f'10.200.0.{i + 9}'), 0, []
+                    todo = list(r[chain])
+                    while todo:
+                        words, read = todo.pop(0).split(), read + 1
+                        if words[0] == flag and a in ip_network(words[1]):
+                            hits.append(words[3])
+                            todo = r[words[3]] + todo if words[3].startswith(chain) else todo
+                    self.assertEqual([h for h in hits if not h.startswith(chain)], [f'HN_d{i}{way}'])
+                    self.assertLessEqual(read, 26)
+                six = [x for x in rules(c, 6)[chain] if '-j HN_d' in x]
+                self.assertEqual(len(six), n, 'scattered addresses stay in one list')
+            table = render.nft(cfg.validate(c), [1], [], {}, lambda *_: 0, 12)
+            self.assertEqual(table.count(' vmap '), 4)
+            self.assertEqual(table.count(' : jump '), 4 * n)
 
     def test_ipv6_local_and_multicast_each_have_a_rule(self):
         """ip6tables matches a combined list only if all of its types apply at once."""

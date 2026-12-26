@@ -3,6 +3,7 @@
 Connection marks: 1..3 select a WAN, 17..24 select a VPN tunnel (16 + id)."""
 from hn_config import in_hours
 from hn_platform import LAB
+import hn_shape
 from hn_vpn import DNS_OUT, TPROXY
 
 VPN = 16
@@ -195,9 +196,12 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
     down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
                  f'ip6 saddr {braces([g for z in platform.zones for g in z.gws6] + ["fe80::/10"])} return']
-    for d in c['devices']:
-        up_rows += [f'{m} jump d{d["id"]}_up_chain' for m in matches(d, 'saddr')]
-        down_rows += [f'{m} jump d{d["id"]}_down_chain' for m in matches(d, 'daddr')]
+    # One lookup per packet, however many devices there are.
+    for family, key in (('ip', 'ipv4'), ('ip6', 'ipv6')):
+        for rows, side, way in ((up_rows, 'saddr', 'up'), (down_rows, 'daddr', 'down')):
+            jumps = [f'{d[key]} : jump d{d["id"]}_{way}_chain' for d in c['devices'] if d[key]]
+            if jumps:
+                rows.append(f'{family} {side} vmap {braces(jumps)}')
     chain('account_up', 'type filter hook prerouting priority -145; policy accept;', up_rows)
     chain('account_down', 'type filter hook postrouting priority -145; policy accept;', down_rows)
 
@@ -270,9 +274,7 @@ def tc(config, platform=LAB):
             floor = rate if not leaf else max(64, rate // 10)
             out.append(f'class add dev {ifb} parent {parent} classid {ident} htb rate {floor}kbit ceil {rate}kbit quantum {quantum}')
             if leaf:
-                # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
-                target = max(5000, 1514 * 8 * 1500 // rate)
-                out.append(f'qdisc add dev {ifb} parent {ident} fq_codel target {target}us interval {95000 + target}us')
+                out.append(f'qdisc add dev {ifb} parent {ident} {hn_shape.leaf(rate)}')
         klass('1:', '1:1', ceiling, False)
         klass('1:1', '1:fff', ceiling, True)
         caps = {g['id']: g[key] or ceiling for g in config['groups']}

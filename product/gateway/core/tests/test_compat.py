@@ -75,7 +75,22 @@ class Compat(unittest.TestCase):
         words = set(re.findall(r'[A-Za-z0-9_-]+', script))
         self.assertEqual([x for x in (*OPTIONS, *PROGRAMS) if x not in words], [])
         needed = re.search(r'split\("([A-Z0-9_ ]+)", k', (CORE / 'openwrt' / 'homenet-setup').read_text(encoding='utf-8'))[1].split()
-        self.assertEqual([x for x in needed if x not in OPTIONS], [], 'the gate on the router and this matrix must agree')
+        wanted = {o for c in compat.CAPABILITIES.values() if c.core for o in c.options}
+        self.assertEqual(set(needed), wanted, 'the gate on the router and this matrix must agree, in both directions')
+
+    def test_switched_on_in_an_old_kernel_is_not_the_whole_feature(self):
+        # The options of 4.19 say y while it refuses NAT in an inet table (measured in lab/kernel419).
+        got = compat.assess(report('4.19.205'))
+        self.assertEqual((got['capabilities']['nftables']['status'], got['dataplane'], got['coreRuns']), ('FALLBACK_AVAILABLE', 'xtables', True))
+        self.assertFalse(compat.assess(report('4.19.205', without=['iptables-legacy', 'iptables']))['coreRuns'])
+
+    def test_the_wanted_dataplane_must_be_there_itself(self):
+        only_nft = report('6.12.1', without=['iptables-legacy', 'iptables'])
+        self.assertTrue(compat.assess(only_nft)['coreRuns'])
+        got = compat.assess(only_nft, 'xtables')
+        self.assertFalse(got['coreRuns'])
+        self.assertIn('iptables: UNSUPPORTED', got['blockers'])
+        self.assertFalse(compat.assess(report('4.19.205'), 'nftables')['coreRuns'])
 
 
 if __name__ == '__main__':

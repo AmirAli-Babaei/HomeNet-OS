@@ -58,6 +58,7 @@ jobs:
           fi
 
       - name: Run the userspace multipath proof of concept on loopback
+        timeout-minutes: 5
         run: python -B lab/multipath/test_multipath.py
 
       - name: Run gateway core Python tests when present
@@ -232,7 +233,11 @@ jobs:
             lab/kernel419/build-image.sh \
             lab/kernel419/guest-init.sh \
             lab/kernel419/lab.sh \
-            lab/kernel419/run.sh
+            lab/kernel419/run.sh \
+            lab/gateway-qemu/bonding/lab.sh \
+            product/gateway/core/openwrt/homenet-setup \
+            product/gateway/core/openwrt/hn-guard.sh \
+            product/gateway/core/openwrt/install-files.sh
 
   vpn-core-lab:
     name: Xray & sing-box binary validation + local E2E lab

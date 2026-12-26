@@ -65,13 +65,14 @@ def plan(report, dump, settings, files, evidence):
     check('architecture', 'PASS' if arch == WANTED_ARCH else 'UNKNOWN' if arch is None else 'FAIL', f'{arch or "not in the report"}, wanted {WANTED_ARCH}')
     known = profile.get('kernel')
     check('kernel', 'PASS' if version and version.split('-')[0].rstrip('+') == known else 'UNKNOWN' if version is None else 'FAIL', f'{version or "not in the report"}, the profile was written for {known}')
-    compat = hn_compat.assess(report)
-    check('kernel_features', 'PASS' if compat['coreRuns'] else 'FAIL', '; '.join(compat['blockers']) or f'dataplane {compat["dataplane"]}')
-    if compat['dataplane'] and compat['dataplane'] != profile.get('dataplane') and profile.get('dataplane') != 'xtables':
-        check('dataplane', 'FAIL', f'the kernel has {compat["dataplane"]}, the profile says {profile.get("dataplane")}')
+    compat = hn_compat.assess(report, profile.get('dataplane'))
+    check('kernel_features', 'PASS' if compat['coreRuns'] else 'FAIL', '; '.join(compat['blockers']) or f'dataplane {profile.get("dataplane")}')
     have = hn_compat.parse(report)['rows']
     lacking = [p for p in PROGRAMS if have.get(p) != 'yes']
     check('programs', 'FAIL' if lacking else 'PASS', f'missing or unknown: {", ".join(lacking)}' if lacking else 'present')
+    # The same two gates as "homenet-setup check" on the router.
+    check('ip_uidrange', 'PASS' if have.get('ip_uidrange') == 'yes' else 'FAIL', f'ip with uidrange rules (package ip-full): {have.get("ip_uidrange", "not in the report")}')
+    check('flow_offloading', 'PASS' if have.get('flow_offloading') == 'off' else 'FAIL', f'{have.get("flow_offloading", "not in the report")}, wanted off')
     memory, storage = numbers(report, 'memory_kb').get('available'), numbers(report, 'overlay_free_kb').get('')
     needed = STORAGE_KB + 2 * sum(f['bytes'] for f in files) // 1024
     for name, value, least in (('memory', memory, MEMORY_KB), ('storage', storage, needed)):

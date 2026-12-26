@@ -58,45 +58,46 @@ def lock(file):
 class Router:
     def __init__(self, s):
         self.s, self.core, self.changed, self.looked, self.reason = s, None, True, 0, None
-        self.six = {}  # last rows that carried IPv6: second interfaces such as wan6, and the LANs
+        self.six = {}  # last rows that carried IPv6: second interfaces such as wan6, and the LANs; lost ones included
 
     def layout(self, rows):
         found = hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'], self.core.p.dns if self.core else ())
         if self.core is None:
             return found
-        # An uplink that went down keeps its place in the running core: its health checks handle that. Resolvers
-        # belong to the settings after the first start, so new ones from the operator are no new layout.
+        # An uplink that went down keeps its place in the running core: its health checks handle that.
+        # Its resolvers go with it, but only one that nobody had before is news.
         used = {w.dev for w in found.wans if w.present}  # a modem may hand the device of a lost link to another one
         wans = tuple(old if not new.present and old.dev not in used else new for new, old in zip(found.wans, self.core.p.wans))
-        return dataclasses.replace(found, wans=wans, dns=self.core.p.dns)
+        return dataclasses.replace(found, wans=wans, dns=self.core.p.dns if set(found.dns) <= set(self.core.p.dns) else found.dns)
 
-    def seconds(self):
-        return [n for w in self.s['wans'] if not isinstance(w, str) for n in w[1:]]
-
-    def only_lost_ipv6(self, up):
-        """IPv6 of a link that went down is no reason to interrupt IPv4. The prefix it gave the LAN goes with it."""
-        if all(n in up for n in self.seconds()):
-            return False
-        rows = {**{n: r for n, r in self.six.items() if n not in self.s['lans']}, **up}
+    def with_lost_ipv6(self, up):
+        """IPv6 of a link that went down is no reason to interrupt IPv4, neither its own nor that of another link:
+        as long as the first interface is the same, the last row of the second one stands in for it."""
+        rows, kept = dict(up), False
+        for pair, w in zip(self.s['wans'], self.core.p.wans):
+            first, *more = (pair,) if isinstance(pair, str) else pair
+            head = up.get(first)
+            if head and head.get('l3_device') == w.dev and w.addr4 in [x.get('address') for x in head.get('ipv4-address') or []]:
+                for n in more:
+                    if n not in up and n in self.six:
+                        rows[n], kept = self.six[n], True
         parts = lambda row: [(x.get('address'), x.get('mask')) for x in row.get('ipv6-prefix-assignment') or []]
-        for n in self.s['lans']:
-            # The router's own ULA stays; only a prefix nobody had before is news.
-            if n in self.six and set(parts(rows[n])) <= set(parts(self.six[n])):
+        for n in self.s['lans'] if kept else ():
+            # The prefix it gave the LAN goes with it. The router's own ULA stays; only a new prefix is news.
+            if n in rows and n in self.six and set(parts(rows[n])) <= set(parts(self.six[n])):
                 rows[n] = {**rows[n], 'ipv6-prefix-assignment': self.six[n].get('ipv6-prefix-assignment')}
-        try:
-            return self.layout(list(rows.values())) == self.core.p
-        except NOT_READY:  # for example IPv4 came back on another device
-            return False
+        return rows
 
     def look(self):
         """The layout netifd reports now, or None while an interface is not ready."""
         try:
             dump = json.loads(cmd('ubus', 'call', 'network.interface', 'dump'))
-            found, reason = self.layout(dump['interface']), None
-            up = {r['interface']: r for r in dump['interface'] if r.get('up')}
-            if self.core and found != self.core.p and self.only_lost_ipv6(up):
-                return self.core.p
-            self.six = {n: up[n] for n in (*self.s['lans'], *self.seconds()) if n in up}
+            rows = {r['interface']: r for r in dump['interface'] if r.get('up')}
+            if self.core:
+                rows = self.with_lost_ipv6(rows)
+            found, reason = self.layout(list(rows.values())), None
+            second = [n for w in self.s['wans'] if not isinstance(w, str) for n in w[1:]]
+            self.six = {n: rows[n] for n in (*self.s['lans'], *second) if n in rows}
         except NOT_READY as e:
             found, reason = None, f'{type(e).__name__} {str(e)[:200]}'
         if reason and reason != self.reason:
@@ -128,7 +129,7 @@ class Router:
                 guard('on')  # again each time: another firewall program may have removed it
             found = self.look()
             # With a whole link down, a running core keeps its layout: its own health checks handle that.
-            if found and self.core and found != self.core.p and dataclasses.replace(found, wans=self.core.p.wans) == self.core.p:
+            if found and self.core and found != self.core.p and dataclasses.replace(found, wans=self.core.p.wans, dns=self.core.p.dns) == self.core.p:
                 print('HN_WANS_MOVED', flush=True)
                 try:
                     self.core.move_wans(found)  # connections on the other uplinks go on
@@ -139,6 +140,11 @@ class Router:
                     self.replace(found)
             elif found and (self.core is None or found != self.core.p):
                 self.replace(found)
+            elif self.core:
+                try:
+                    self.core.check_queues()
+                except NOT_READY as e:
+                    print('HN_ERROR', type(e).__name__, str(e)[:300], flush=True)
         if self.core:
             try:
                 self.core.tick()

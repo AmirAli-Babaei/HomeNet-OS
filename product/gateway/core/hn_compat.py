@@ -49,7 +49,7 @@ CAPABILITIES = {
     'wireguard': Capability(('WIREGUARD',), ('wg',), (5, 6), module='wireguard', how='out-of-tree module (wireguard-linux-compat, 3.10 to 5.5); without it only VLESS'),
     'tc': Capability(('NET_SCH_INGRESS', 'NET_ACT_MIRRED', 'NET_CLS_MATCHALL'), ('tc',), core=True),
     'cls_flower': Capability(('NET_CLS_FLOWER',), fallback='cls_u32', how='hn_xtables.tc() writes u32 filters'),
-    'cls_u32': Capability(('NET_CLS_U32',)),
+    'cls_u32': Capability(('NET_CLS_U32',), core=True),
     'htb': Capability(('NET_SCH_HTB',), core=True),
     'fq_codel': Capability(('NET_SCH_FQ_CODEL',), core=True),
     'cake': Capability(('NET_SCH_CAKE',), (), (4, 19), module='sch_cake', fallback='htb', how='HTB with fq_codel leaves, the same rate'),
@@ -81,12 +81,14 @@ def _own(cap, report):
         values = [rows.get(o, 'unknown') for o in cap.options]
         options = 'off' if 'off' in values else 'unknown' if any(v not in ('y', 'm', 'loaded') for v in values) else 'm' if 'm' in values else 'y'
     found = [[rows.get(p, 'unknown') for p in ((x,) if isinstance(x, str) else x)] for x in cap.programs]
+    if options != 'off' and kernel and kernel < cap.since and not cap.module:
+        return 'REQUIRES_BACKPORT'  # an option may be on while a part of the feature came later
     if options == 'off':
         if kernel and kernel < cap.since and not cap.module:
             return 'REQUIRES_BACKPORT'
         return 'REQUIRES_MODULE' if cap.module else 'UNSUPPORTED'
     if options == 'unknown':
-        return 'REQUIRES_BACKPORT' if kernel and kernel < cap.since and not cap.module else 'UNVERIFIED'
+        return 'UNVERIFIED'
     if any('yes' not in f and 'unknown' not in f for f in found):
         return 'UNSUPPORTED'
     if any('yes' not in f for f in found):
@@ -94,8 +96,9 @@ def _own(cap, report):
     return 'REQUIRES_MODULE' if options == 'm' else 'SUPPORTED'
 
 
-def assess(text):
-    """The matrix, the dataplane that fits, and what blocks the core."""
+def assess(text, dataplane=None):
+    """The matrix, the dataplane that fits, and what blocks the core. dataplane: the only one that is acceptable;
+    then the other one is no way out."""
     report = parse(text)
     own = {name: _own(cap, report) for name, cap in CAPABILITIES.items()}
     present = lambda name: own[name] in ('SUPPORTED', 'REQUIRES_MODULE')
@@ -107,7 +110,12 @@ def assess(text):
             status = 'FALLBACK_AVAILABLE'
         matrix[name] = {'status': status, 'native': own[name], 'fallback': cap.how if status == 'FALLBACK_AVAILABLE' else None}
     usable = lambda name: matrix[name]['status'] in ('SUPPORTED', 'REQUIRES_MODULE', 'FALLBACK_AVAILABLE')
-    blockers = [f'{n}: {matrix[n]["status"]}' for n, cap in CAPABILITIES.items() if cap.core and not usable(n)]
+    if dataplane == 'nftables':
+        blockers = [] if present('nftables') else [f'nftables: {own["nftables"]}']
+        blockers += [f'{n}: {matrix[n]["status"]}' for n, cap in CAPABILITIES.items() if cap.core and cap.fallback != 'nftables' and not usable(n)]
+    else:
+        missing = lambda n, cap: not present(n) if dataplane == 'xtables' and cap.fallback == 'nftables' else not usable(n)
+        blockers = [f'{n}: {own[n] if dataplane else matrix[n]["status"]}' for n, cap in CAPABILITIES.items() if cap.core and missing(n, cap)]
     active = [m for m in ('hw_nat', 'mtk_warp') if report['rows'].get(m) == 'loaded']
     unknown = [m for m in ('hw_nat', 'mtk_warp') if report['rows'].get(m) not in ('loaded', 'not_loaded', 'absent')]
     blockers += [f'{m}: hardware offload is active, traffic would pass around every policy' for m in active] + [f'{m}: UNVERIFIED' for m in unknown]

@@ -17,7 +17,7 @@ if XT:
 import hn_core
 import qualify
 from hn_core import cmd
-from hn_lab import DNS, GW, Lab
+from hn_lab import DNS, GW, LAN, Lab
 from qualify import Bench, device, group, rule
 
 
@@ -45,6 +45,23 @@ def config(n, tunnels=()):
                 rules=[rule(1, 'vpn', tunnels=list(tunnels))] if tunnels else [])
 
 
+FREE = '10.200.0.200'  # an address of no device, so no limit of its own
+
+
+def speed(core, lab, b):
+    """What the rules let through with many devices, and with speed limits (all LAN traffic then passes an IFB)."""
+    cmd('ip', 'address', 'add', FREE + '/24', 'dev', 'hncli', ns=LAN)
+    out = {}
+    for name, n, limit in (('none', 0, False), ('10 counted', 10, False), ('100 counted', 100, False), ('10 limited', 10, True), ('100 limited', 100, True)):
+        c = config(n)
+        for d in c['devices'] + c['groups']:
+            d.update({} if limit else {'downKbit': 0, 'upKbit': 0})
+        b.set(**c)
+        out[name] = [round(sorted(lab.iperf(src=FREE, seconds=3, down=down) for _i in range(3))[1] / 1000) for down in (True, False)]
+    print('HN_SPEED downUpMbit', json.dumps(out), flush=True)
+    return out
+
+
 def main():
     lab = Lab()
     state = Path('/run/hn-cost')
@@ -57,9 +74,12 @@ def main():
         ready = time.monotonic() - start
         b = Bench(core, lab)
         assert b.until(lambda: core.alive == [1, 2, 3]), core.rtt
+        only_speed = sys.argv[1:] == ['speed']
+        if only_speed:
+            rows.append(speed(core, lab, b))
         core.profile_import(3, 'raw', lab.xray(3, 'raw'), [DNS])
         time.sleep(1)
-        for n, tunnels in ((0, ()), (10, ()), (100, ()), (10, (3,))):
+        for n, tunnels in (() if only_speed else ((0, ()), (10, ()), (100, ()), (10, (3,)))):
             applies, installs = [], []
             for _i in range(3):
                 b.set()
@@ -82,8 +102,6 @@ def main():
             row = {'devices': n, 'tunnels': len(tunnels), 'pssKb': {k: pss(p) for k, p in kids.items()}, 'rules': rules(),
                    'applySeconds': round(statistics.median(applies), 2), 'reinstallSeconds': round(statistics.median(installs), 2),
                    'idleCpuShareEmulated': round(idle, 3), 'stateBytes': (state / 'core.json').stat().st_size}
-            # From an address without a limit of its own: what the rules themselves let through.
-            row['throughputKbit'] = round(max(lab.iperf(src='10.200.0.50', seconds=2) for _i in range(2)))
             row['pssKb']['total'] = sum(row['pssKb'].values())
             rows.append(row)
             print('HN_COST', json.dumps(row), flush=True)

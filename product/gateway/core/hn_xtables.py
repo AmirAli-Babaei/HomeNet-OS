@@ -8,6 +8,7 @@ Chains owned by HomeNet start with HN; everything else in the tables is left alo
   HNQ_*   ipsets whose one shared byte counter enforces a quota in both directions and
           both address families (xt_quota has one budget per rule, and refills when any
           program replaces the table)"""
+from ipaddress import ip_address, ip_network
 import re
 
 import hn_render
@@ -51,6 +52,20 @@ def services(row):
     if row['port'] is not None:
         return f'-p {row["protocol"]} --dport {row["port"]} '
     return f'-p {row["protocol"]} ' if row['protocol'] else ''
+
+
+def per_device(chain, flag, way, ip):
+    """{chain: rules} that lead each device's packets to its own chain. Every packet passes here, so many
+    devices are split by neighbourhood (16 addresses each); a packet then reads the list of one of them."""
+    rules = {ip_address(a): f'{flag} {a} -j HN_d{i}{way}' for i, a in ip.items() if a}
+    nets = {}
+    for a in rules:
+        nets.setdefault(ip_network((a, a.max_prefixlen - 4), strict=False), []).append(a)
+    # Scattered IPv6 addresses would only add a step.
+    if len(rules) <= 16 or len(nets) > len(rules) // 2:
+        return {chain: list(rules.values())}
+    return {chain: [f'{flag} {net} -j {chain}_{n}' for n, net in enumerate(nets)],
+            **{f'{chain}_{n}': [rules[a] for a in addresses] for n, addresses in enumerate(nets.values())}}
 
 
 def dns(prefix, target):
@@ -159,9 +174,8 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
             if kind == 'd' and row['group']:
                 body.append(f'-j HN_g{row["group"]}{d}')
             M[f'HN_{k}{d}'] = body + [f'-j HNC_{k}{d}']
-    M['HN_UP'] = [f'-s {a} -j HN_d{i}u' for i, a in ip.items() if a]
-    M['HN_DOWN'] = [f'-s {a} -j RETURN' for a in ([z.gw4 for z in zones] if v4 else [g for z in zones for g in z.gws6] + ['fe80::/10'])]
-    M['HN_DOWN'] += [f'-d {a} -j HN_d{i}d' for i, a in ip.items() if a]
+    M |= per_device('HN_UP', '-s', 'u', ip) | per_device('HN_DOWN', '-d', 'd', ip)
+    M['HN_DOWN'] = [f'-s {a} -j RETURN' for a in ([z.gw4 for z in zones] if v4 else [g for z in zones for g in z.gws6] + ['fe80::/10'])] + M['HN_DOWN']
     local = [f'-m addrtype --dst-type {x} -j RETURN' for x in (['LOCAL,BROADCAST,MULTICAST'] if v4 else ['LOCAL', 'MULTICAST', 'LOCAL,MULTICAST'])]
     # For IPv6 the kernel wants every listed type at once (match_type6 in xt_addrtype.c), so each
     # needs its own rule. The third one adds nothing; test_render_security.py still looks for it.

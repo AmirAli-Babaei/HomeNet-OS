@@ -26,4 +26,10 @@ echo '--- extra modules'
 for m in xt_TPROXY wireguard sch_cake hw_nat mtk_warp mt_wifi; do row "$m" "$(grep -q "^$m " /proc/modules && echo loaded || echo not_loaded)"; done
 row note 'not_loaded does not prove that hw_nat is off: it may be built into the kernel'
 echo '--- programs'
+# busybox has a smaller "ip" without the rules that keep the router's own traffic on its link.
+row ip_uidrange "$(ip rule help 2>&1 | grep -q uidrange && echo yes || echo no)"
+offload=unknown
+command -v uci >/dev/null && offload=off
+for o in flow_offloading flow_offloading_hw; do [ "$(uci -q get "firewall.@defaults[0].$o" 2>/dev/null)" != 1 ] || offload=on; done
+row flow_offloading "$offload"
 for p in nft ss iptables-legacy iptables ip6tables ipset tc ip conntrack wg xray dnsmasq python3 setpriv ubus swconfig; do row "$p" "$(command -v "$p" >/dev/null && echo yes || echo no)"; done
