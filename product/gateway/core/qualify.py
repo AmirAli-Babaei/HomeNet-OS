@@ -1326,7 +1326,10 @@ def _(b):
 def kernel_state(c):
     """Everything the core owns in the kernel, without counters, handles and handshakes."""
     if c.p.dataplane == 'nftables':
-        rows = re.sub(r'packets \d+ bytes \d+', '', cmd('nft', 'list', 'table', 'inet', 'hn_core', ns=GW)).splitlines()
+        text = re.sub(r'packets \d+ bytes \d+', '', cmd('nft', 'list', 'table', 'inet', 'hn_core', ns=GW))
+        # Counters outlive a change, so one that was gone for a while is listed last. Their order means nothing.
+        block = r'\tcounter (\S+) \{[^}]*\}\n'
+        rows = sorted(f'counter {x}' for x in re.findall(block, text)) + re.sub(block, '', text).splitlines()
     else:
         rows = [f'{t} {x}' for t in ('iptables', 'ip6tables') for x in cmd(f'{t}-legacy-save', ns=GW).splitlines() if x[:1] in '*:-']
         rows = [re.sub(r' \[\d+:\d+\]', '', x) for x in rows] + sorted(cmd('ipset', 'list', '-n', ns=GW).split())
@@ -1474,7 +1477,7 @@ def _(b):
     b.set(**old)
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1, c.rtt
     # What is left of a quota shrinks while the downloads go on. That it is counted once is checked at the end.
-    state = lambda: [re.sub(r'over \d+ bytes( used \d+ bytes)?', 'over REST', x) for x in kernel_state(c)]
+    state = lambda: [re.sub(r'over \d+ bytes( used \d+ bytes)?|--bytes-lt \d+', 'REST', x) for x in kernel_state(c)]
     before, revision, real, driver, whole = state(), c.revision, hn_core.cmd, c.dataplane.cmd, c.p
     count, stop_at = [0], [0]
 

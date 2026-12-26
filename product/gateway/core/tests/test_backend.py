@@ -281,6 +281,36 @@ class Driver(unittest.TestCase):
 
 
 class Nftables(unittest.TestCase):
+    def test_counters_outlive_a_change_of_the_rules(self):
+        sent, fail = [], [False]
+
+        def cmd(*_a, input='', **_k):
+            if fail[0]:
+                raise RuntimeError('LAB')
+            sent.append(input)
+        x = hn_backend.Nftables(hn_platform.LAB, cmd)
+        one = cfg.validate({**base(), 'vpn': {'tunnels': []}, 'rules': []})
+        limits = {'downKbit': 0, 'upKbit': 0, 'dailyBytes': 10 ** 9, 'monthlyBytes': 0}
+        two = cfg.validate({**one, 'groups': [{'id': 1, 'name': 'g', **limits}], 'devices': [{**one['devices'][0], 'group': 1}, *one['devices'][1:]]})
+        go = lambda c: x.install(c, {4: [1], 6: [1]}, [], {}, lambda *_: 0, 5, lambda: None)
+        go(one)
+        self.assertTrue(sent[-1].startswith(hn_render.NEW_TABLE), 'nobody knows what an earlier run left')
+        go(two)
+        self.assertNotIn('delete table', sent[-1])
+        self.assertTrue(sent[-1].startswith('flush table inet hn_core\ndelete chain '))
+        self.assertNotIn('delete counter', sent[-1])
+        # Those there already are not declared again; the new ones are, and every chain is made anew.
+        self.assertEqual([r for r in sent[-1].splitlines() if r.startswith('counter ')], ['counter g1_up { }', 'counter g1_down { }'])
+        fail[0] = True
+        with self.assertRaises(RuntimeError):
+            go(one)
+        fail[0] = False
+        go(one)
+        self.assertEqual([r for r in sent[-1].splitlines() if 'delete counter' in r or 'delete quota' in r and 'g1' in r],
+                         ['delete quota inet hn_core g1_day', 'delete counter inet hn_core g1_up', 'delete counter inet hn_core g1_down'])
+        chains = lambda text, word: {r.split()[-1 if word == 'delete' else 1] for r in text.splitlines() if r.startswith('delete chain ' if word == 'delete' else 'chain ')}
+        self.assertEqual(chains(sent[-1], 'delete'), chains(sent[-2], 'make'))
+
     def test_removed_table_is_installed_again(self):
         state = {'error': None}
 
