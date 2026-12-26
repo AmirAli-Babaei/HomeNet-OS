@@ -6,7 +6,7 @@ const groups=[
   ['routing_and_failover','established_connection_leaves_dead_wan','uplink_returns_with_its_old_address','uplink_without_ipv6_does_not_keep_it_from_others','ipv4_and_ipv6_fail_and_return_alone','new_ipv6_prefix_or_gateway_leaves_ipv4_alone','weighted_and_latency','transaction_rollback','firewall_and_zones','dns','dns_trouble_never_leaks',
    'port_forwards_follow_device_policy','home_reaches_its_own_forward_by_the_public_address','path_needs_a_resolver_that_answers','link_local_source_stays_on_the_lan','tunnel_ports_are_closed_to_every_zone'],
   ['qos_device_group_both_directions','uplink_queue_keeps_latency_low','accounting_matches_the_wire','quota_accounting_schedule','vpn_xray','bonding_mptcp'],
-  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery','internal_dns_ports_are_private','failure_at_every_step_rolls_back','tunnel_that_cannot_start_leaves_other_connections'],
+  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery','internal_dns_ports_are_private','failure_at_every_step_rolls_back','rollback_during_transfers','tunnel_that_cannot_start_leaves_other_connections'],
 ];
 async function run(names){
   const tests=[];let result=null,clean=false;

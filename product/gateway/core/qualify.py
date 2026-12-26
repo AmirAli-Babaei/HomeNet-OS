@@ -1319,6 +1319,121 @@ def _(b):
     return {'stepsFailedOneByOne': total, 'slowestRollbackSeconds': round(slow, 1), 'packetsOutsideTunnel': 0}
 
 
+# Numbered blocks at a fixed pace; the client proves that none is lost, doubled or changed.
+BLOCKS = '''import socket,sys,threading,time
+l=socket.create_server((sys.argv[1],46520))
+def serve(s):
+ start=time.monotonic();n=0
+ try:
+  while True:s.sendall(n.to_bytes(8,'big')*128);n+=1;time.sleep(max(0,start+n*1024*8/float(sys.argv[2])-time.monotonic()))
+ except OSError:s.close()
+while True:threading.Thread(target=serve,args=(l.accept()[0],),daemon=True).start()
+'''
+TAKE = '''import json,select,socket,sys,time
+s=socket.create_connection((sys.argv[2],46520),9,(sys.argv[1],0));s.settimeout(.3);n=got=0;b=bytearray();last=time.monotonic();gap=0;ok=True;why='stopped'
+while not select.select([sys.stdin],[],[],0)[0]:
+ try:d=s.recv(65536)
+ except TimeoutError:continue
+ except OSError as e:why=str(e);break
+ if not d:why='closed';break
+ now=time.monotonic();gap=max(gap,now-last);last=now;got+=len(d);b+=d
+ while len(b)>=1024:ok&=bytes(b[:1024])==n.to_bytes(8,'big')*128;n+=1;del b[:1024]
+print(json.dumps({'end':why,'intact':ok,'bytes':got,'longestGapSeconds':round(max(gap,time.monotonic()-last),1)}))
+'''
+
+
+@check('rollback_during_transfers')
+def _(b):
+    """Changes fail halfway while a VPN-only device and a direct one download. Both downloads must go on, whole; nothing
+    of the first one may be seen outside its tunnel; routes, firewall, queues and names are the old ones; and what
+    was used is counted once."""
+    c, l, out = b.core, b.lab, {}
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    vpn = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}
+    shape = lambda k: {'shape': [{'downKbit': k, 'upKbit': k, 'downMinKbit': 0, 'upMinKbit': 0}, None, None]}
+    old = dict(devices=[device(1, 10), device(2, 11, downKbit=20000, dailyBytes=10 ** 9)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])], wan=shape(50000))
+    new = b.set(devices=[device(1, 10, group=1), device(2, 11, downKbit=9000, dailyBytes=10 ** 9)], groups=[group(1, downKbit=40000)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])],
+                wan={'order': [2, 1, 3], **shape(30000)}, dns={'blocked': ['ads.lab']})
+    b.set(**old)
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1, c.rtt
+    before, revision, real, driver, whole = kernel_state(c), c.revision, hn_core.cmd, c.dataplane.cmd, c.p
+    count, stop_at = [0], [0]
+
+    def failing(*args, **kw):
+        if kw.get('check', True):
+            count[0] += 1
+            if count[0] == stop_at[0]:
+                raise RuntimeError('LAB_STEP')
+        return real(*args, **kw)
+
+    def attempt(n):
+        count[0], stop_at[0] = 0, n
+        hn_core.cmd = c.dataplane.cmd = failing
+        try:
+            c.apply(new, c.revision)
+            return True
+        except RuntimeError:
+            return False
+        finally:
+            hn_core.cmd, c.dataplane.cmd = real, driver
+    server = l.spawn(NET, 'python3', '-c', BLOCKS, ECHO4, 1_500_000)
+    time.sleep(.7)
+    ears = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and port 46520 or src port 45999') for i, w in ((1, W1), (2, W2), (3, W3))]
+    c.account()
+    counted = c.usage('d2', 'day')
+    takes = {x: l.spawn(LAN, 'python3', '-c', TAKE, x, ECHO4, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for x in (A, B)}
+    try:
+        for _i in range(3):
+            c.tick()
+            time.sleep(.5)
+        assert all(p.poll() is None for p in takes.values()), 'control: both downloads run'
+        assert attempt(0), 'control: without a failure the change is accepted'
+        total = count[0]
+        b.set(**old)
+        revision, slow = c.revision, 0
+        for n in sorted({1, total, *(total * k // 7 for k in range(1, 7))}):
+            start = time.monotonic()
+            assert not attempt(n), n
+            slow = max(slow, time.monotonic() - start)
+            assert c.revision == revision and not c.unfinished, n
+            assert b.until(lambda: kernel_state(c) == before, 10), (n, differ(before, kernel_state(c)))
+        out |= {'steps': total, 'slowestRollbackSeconds': round(slow, 1)}
+        # An uplink moves to another address and its routes cannot be set: it counts as down, and nothing else changes.
+        w = whole.wans
+        moved = dataclasses.replace(whole, wans=(*w[:2], dataclasses.replace(w[2], via4='10.103.1.77')))
+
+        def refuse(*args, **kw):
+            if args[:5] == ('ip', '-4', 'route', 'add', 'default') and 103 in args:
+                raise RuntimeError('LAB_ROUTE')
+            return real(*args, **kw)
+        hn_core.cmd = refuse
+        try:
+            c.move_wans(moved)
+        finally:
+            hn_core.cmd = real
+        assert c.p.wans[2].dev == 'hn-down3' and b.until(lambda: c.alive == [1, 2]) and l.ask(B) == W1, c.alive
+        c.move_wans(whole)
+        assert b.until(lambda: c.alive == [1, 2, 3]) and l.ask() == '10.250.1.2', c.rtt
+        assert all(p.poll() is None for p in takes.values()), 'a download ended'
+        rows = {x: json.loads(p.communicate('\n', timeout=10)[0]) for x, p in takes.items()}
+        names = l.lookup(), l.lookup('ads.lab')
+        c.account()
+        out |= {'vpnDevice': rows[A], 'directDevice': rows[B], 'countedBytes': c.usage('d2', 'day') - counted}
+        outside = [[x for x in captured(e) if f'{ECHO4}.46520' in x] for e in ears]
+    finally:
+        for p in (*takes.values(), server, *ears):
+            hn_core.stop(p)
+    assert all(r['intact'] and r['end'] == 'stopped' and r['bytes'] > 10 ** 6 for r in rows.values()), out
+    # The direct device shows that the ear on uplink 1 hears; its address there is that of the uplink, so tell them apart by port.
+    assert len(outside[0]) > 20 and not outside[1] and not outside[2], ('control or leak', [len(x) for x in outside])
+    ports = {x.split(f'{W1}.')[1].split()[0].rstrip(':') for x in outside[0] if f'{W1}.' in x}
+    assert len(ports) == 1, ('a second connection was seen outside the tunnel', ports)
+    assert names[0] == ECHO4 and names[1] != '0.0.0.0', names
+    assert rows[B]['bytes'] < out['countedBytes'] < 1.15 * rows[B]['bytes'] + 300_000, out
+    return out
+
+
 def reset(lab):
     """Return the gateway namespace to its pre-core state, as after a reboot."""
     cmd('nft', 'flush', 'ruleset', ns=GW)

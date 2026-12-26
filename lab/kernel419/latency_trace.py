@@ -113,7 +113,7 @@ def trace(b, down, seconds, skip=12):
     b.set(wan=only)
     b.set(devices=[device(1, 10), device(2, 11)], wan={**only, 'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 1000, 'upMinKbit': 1000}, None, None]})
     line(2)
-    run = ns(LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', 5201, '-P', 4, '-t', skip + seconds + 2, '-l', '8K', *(['-R'] if down else []), '-J')
+    run = ns(LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', 5201, '-P', 4, '-t', skip + seconds + 120, '-l', '8K', *(['-R'] if down else []), '-J')
     began, asks, ears, rows, last = time.time(), None, None, [], None
     # The queue that this direction fills: ours, and that of the line behind it.
     ours, theirs = (GW, 'hnifbw1' if down else 'hnw1'), (ISP[0], 'hnu1' if down else 'hni1')
