@@ -42,6 +42,9 @@
 // Invalid JSON/shape throws a stable code WITHOUT echoing the value
 // (source URLs are secrets).
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const DI_SEAMS = [
   'vpnHost', 'vpnGateway', 'vpnBridge',
   'vpnProcessRuntime', 'runtime', 'vpnRuntime',
@@ -105,7 +108,62 @@ function stackOptionsFromEnv(env) {
     }
     opts.tunnels = tunnels;
   }
+  // Operational real mode ALWAYS enforces the resource budget
+  // (AGY #153 enforceBudget). Limits are configurable; no D5H/X28
+  // capacity is assumed: confirmedRamMb stays null unless the
+  // operator measured it, and budgetOptions only carries explicit
+  // numeric overrides (profile stays evidence-labelled INFERRED).
+  opts.enforceBudget = true;
+  const budget = parseJsonEnv(env, 'HOMENET_VPN_BUDGET_JSON', 'INVALID_HOMENET_VPN_BUDGET');
+  if (budget !== undefined) {
+    const allowed = ['maxProcesses','maxOutbounds','maxRssMb','maxSharedCores','maxDedicatedProcesses'];
+    const ok = budget && typeof budget === 'object' && !Array.isArray(budget)
+      && Object.entries(budget).every(([k, v]) => allowed.includes(k)
+        && Number.isFinite(v) && v > 0 && v <= 100000);
+    if (!ok) { const e = new Error('INVALID_HOMENET_VPN_BUDGET'); e.code = 'INVALID_HOMENET_VPN_BUDGET'; throw e; }
+    opts.budgetOptions = budget;
+  }
+  if (env.HOMENET_VPN_CONFIRMED_RAM_MB !== undefined && String(env.HOMENET_VPN_CONFIRMED_RAM_MB).trim() !== '') {
+    const ram = Number(env.HOMENET_VPN_CONFIRMED_RAM_MB);
+    if (!Number.isFinite(ram) || ram <= 0 || ram > 1048576) {
+      const e = new Error('INVALID_HOMENET_VPN_CONFIRMED_RAM_MB'); e.code = 'INVALID_HOMENET_VPN_CONFIRMED_RAM_MB'; throw e;
+    }
+    opts.confirmedRamMb = ram;
+  }
+  if (env.HOMENET_VPN_REFRESH_INTERVAL_MS !== undefined && String(env.HOMENET_VPN_REFRESH_INTERVAL_MS).trim() !== '') {
+    const ms = Number(env.HOMENET_VPN_REFRESH_INTERVAL_MS);
+    if (!Number.isInteger(ms) || ms < 60000 || ms > 7 * 24 * 3600_000) {
+      const e = new Error('INVALID_HOMENET_VPN_REFRESH_INTERVAL_MS'); e.code = 'INVALID_HOMENET_VPN_REFRESH_INTERVAL_MS'; throw e;
+    }
+    opts.refreshIntervalMs = ms;
+  }
   return opts;
+}
+
+// Atomic scheduler-state persistence (same tmp+fsync+rename+.bak
+// pattern as persistent-ledger). State is AGY's secret-free
+// exportState() snapshot; never URLs/credentials.
+function persistSchedulerState(statePath, snapshot) {
+  if (!statePath || !snapshot) return false;
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  const tmp = `${statePath}.tmp-${process.pid}`;
+  const fd = fs.openSync(tmp, 'w', 0o600);
+  try { fs.writeSync(fd, JSON.stringify(snapshot)); fs.fsyncSync(fd); }
+  finally { fs.closeSync(fd); }
+  try { if (fs.existsSync(statePath)) fs.copyFileSync(statePath, `${statePath}.bak`); } catch {}
+  fs.renameSync(tmp, statePath);
+  try { const d = fs.openSync(path.dirname(statePath), 'r'); try { fs.fsyncSync(d); } finally { fs.closeSync(d); } } catch {}
+  return true;
+}
+function loadSchedulerState(statePath) {
+  if (!statePath) return null;
+  for (const candidate of [statePath, `${statePath}.bak`]) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      if (parsed && parsed.schema === 1 && Array.isArray(parsed.sources)) return parsed;
+    } catch {}
+  }
+  return null;
 }
 
 /**
@@ -160,11 +218,35 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
   // it. Start only in real mode after prerequisites pass (no-op/
   // false when no fetcher/sources); stop() below stops scheduler +
   // shared + dedicated via stack.stopAll().
+  const schedulerStatePath = typeof env.HOMENET_VPN_SCHEDULER_STATE_PATH === 'string'
+    && env.HOMENET_VPN_SCHEDULER_STATE_PATH.trim()
+    ? env.HOMENET_VPN_SCHEDULER_STATE_PATH.trim() : null;
+  let schedulerRestored = null;
+  if (schedulerStatePath && typeof stack.restoreSchedulerState === 'function') {
+    const snapshot = loadSchedulerState(schedulerStatePath);
+    if (snapshot) {
+      // Restored nextDueAtMs prevents a duplicate refresh burst
+      // after restart; scheduler tick() honours nextDue.
+      try { schedulerRestored = stack.restoreSchedulerState(snapshot); } catch { schedulerRestored = { ok: false }; }
+    }
+  }
   if (typeof stack.startScheduler === 'function') {
     try { stack.startScheduler(); } catch (e) {
       try { Promise.resolve(stack.stopAll?.()).catch(() => {}); } catch {}
       throw e;
     }
+  }
+  let persistTimer = null;
+  const persistNow = () => {
+    if (!schedulerStatePath || typeof stack.exportSchedulerState !== 'function') return false;
+    try { return persistSchedulerState(schedulerStatePath, stack.exportSchedulerState()); }
+    catch { return false; }
+  };
+  if (schedulerStatePath && typeof stack.exportSchedulerState === 'function') {
+    const everyMs = Number(env.HOMENET_VPN_SCHEDULER_PERSIST_MS) >= 1000
+      ? Number(env.HOMENET_VPN_SCHEDULER_PERSIST_MS) : 60_000;
+    persistTimer = setInterval(persistNow, everyMs);
+    if (persistTimer.unref) persistTimer.unref();
   }
   let stopPromise = null;
   return {
@@ -182,10 +264,35 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
     stack,
     // Concurrent callers share (and await) the same stopAll; a failed
     // stopAll is not latched, so shutdown can be retried.
+    schedulerRestored,
     stop: () => {
       if (!stopPromise) {
         stopPromise = (async () => {
-          if (typeof stack.stopAll === 'function') await stack.stopAll();
+          const failures = [];
+          if (persistTimer) { clearInterval(persistTimer); persistTimer = null; }
+          // Stop scheduler first (AGY stopAll also does), persist
+          // final state, then await full stopAll. Partial failure
+          // is reported explicitly, never as clean shutdown.
+          try { if (typeof stack.stopScheduler === 'function') stack.stopScheduler(); }
+          catch (e) { failures.push({ stage: 'stopScheduler', error: String(e?.code || e?.message || e) }); }
+          if (schedulerStatePath && !persistNow()) {
+            failures.push({ stage: 'persistSchedulerState', error: 'PERSIST_FAILED' });
+          }
+          let stopResult = null;
+          try {
+            if (typeof stack.stopAll === 'function') stopResult = await stack.stopAll();
+          } catch (e) { failures.push({ stage: 'stopAll', error: String(e?.code || e?.message || e) }); }
+          if (stopResult && stopResult.ok === false) {
+            failures.push({ stage: 'stopAll', error: 'PARTIAL_STOP', failed: stopResult.failed ?? null });
+          }
+          const report = { ok: failures.length === 0, failures, stopResult };
+          if (!report.ok) {
+            const err = new Error('VPN_SHUTDOWN_PARTIAL_FAILURE');
+            err.code = 'VPN_SHUTDOWN_PARTIAL_FAILURE';
+            err.report = report;
+            throw err;
+          }
+          return report;
         })().catch((e) => { stopPromise = null; throw e; });
       }
       return stopPromise;
@@ -193,4 +300,4 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
   };
 }
 
-module.exports = { parseVpnRuntimeMode, stackOptionsFromEnv, resolveVpnRuntimeOptions, DI_SEAMS };
+module.exports = { parseVpnRuntimeMode, stackOptionsFromEnv, resolveVpnRuntimeOptions, persistSchedulerState, loadSchedulerState, DI_SEAMS };

@@ -879,8 +879,8 @@ async function start({port=0,options={}}={}){
   }catch(e){try{await vpn.stop();}catch{}throw e;}
   const tokens={admin:crypto.randomBytes(24).toString('hex'),operator:crypto.randomBytes(24).toString('hex'),viewer:crypto.randomBytes(24).toString('hex')};
   const server=serve(request,tokens,serveOptions);await new Promise(r=>server.listen(port,'127.0.0.1',r));
-  const close=async()=>{server.closeAllConnections();server.close();try{await vpn.stop();}catch{}try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
-  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log,vpnRuntime:{mode:vpn.mode}};
+  const close=async()=>{server.closeAllConnections();server.close();try{await vpn.stop();}catch(e){console.error('VPN shutdown partial failure:',e.code||e.message,JSON.stringify(e.report?.failures??[]));}try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
+  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log,vpnRuntime:{mode:vpn.mode,budgetEnforced:vpn.prerequisites?.budgetEnforced??null,schedulerRestored:vpn.schedulerRestored??null}};
 }
 if(require.main===module)start({port:Number(process.env.HN_PORT??0)}).then(s=>{
   console.log('Panel:',s.url);console.log('VPN runtime:',s.vpnRuntime.mode);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);

@@ -268,3 +268,47 @@ test('lab-start: invalid flag exits 2 without starting; env passed to host, mode
   assert.equal(seenEnv.HOMENET_VPN_RUNTIME, 'real');
   assert.match(out.join('\n'), /VPN runtime: real/);
 });
+
+test('real mode: enforceBudget true + configurable budget, no RAM assumption', () => {
+  let seen = null;
+  const { stack } = fakeStack();
+  resolveVpnRuntimeOptions({
+    env: { HOMENET_VPN_RUNTIME: 'real', HOMENET_VPN_BUDGET_JSON: '{"maxRssMb":180,"maxProcesses":3}' },
+    createStack: (opts) => { seen = opts; return stack; },
+  });
+  assert.equal(seen.enforceBudget, true);
+  assert.deepEqual(seen.budgetOptions, { maxRssMb: 180, maxProcesses: 3 });
+  assert.equal(seen.confirmedRamMb, undefined, 'hardware capacity not assumed');
+  assert.throws(() => resolveVpnRuntimeOptions({
+    env: { HOMENET_VPN_RUNTIME: 'real', HOMENET_VPN_BUDGET_JSON: '{"evil":1}' },
+    createStack: () => stack,
+  }), /INVALID_HOMENET_VPN_BUDGET/);
+});
+
+test('scheduler: restore before start, atomic persist on shutdown, partial failure reported', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hn-sched-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const statePath = path.join(dir, 'scheduler.json');
+  fs.writeFileSync(statePath, JSON.stringify({ schema: 1, lastRefreshAtMs: 1000, sources: [{ sourceId: 'main', nextDueAtMs: 9999999999999 }] }));
+  const order = [];
+  const { stack } = fakeStack();
+  stack.restoreSchedulerState = (snap) => { order.push('restore'); assert.equal(snap.sources[0].nextDueAtMs, 9999999999999); return { ok: true, restored: 1 }; };
+  stack.startScheduler = () => { order.push('start'); return true; };
+  stack.stopScheduler = () => { order.push('stopScheduler'); return { ok: true }; };
+  stack.exportSchedulerState = () => ({ schema: 1, lastRefreshAtMs: 2000, sources: [{ sourceId: 'main', nextDueAtMs: 9999999999999 }] });
+  const vpn = resolveVpnRuntimeOptions({
+    env: { HOMENET_VPN_RUNTIME: 'real', HOMENET_VPN_SCHEDULER_STATE_PATH: statePath },
+    createStack: () => stack,
+  });
+  assert.deepEqual(order, ['restore', 'start'], 'restore prevents duplicate refresh after restart');
+  const report = await vpn.stop();
+  assert.equal(report.ok, true);
+  assert.equal(JSON.parse(fs.readFileSync(statePath, 'utf8')).lastRefreshAtMs, 2000);
+  // partial stopAll failure is explicit, retryable
+  stack.stopAll = async () => ({ ok: false, failed: ['t1'] });
+  const vpn2 = resolveVpnRuntimeOptions({
+    env: { HOMENET_VPN_RUNTIME: 'real', HOMENET_VPN_SCHEDULER_STATE_PATH: statePath },
+    createStack: () => stack,
+  });
+  await assert.rejects(() => vpn2.stop(), (e) => e.code === 'VPN_SHUTDOWN_PARTIAL_FAILURE' && e.report.failures.length >= 1);
+});
