@@ -68,7 +68,7 @@ class ResourceBudgetGuard {
       this.lastRejection = { code: 'RESOURCE_BUDGET_PROCESS_LIMIT', currentProcesses, maxProcesses: this.maxProcesses };
       return { ok: false, ...this.lastRejection };
     }
-    if (currentOutbounds + 1 > this.maxOutbounds) {
+    if (kind === 'outbound' && currentOutbounds + 1 > this.maxOutbounds) {
       this.lastRejection = { code: 'RESOURCE_BUDGET_OUTBOUND_LIMIT', currentOutbounds, maxOutbounds: this.maxOutbounds };
       return { ok: false, ...this.lastRejection };
     }
