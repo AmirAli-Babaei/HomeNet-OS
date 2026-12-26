@@ -599,15 +599,26 @@ class Controller(unittest.TestCase):
             for self.answer in (None, None, None, 900.0, None, None, None, None):
                 self.core.tick()
                 seen.append(self.core.up)
-        self.assertEqual(seen, [[1]] * 7 + [[]])
+            self.assertEqual(seen, [[1]] * 7 + [[]])
+            self.answer = 10.0
+            self.core.tick()
+            self.core.tick()
+            self.assertEqual(self.core.up, [1])
+            self.answer = None
+            with mock.patch.object(hn_core.Core, 'receiving', return_value=True):
+                for _ in range(9):
+                    self.core.tick()
+            self.assertEqual(self.core.up, [1])
 
     def test_tunnel_that_delivers_data_is_alive(self):
         core = self.core
         core.profiles[1], core.tunnels[1] = {'port': 443}, {'type': 'vless', 'process': mock.Mock(pid=77)}
-        row = 'ESTAB 0 0 10.1.1.1:5000 198.51.100.1:443 users:(("xray",pid=%d,fd=9)) cubic bytes_received:%d segs_in:9 lastsnd:4 lastrcv:%d lastack:4'
-        for rows, alive in (([row % (77, 900000, 40)], True), ([row % (77, 900000, 1600)], False), ([row % (77, 5000, 40)], False),
-                            ([row % (78, 900000, 40)], False), ([row % (77, 5000, 40), row % (77, 70000, 0)], True), ([], False),
-                            ([(row % (77, 900000, 1)).replace(' lastrcv:1', '')], True)):
+        row = lambda n, port=5000, pid=77: f'0 0 10.1.1.1:{port} 198.51.100.1:443 users:(("xray",pid={pid},fd=9)) cubic bytes_received:{n} segs_in:9 lastrcv:4'
+        steps = (([row(900000)], False),  # what came earlier proves nothing
+                 ([row(940000)], True), ([row(941000)], False),  # headers of a reused connection
+                 ([row(941000), *(row(5000, 6000 + i) for i in range(20))], False),  # many handshakes
+                 ([row(941000), row(60000, 7000)], True), ([row(941000), row(999999, 7000, 78)], False), ([], False))
+        for rows, alive in steps:
             with self.subTest(rows), mock.patch.object(hn_core, 'cmd', return_value=types.SimpleNamespace(stdout='\n'.join(rows))):
                 self.assertIs(core.receiving(1), alive)
         with mock.patch.object(hn_core, 'cmd', side_effect=FileNotFoundError):
