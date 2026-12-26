@@ -720,6 +720,26 @@ class Controller(unittest.TestCase):
             hn_service.tick(self.core)
             self.assertEqual(started, [1, 1])
 
+    def test_only_a_change_of_the_way_cuts_connections(self):
+        first = cfg.validate({**base(), 'vpn': {'tunnels': []}, 'rules': [{'device': 1, 'action': 'preferred', 'wan': 2, 'tunnels': [], 'protocol': None, 'port': None}]})
+        d, others = first['devices'][0], first['devices'][1:]
+        one = lambda **kw: {'devices': [{**d, **kw}, *others]}
+        flush = ['conntrack', '-F']
+        names = [['conntrack', '-D', '-f', f, '-p', p, '--orig-port-dst', '53'] for f in ('ipv4', 'ipv6') for p in ('udp', 'tcp')]
+        with mock.patch.object(hn_core.Core, 'tunnel_start'), mock.patch.object(hn_core.Core, 'dns_start'):
+            for name, change, want in (
+                    ('speed', one(downKbit=3000), []), ('quota', one(dailyBytes=9 ** 9), []), ('hours', one(hours=[1, 5]), []), ('name', one(name='other'), []),
+                    ('group', {**one(group=1), 'groups': [{'id': 1, 'name': 'g', 'downKbit': 9000, 'upKbit': 0, 'dailyBytes': 0, 'monthlyBytes': 0}]}, []),
+                    ('names', {'dns': {**first['dns'], 'blocked': ['ads.lab']}}, names),
+                    ('blocked', one(blocked=True), [flush]), ('address', one(ipv4='10.200.0.77'), [flush]), ('unknown', {'unknownDevices': 'block'}, [flush]),
+                    ('way', {'rules': []}, [flush]),
+                    ('firewall', {'firewall': {'blocks': [{'device': 1, 'protocol': 'tcp', 'port': 25, 'destination': None}], 'forwards': []}}, [flush])):
+                with self.subTest(name):
+                    self.core.apply(first, self.core.revision)
+                    self.k.log.clear()
+                    self.core.apply({**first, **change}, self.core.revision)
+                    self.assertEqual([[str(x) for x in a] for a, _t in self.k.log if a[0] == 'conntrack'], want)
+
     def broken_tunnel(self):
         """A clock moved by hand and a tunnel that starts only when self.works is set."""
         self.core.profiles[1] = {'type': 'vless'}

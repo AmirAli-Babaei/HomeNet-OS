@@ -26,7 +26,9 @@ from hn_platform import LAB, Wan
 HERE = Path(__file__).resolve().parent
 RUN = Path('/run/hn-core')
 PROC, MODULES = Path('/proc'), Path('/sys/module')
-FLUSH_ON = ('groups', 'devices', 'unknownDevices', 'rules', 'vpn', 'firewall', 'dns')
+FLUSH_ON = ('unknownDevices', 'rules', 'vpn', 'firewall')
+# Checked for every packet in both directions, so that no connection has to start over when they change.
+PER_PACKET = frozenset(('name', 'group', 'hours', 'downKbit', 'upKbit', 'dailyBytes', 'monthlyBytes'))
 KERNEL_ERRORS = (RuntimeError, OSError, subprocess.SubprocessError)
 
 
@@ -115,6 +117,12 @@ def own_rule(row, tables):
     if pref == '60':
         return len(r) == 4 and r[0] == 'from' and r[1] != 'all'
     return pref in shapes and len(r) == 6 and r[:3] == shapes[pref] and '/' not in r[3]
+
+
+def ways(config):
+    """What decides whether and which way a connection may go. After a change of this, connections start over: a download
+    that only listens then has to be asked for again, so nothing else belongs here."""
+    return {**{k: config[k] for k in FLUSH_ON}, 'devices': [{k: v for k, v in d.items() if k not in PER_PACKET} for d in config['devices']]}
 
 
 class Core:
@@ -775,7 +783,7 @@ class Core:
     def activate(self, config):
         """Make the running system match config. Idempotent."""
         old, redo = self.active, self.stale
-        self.stale = redo or old is not None and any(old[k] != config[k] for k in FLUSH_ON)
+        self.stale = redo or old is not None and ways(old) != ways(config)
         self.active = config
         wanted = {t['id']: t for t in config['vpn']['tunnels'] if t['enabled']}
         for tid in list(self.tunnels):
@@ -788,6 +796,11 @@ class Core:
             cmd('conntrack', '-F', ns=self.ns, check=False)
         if redo or not self.dns_ready or old is None or old['dns'] != config['dns']:
             self.dns_ready = False
+            if not redo and old is not None:
+                # Who answers a client that keeps asking from one port is remembered with its connection.
+                for fam in ('ipv4', 'ipv6'):
+                    for proto in ('udp', 'tcp'):
+                        cmd('conntrack', '-D', '-f', fam, '-p', proto, '--orig-port-dst', 53, ns=self.ns, check=False)
             for tid in (0, *self.tunnels):
                 self.dns_start(tid)
         self.dns_ready, self.stale, failed = True, False, None
