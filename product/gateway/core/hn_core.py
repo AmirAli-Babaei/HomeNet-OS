@@ -336,7 +336,7 @@ class Core:
         a moved one is used again as soon as it has answered a probe."""
         moved = [i for i, (a, b) in enumerate(zip(self.p.wans, platform.wans), 1) if a != b]
         if dataclasses.replace(platform, wans=self.p.wans, dns=self.p.dns) != self.p or len(platform.wans) != len(self.p.wans):
-            raise ValueError('NOT_ONLY_UPLINKS')
+            raise RuntimeError('NOT_ONLY_UPLINKS')  # a mistake of the caller, never of a user
         for i in moved:
             self.wan_health[i - 1] = hn_health.Hysteresis()
             self.latency.rtt.pop(i, None)
