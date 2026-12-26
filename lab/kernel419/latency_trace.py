@@ -1,11 +1,12 @@
 """Where does a slow answer lose its time? One device fills a line of 2 Mbit/s, another one asks.
 
-    sh lab/kernel419/lab.sh latency-k419 [rounds] [seconds]      (also latency-knew)
+    sh lab/kernel419/lab.sh latency-k419 [rounds] [seconds] [htb]      (also latency-knew; htb: not CAKE, even where the kernel has it)
 
 Per round (download and upload in turn) one line HN_LATENCY with, for UDP, ICMP and DNS apart: answers, median, 95 %, and
 the share of time in which somebody waits more than 300 ms ("stuck", as in uplink_queue_keeps_latency_low). For every
 UDP answer above 150 ms the kernel's own time stamps say where it was: in our queue upwards, on the line, in our
-queue downwards, or in no queue at all ("host": the asking program was not run). "gaps" are the moments in which a
+queue downwards, or in no queue at all ("host": the asking program was not run). For one that got no answer, "lostIn"
+is the part that it entered and never left. "gaps" are the moments in which a
 program that only wants to sleep 10 ms got no CPU for more than 50 ms: the emulator or its host stood still.
 
 Control: pause the container for a moment during a round (docker pause/unpause); the same picture must appear."""
@@ -89,7 +90,8 @@ def places(asked, ms, lan, wan):
     for rows, answer in ((wan, False), (wan, True), (lan, True)):
         points.append(points[-1] and find(rows, answer, points[-1]))
     if None in points:
-        return None
+        # The ears hear a packet when it arrives, before any queue, and when it leaves, behind the queue.
+        return {'lostIn': ('beforeTheRouter', *WHERE)[points.index(None)]}
     out = {k: round((b - a) * 1000) for k, a, b in zip(WHERE, points, points[1:])}
     return {**out, 'host': round(ms) - sum(out.values())}
 
@@ -154,11 +156,13 @@ def trace(b, down, seconds, skip=12):
 
 def main():
     rounds, seconds, lab, failed = int((sys.argv[1:] or ['4'])[0]), int((sys.argv[2:] or ['30'])[0]), Lab(), []
+    htb = sys.argv[3:] == ['htb']
     done = 0
     try:
         lab.start()
         core = qualify.Core(state=Path('/run/hn-latency'))
         core.start()
+        core.cake = core.cake and not htb
         b = Bench(core, lab)
         assert b.until(lambda: core.alive == [1, 2, 3]), core.rtt
         for n in range(rounds):

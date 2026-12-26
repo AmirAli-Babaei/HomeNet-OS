@@ -1,0 +1,18 @@
+{
+  "about": "What Core.status() promises to the panel (HN-N3) and to HN-N2. tests/test_status_contract.py compares it with the real answer. New fields may come; a field listed here goes or changes its meaning only after both owners agreed. '?' marks a value that may be null, and null always means unknown or not there, never zero.",
+  "top": {
+    "schema": "int", "status": "str", "applied": "bool", "revision": "int", "config": "dict", "pendingSeconds": "int?", "wans": "list", "selected": "list", "selected6": "list",
+    "uplink": "int?", "uplink6": "int?", "tunnels": "list", "dataplane": "str", "bonding": "dict", "clockTrusted": "bool", "clock": "str", "usage": "dict", "history": "list", "events": "list", "uptimeSeconds": "int"
+  },
+  "wan": {"id": "int", "healthy": "bool", "ipv4": "dict", "ipv6": "dict", "rttMs": "number?", "shapedKbit": "dict?", "shaping": "dict?", "rxBytes": "int", "txBytes": "int"},
+  "family": {"present": "bool", "measured": "bool", "healthy": "bool", "rttMs": "number?"},
+  "shaping": {"engine": "str", "down": "dict?", "up": "dict?"},
+  "direction": {"adaptive": "bool", "nowKbit": "int", "maxKbit": "int", "minKbit": "int", "queue": "dict?"},
+  "queue": {"waitingPackets": "int", "droppedPackets": "int"},
+  "bonding": {"available": "bool", "activePaths": "list"},
+  "values": {
+    "dataplane": ["nftables", "xtables"],
+    "clock": ["set", "estimated", "unknown"],
+    "engine": ["cake", "htb-fq_codel"]
+  }
+}

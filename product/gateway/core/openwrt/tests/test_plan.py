@@ -49,6 +49,15 @@ class Plan(unittest.TestCase):
             got = hn_plan.plan(report(), test_openwrt.dump(), {**test_openwrt.SETTINGS, 'profile': name}, FILES, GATES)
             self.assertEqual([c['check'] for c in got['checks'] if c['status'] != 'PASS'], ['recovery', 'permission'], name)
 
+    def test_needs_budget_and_upgrade_are_told(self):
+        got = self.plan(report(memory='total=9 available=70000').replace('dnsmasq yes', 'dnsmasq no'))
+        rows = {r['program']: r['present'] for r in got['dependencies']}
+        self.assertEqual((rows['python3'], rows['dnsmasq'], rows['xray']), (True, False, None if 'xray ' not in report() else rows['xray']))
+        self.assertEqual(got['budget']['memoryKiB'], {'free': 70000, 'needed': hn_plan.MEMORY_KB})
+        steps = [s['do'] for s in got['upgrade']['steps']]
+        self.assertLess(steps.index('homenet-setup disable'), steps.index('install the new package'))
+        self.assertFalse(got['applied'])
+
     def test_each_problem_blocks_by_itself(self):
         self.only('architecture', text=report(arch='mips'))
         self.only('kernel', text=report(kernel='5.4.200'))
