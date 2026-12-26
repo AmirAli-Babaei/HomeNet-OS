@@ -2,7 +2,7 @@
 # lab.sh <k419|knew> [test names...]: run the packet-level suite in the throwaway guest.
 # lab.sh router: run the packaged OpenWrt service on 4.19 (router_sim.py).
 # lab.sh caps-k419|caps-knew: try each kernel capability and print the matrix (capabilities.py).
-# lab.sh cost-k419|cost-knew: memory, rules, time and throughput of the core (resources.py).
+# lab.sh cost-k419|cost-knew: memory, rules, time of the core; with "speed": throughput with many devices (resources.py).
 # lab.sh stress-k419|stress-knew [minutes] [seed]: random changes and faults (stress.py).
 # lab.sh multipath: one connection over three uplinks without MPTCP (lab/multipath).
 k=$1; shift
