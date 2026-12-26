@@ -223,11 +223,14 @@ function registerSharedCoreTests(test) {
     assert.equal(badPol.verified.status, 'UNVERIFIED');
     failValidation = false;
 
-    // Healthy reload -> APPLIED + VERIFIED only when outbound probe passes
+    // Healthy reload -> APPLIED + VERIFIED scoped honestly to outbound-health-only (NOT per-rule routing proof)
     outboundHealthy = true;
     const okPol = await stack.sharedCoreManager.applyPolicyToCore('sh-1');
     assert.equal(okPol.applied.status, 'APPLIED');
     assert.equal(okPol.verified.status, 'VERIFIED');
+    assert.equal(okPol.verified.verificationScope, 'outbound-health-only');
+    assert.equal(okPol.verified.routingRulesVerified, false);
+    assert.equal(pre.budgetEnforced, false);
 
     // Crash handler on recovered LKG core catches future crash and marks outbounds UNREACHABLE
     spawnCount = 1;

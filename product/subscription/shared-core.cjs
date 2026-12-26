@@ -129,7 +129,16 @@ class SharedCoreManager {
     this.spawnProcess = spawnProcess;
     this.checkOutboundHealthFn = checkOutboundHealth;
     this.sharedCores = new Map(); // coreId -> { coreId, engine, port, handle, pid, state, activeConfig, lkgConfig, outbounds: Map<tag, meta>, lastError, applying }
-    this.policyStatus = { computed: 0, applied: 0, verified: 0, lastError: null, lastAppliedState: 'NOT_APPLIED', lastVerifiedState: 'UNVERIFIED' };
+    this.policyStatus = {
+      computed: 0,
+      applied: 0,
+      verified: 0,
+      lastError: null,
+      lastAppliedState: 'NOT_APPLIED',
+      lastVerifiedState: 'UNVERIFIED',
+      lastVerificationScope: 'none',
+      routingRulesVerified: false,
+    };
   }
 
   _bindCrashHandler(core, handle) {
@@ -407,11 +416,20 @@ class SharedCoreManager {
     }
     const health = await this.checkAllOutboundHealth(coreId);
     const allOk = Boolean(health.ok && health.results && health.results.length > 0 && health.results.every((r) => r.ok));
+    // Generic outbound health checks prove reachability ONLY — never full per-rule policy routing!
     this.policyStatus.lastVerifiedState = allOk ? 'VERIFIED' : 'UNVERIFIED';
+    this.policyStatus.lastVerificationScope = allOk ? 'outbound-health-only' : 'none';
+    this.policyStatus.routingRulesVerified = false;
     return {
       ok: true,
       applied: { status: 'APPLIED', pid: applied.pid, activeOutbounds: applied.activeOutbounds },
-      verified: { status: this.policyStatus.lastVerifiedState, trafficVerified: allOk, outbounds: health.results || [] },
+      verified: {
+        status: this.policyStatus.lastVerifiedState,
+        trafficVerified: allOk,
+        verificationScope: this.policyStatus.lastVerificationScope,
+        routingRulesVerified: false,
+        outbounds: health.results || [],
+      },
     };
   }
 
