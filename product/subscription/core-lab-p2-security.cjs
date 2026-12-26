@@ -187,6 +187,7 @@ async function main() {
     httpSrv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+  await require('./core-lab-stress.cjs').runRealStressLab({ xrayBin: XRAY_BIN, singboxBin: SINGBOX_BIN, cycles: 10 });
 }
 
 main().catch((err) => {
