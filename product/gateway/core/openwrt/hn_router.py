@@ -68,7 +68,8 @@ class Router:
         # Its resolvers go with it, but only one that nobody had before is news.
         used = {w.dev for w in found.wans if w.present}  # a modem may hand the device of a lost link to another one
         wans = tuple(old if not new.present and old.dev not in used else new for new, old in zip(found.wans, self.core.p.wans))
-        return dataclasses.replace(found, wans=wans, dns=self.core.p.dns if set(found.dns) <= set(self.core.p.dns) else found.dns)
+        keep = lambda new, old: old if set(new) <= set(old) else new
+        return dataclasses.replace(found, wans=wans, dns=keep(found.dns, self.core.p.dns), dns6=keep(found.dns6, self.core.p.dns6))
 
     def with_lost_ipv6(self, up):
         """IPv6 of a link that went down is no reason to interrupt IPv4, neither its own nor that of another link:
@@ -129,7 +130,7 @@ class Router:
                 guard('on')  # again each time: another firewall program may have removed it
             found = self.look()
             # With a whole link down, a running core keeps its layout: its own health checks handle that.
-            if found and self.core and found != self.core.p and dataclasses.replace(found, wans=self.core.p.wans, dns=self.core.p.dns) == self.core.p:
+            if found and self.core and found != self.core.p and dataclasses.replace(found, wans=self.core.p.wans, dns=self.core.p.dns, dns6=self.core.p.dns6) == self.core.p:
                 print('HN_WANS_MOVED', flush=True)
                 try:
                     self.core.move_wans(found)  # connections on the other uplinks go on

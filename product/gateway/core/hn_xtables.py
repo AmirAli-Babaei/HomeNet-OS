@@ -14,7 +14,7 @@ import re
 import hn_render
 from hn_config import in_hours, need
 from hn_platform import LAB
-from hn_render import VPN, dns_tunnel, forward_allowed, ordered_rules, reachable, remaining, restricted
+from hn_render import VPN, dns_tunnel, forward_allowed, hairpins, ordered_rules, proven6, reachable, remaining, restricted
 from hn_vpn import DNS_OUT, TPROXY
 
 HOOKS = {'mangle': (('PREROUTING', 'HN_PRE'), ('POSTROUTING', 'HN_POST')),
@@ -204,7 +204,15 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
             rows.append(f'-i {z.dev} -j HN_DNS_GLOBAL')
         if c['dns']['enforce']:
             rows += dns(f'-i {z.dev} ', 'REDIRECT --to-ports 53')
-    N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]}
+    # After the DNS rows: a forward of port 53 gives nobody at home another resolver.
+    pins = list(hairpins(forwards, ip, platform))
+    rows += [f'-i {z.dev} -d {a} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}' for f, z, a in pins]
+    N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {d} ! -s fe80::/10 -j SNAT --to-source {a}' for d, a in proven6(platform) if not v4] + [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]
+         # The device must answer through the router, which alone knows the translation. So it sees the router's address.
+         + [f'-o {z.dev} -s {z.net4} -d {ip[f["device"]]} -p {f["protocol"]} --dport {f["toPort"]} -m conntrack --ctstate DNAT -j MASQUERADE' for f, z, _ in pins]}
+    if pins:
+        # From LAN to LAN is no internet traffic, as between two devices on the switch.
+        M['HN_DOWN'] = [f'-s {n} -m conntrack --ctstate DNAT -j RETURN' for n in dict.fromkeys(z.net4 for _, z, _ in pins)] + M['HN_DOWN']
     if gt:
         N['HN_DNS_GLOBAL'] = [f'-s {a} -j RETURN' for a in ip.values() if a] + dns('', f'REDIRECT --to-ports {DNS_OUT + gt}')
 
@@ -217,6 +225,9 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
                      f'-i {dev} -o {z.dev} -m conntrack --ctstate RELATED,ESTABLISHED -m connmark --mark {mark} -j ACCEPT']
     # Only what a forward of this policy names: other programs may translate addresses as well.
     rows += [f'-i {wans[f["wan"] - 1].dev} -d {ip[f["device"]]} -p {f["protocol"]} --dport {f["toPort"]} -m conntrack --ctstate DNAT -j ACCEPT' for f in forwards]
+    rows += [f'-i {z.dev} -o {z.dev} -d {ip[f["device"]]} -p {f["protocol"]} --dport {f["toPort"]} -m conntrack --ctstate DNAT -j ACCEPT' for f, z, _ in pins]
+    # Two matches: in one, "DNAT" and the states are alternatives.
+    rows += [f'-i {d} -o {d} -m conntrack --ctstate RELATED,ESTABLISHED -m conntrack --ctstate DNAT -j ACCEPT' for d in dict.fromkeys(z.dev for _, z, _ in pins)]
     F = {'HN_FWD': rows + ['-j DROP']}
     rows = ['-i lo -j ACCEPT', '-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT', '-m conntrack --ctstate INVALID -j DROP']
     for z in zones:

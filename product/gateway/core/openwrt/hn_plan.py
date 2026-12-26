@@ -27,6 +27,12 @@ MEMORY_KB = 160 * 1024
 STORAGE_KB = 4 * 1024  # state, on top of twice the package: opkg unpacks next to the old copy
 PROGRAMS = ('dnsmasq', 'python3', 'ubus')
 WANTED_ARCH = 'aarch64'
+# What the package needs from the system: (program, who brings it, needed for). Those of the vendor's system are not
+# package dependencies, since OpenWrt's packages of them bring kernel modules that this kernel cannot load.
+DEPENDENCIES = (('python3', 'package', 'the core'), ('ip', 'package ip-full', 'the core'), ('dnsmasq', 'system', 'the core'), ('ubus', 'system', 'the core'),
+                ('iptables-legacy', 'system', 'the xtables dataplane'), ('ipset', 'system', 'the xtables dataplane'), ('tc', 'system', 'speed limits and short queues'),
+                ('conntrack', 'system', 'cutting connections after a change'), ('ss', 'system', 'telling a busy Xray tunnel from a dead one'),
+                ('wg', 'system, with the kernel module', 'WireGuard'), ('xray', 'by hand, checked by SHA-256', 'Xray tunnels'), ('setpriv', 'by hand', 'Xray tunnels'))
 
 
 def manifest(root):
@@ -90,6 +96,7 @@ def plan(report, dump, settings, files, evidence):
     check('recovery', 'PASS' if gates and not open_gates else 'FAIL', f'open gates: {", ".join(open_gates)}' if gates else 'no recovery gates in the register')
     check('permission', 'PASS' if profile.get('installable') is True else 'FAIL', f'profile {settings.get("profile")} installable={profile.get("installable")}')
     created = [f['path'] for f in files]
+    needs = [{'program': p, 'from': who, 'for': what, 'present': {'yes': True, 'no': False}.get(have.get(p))} for p, who, what in DEPENDENCIES]
     return {
         'schema': 1, 'status': 'DRY_RUN', 'applied': False, 'verdict': 'BLOCKED' if blockers else 'READY', 'blockers': blockers, 'checks': checks,
         'capabilities': {n: r['status'] for n, r in compat['capabilities'].items()}, 'trueBonding': compat['trueBonding'], 'interfaces': inventory(dump, settings),
@@ -98,6 +105,15 @@ def plan(report, dump, settings, files, evidence):
             {'do': 'install the package', 'changes': 'the files above; the service stays inert', 'undo': 'remove the package'},
             {'do': 'homenet-setup check', 'changes': 'nothing; must agree with this plan'},
             {'do': 'homenet-setup enable', 'changes': 'dnsmasq port, DHCP option 6, sysctls and the policy; returns by itself when not ready in 90 s', 'undo': 'homenet-setup disable'}]},
+        'dependencies': needs, 'budget': {'memoryKiB': {'free': memory, 'needed': MEMORY_KB}, 'storageKiB': {'free': storage, 'needed': needed}},
+        # There is no migration. An older core refuses settings it does not know, so the way back needs the copy.
+        'upgrade': {'steps': [
+            {'do': 'copy /etc/homenet off the device', 'changes': 'nothing'},
+            {'do': 'homenet-setup disable', 'changes': 'back to the firmware\'s own firewall and DNS; the LAN is closed until that is done'},
+            {'do': 'install the new package', 'changes': 'its files; /etc/homenet/router.json is kept', 'undo': 'install the old package'},
+            {'do': 'homenet-setup check', 'changes': 'nothing'},
+            {'do': 'homenet-setup enable', 'changes': 'as at the first installation', 'undo': 'homenet-setup disable, the old package, the copy of /etc/homenet'}],
+            'keeps': ['/etc/homenet/router.json', '/etc/homenet/state']},
         'rollback': {'steps': [
             {'do': 'homenet-setup disable', 'restores': 'firewall, DNS, DHCP option and sysctls; LAN stays closed until all of it is back'},
             {'do': 'remove the package', 'restores': 'the files below'},

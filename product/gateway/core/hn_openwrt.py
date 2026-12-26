@@ -59,7 +59,7 @@ def platform(name, dump, wans, lans=('lan',), resolvers=()):
         if not r or not r.get('up') or not r.get('l3_device'):
             raise ValueError('INTERFACE_NOT_READY')
         return r
-    zones, links, dns = [], [], []
+    zones, links, dns, dns6 = [], [], [], []
     for n in lans:
         r = live(n)
         v4, v6 = _addresses(r, 4), _addresses(r, 6)
@@ -70,10 +70,11 @@ def platform(name, dump, wans, lans=('lan',), resolvers=()):
                           MANAGEMENT if n == lans[0] else (('udp', 67), ('udp', 547)), tuple(six[1:])))
     for number, pair in enumerate(wans, 1):
         names = (pair,) if isinstance(pair, str) else tuple(pair)
-        if not (rows.get(names[0], {}).get('up') and rows[names[0]].get('l3_device')):
+        # Either family may be there alone: IPv6 goes on when only the IPv4 interface went down.
+        parts = [rows[n] for n in names if rows.get(n, {}).get('up') and (n != names[0] or rows[n].get('l3_device'))]
+        if not any(r.get('l3_device') for r in parts):
             links.append(Wan(f'hn-down{number}', None, None, None, None))
             continue
-        parts = [live(names[0])] + [rows[n] for n in names[1:] if rows.get(n, {}).get('up')]
         # Wan has a single device for both address families and all policy routes.
         if any(r.get('l3_device') != parts[0]['l3_device'] for r in parts[1:]):
             raise ValueError('WAN_DEVICE_MISMATCH')
@@ -83,7 +84,10 @@ def platform(name, dump, wans, lans=('lan',), resolvers=()):
                 a = _addresses(r, version)
                 if a and version not in found:
                     found[version] = (str(a[0].ip), _gateway(r, version))
-            dns += [x for r in parts for x in r.get('dns-server') or [] if version == 4 and ':' not in x and x not in dns]
+        offered = [x for r in parts for x in r.get('dns-server') or []]
+        dns += [x for x in dict.fromkeys(offered) if ':' not in x and x not in dns]
+        # A link-local resolver answers only with its device, which neither the probe nor a setting knows.
+        dns6 += [x for x in dict.fromkeys(offered) if ':' in x and x not in dns6 and not ipaddress.ip_address(x).is_link_local]
         if 4 not in found and 6 not in found:
             raise ValueError('WAN_WITHOUT_ADDRESS')
         links.append(Wan(parts[0]['l3_device'], *found.get(4, (None, None)), *found.get(6, (None, None)), CLIENT))
@@ -94,4 +98,4 @@ def platform(name, dump, wans, lans=('lan',), resolvers=()):
     dns = dns or list(resolvers)
     if not dns:
         raise ValueError('NO_DNS_SERVER')
-    return Platform(None, tuple(zones), tuple(links), profile['dataplane'], profile['mptcp'], tuple(dns[:4]), profile['offload'])
+    return Platform(None, tuple(zones), tuple(links), profile['dataplane'], profile['mptcp'], tuple(dns[:4]), tuple(dns6[:4]), profile['offload'])

@@ -121,9 +121,12 @@ class Core:
     SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
     # A router without a battery wakes up in 1970 or at the time of its last file. No clock may be older than this...
     CLOCK_FLOOR = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
-    # ...and after a boot it is only believed once a time service has set it, or after so many seconds without one:
-    # OpenWrt starts with the time of the newest file, which is our last save, however long the power was off.
+    # ...and after a boot it is only believed once a time service has set it: OpenWrt starts with the time of the
+    # newest file, which is our last save, however long the power was off. So many seconds without a time service
+    # schedules stay closed; then time goes on from the last known one, so that nothing stays closed forever.
     CLOCK_GRACE = 600
+    # Nobody but a time service may move a running clock by more than this many seconds.
+    CLOCK_JUMP = 300
 
     def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
         self.p, self.ns, self.state = platform, platform.ns, state
@@ -133,17 +136,26 @@ class Core:
         self.revision, self.history, self.days, self.months = 0, [], {}, {}
         self.profiles, self.events, self.pending = {}, [], None
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
-        self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
+        self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]  # over IPv4
+        self.wan_health6 = [hn_health.Hysteresis() for _ in platform.wans]
         self.shapers, self.loads, self.reshape, self.cake = {}, {}, set(), False
         self.least = {}  # the least delay of each uplink; it rises by half in about 1000 rounds, if nothing confirms it
-        self.wan_seen = {}  # uplinks that owe an answer: (bytes received, excuses used)
+        self.least6 = {}  # the same over IPv6, where the way to the resolver may be a longer one
+        self.wan_seen = {}  # keys of self.rtt that owe an answer: (bytes received, excuses used)
         self.unrouted = set()  # routes of uplinks that stopped answering
-        self.latency, self.rtt = hn_health.LatencyOrder(), {}
+        self.latency, self.rtt = {fam: hn_health.LatencyOrder() for fam in (4, 6)}, {}
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
-        self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
+        self.installed, self.alive, self.alive6, self.up, self.endpoints = None, [], [], [], set()
+        self.uplink, self.uplink6 = None, None  # of the gateway's own traffic, per family
+        self.cut = {'ipv4': set(), 'ipv6': set(), 'vpn': set()}  # paths that are gone while nothing can take over
         self.astray = False  # a move of the gateway's own traffic was cut short
         self.spent = set()
-        self.last_time, self.last_period, self.clock_ok, self.same_boot, self.resolvers = None, None, True, False, list(platform.dns)
+        # clock: 'set' (believed), 'estimated' (counted on from known) or 'unknown'. known: (monotonic seconds, time then).
+        # continuous: that this counting never stopped since a believed time. saved_time: what the disk said, until it is passed.
+        self.clock_state, self.known, self.continuous, self.saved_time, self.last_period = 'unknown', None, False, None, None
+        self.resolvers = [list(platform.dns), list(platform.dns6)]
+        for half in state.glob('.*.json.*'):  # a power cut in the middle of atomic(); one of them may hold keys
+            half.unlink(missing_ok=True)
         self.load()
         self.trust_clock()
 
@@ -158,10 +170,12 @@ class Core:
             self.config = hn_config.validate(s['config'], self.p, self.profiles)
             self.revision, self.history, self.days, self.months = s['revision'], s['history'], s['days'], s['months']
             if 'savedAt' in s:
-                self.last_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
-                self.same_boot = s.get('boot') is not None and s['boot'] == boot_id()
-                self.config = self.follow_resolvers(self.config, s.get('resolvers'), self.p.dns)
-                self.history = [{**h, 'config': self.follow_resolvers(h['config'], s.get('resolvers'), self.p.dns)} for h in self.history]
+                self.saved_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
+                self.continuous = s.get('boot') is not None and s['boot'] == boot_id()
+                self.known = s['uptime'] if self.continuous and 'uptime' in s else time.monotonic(), self.saved_time
+                old = [s.get('resolvers'), s.get('resolvers6', [])]
+                self.config = self.follow_resolvers(self.config, old, self.resolvers)
+                self.history = [{**h, 'config': self.follow_resolvers(h['config'], old, self.resolvers)} for h in self.history]
             else:  # written before these existed
                 self.last_period = max(self.days, default=None)
             return
@@ -176,11 +190,12 @@ class Core:
         # While a change awaits confirmation the disk keeps the previous one,
         # so a crash or power cut also ends in the known-good configuration.
         config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
-        saved = self.last_time or self.clock()
+        saved = self.now()
         atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
                                          'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period,
-                                         'boot': boot_id() if self.clock_ok else None,  # a time nobody confirmed proves nothing to the next start
-                                         'resolvers': self.resolvers,
+                                         # A time nobody confirmed proves nothing to the next start.
+                                         'boot': boot_id() if self.continuous else None, 'uptime': time.monotonic(),
+                                         'resolvers': self.resolvers[0], 'resolvers6': self.resolvers[1],
                                          'days': self.days, 'months': self.months})
         self.dirty, self.saved_at = 0, time.monotonic()
 
@@ -188,28 +203,50 @@ class Core:
         self.events = (self.events + [{'at': self.clock().isoformat(timespec='seconds'), 'event': name, **detail}])[-100:]
 
     # -- time and accounting ---------------------------------------------
-    def local(self):
-        return self.clock() + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
+    @property
+    def clock_ok(self):
+        return self.clock_state != 'unknown'
+
+    def now(self):
+        """The time as far as it is known: that of the clock, or counted on from the last known one."""
+        if self.clock_state == 'set' or not self.known:
+            return self.clock()
+        return self.known[1] + datetime.timedelta(seconds=time.monotonic() - self.known[0])
+
+    def local(self, at):
+        return at + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
 
     def trust_clock(self):
-        """A wrong clock must not hand out a fresh quota or open a schedule. Until it can be true, usage counts
-        for the last known day, and devices with a schedule stay closed."""
-        now = self.clock()
-        ok = now >= self.CLOCK_FLOOR and (self.last_time is None or self.same_boot and now >= self.last_time or clock_synced()
-                                          or time.monotonic() - self.started >= self.CLOCK_GRACE)
-        if ok:
-            self.last_period = self.local().date().isoformat()
-            self.last_time = None  # from here on a correction by NTP, in either direction, is believed
-        if ok != self.clock_ok:
-            self.clock_ok = ok
-            self.event('CLOCK_SET' if ok else 'CLOCK_NOT_SET')
+        """A wrong clock must not hand out a fresh quota or open a schedule. Without a believable one the days go on
+        at the pace of the uptime: never earlier than the true ones, but never stopped either."""
+        clock, up = self.clock(), time.monotonic()
+        counted = self.known and self.known[1] + datetime.timedelta(seconds=up - self.known[0])
+        steady = self.continuous and abs((clock - counted).total_seconds()) <= self.CLOCK_JUMP and (self.saved_time is None or clock >= self.saved_time)
+        if clock >= self.CLOCK_FLOOR and (clock_synced() or steady or not self.known and self.last_period is None):
+            state, self.known, self.continuous, self.saved_time = 'set', (up, clock), True, None
+        else:
+            if self.saved_time:
+                self.continuous = False  # the clock went wrong while we were away; better closed than open
+            if not self.known and self.last_period is None:
+                self.known = up, clock  # a new device without any time: at least its days have 24 hours
+            state = 'estimated' if self.continuous or up - self.started >= self.CLOCK_GRACE else 'unknown'
+        if state != self.clock_state:
+            self.clock_state = state
+            self.event({'set': 'CLOCK_SET', 'estimated': 'CLOCK_ESTIMATED', 'unknown': 'CLOCK_NOT_SET'}[state])
+        self.last_period = self.periods()[0]
 
     def periods(self):
-        if not self.clock_ok:
-            day = self.last_period or self.local().date().isoformat()
-            return day, day[:7], None
-        now = self.local()
-        return now.date().isoformat(), now.strftime('%Y-%m'), now.hour
+        """(day, month, hour) of the usage. The hour is None as long as nobody knows it."""
+        if self.clock_state != 'set' and not self.known:
+            return self.last_period, self.last_period[:7], None
+        now = self.local(self.now())
+        hour = now.hour
+        if self.clock_state == 'unknown':
+            hour = None
+        elif self.clock_state == 'estimated' and not self.continuous:
+            # Counted from before a power cut of unknown length. A clock that says "later" may be right about the hour.
+            hour = self.local(max(self.now(), self.clock())).hour
+        return now.date().isoformat(), now.strftime('%Y-%m'), hour
 
     def usage(self, entity, period):
         day, month, _ = self.periods()
@@ -297,9 +334,10 @@ class Core:
         # src_valid_mark must stay 0: with TPROXY marks the client's address would be
         # looked up in the tunnel's "local default" table and dropped as a martian.
         cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
-            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
+            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', 'net.ipv4.conf.all.send_redirects=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
         for z in self.p.zones:
-            cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
+            # A redirect would tell the client of a hairpin to go to the device directly, past the translation.
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', f'net.ipv4.conf.{z.dev}.send_redirects=0', ns=n)
         if not n:
             self.reclaim()
         for ifb in ('hnifbd', 'hnifbu'):
@@ -336,14 +374,14 @@ class Core:
         self.save()
 
     # -- uplinks ----------------------------------------------------------
-    def attach(self, i):
+    def attach(self, i, fams=(4, 6)):
         """Point the table of one uplink at it. If the link vanished meanwhile it counts as down, and the others go on."""
         w, table = self.p.wans[i - 1], 100 + i
         if not w.present:
             return
         try:
             cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=self.ns)
-            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+            for fam, src, via in ((f'-{f}', *((w.addr4, w.via4) if f == 4 else (w.addr6, w.via6))) for f in fams):
                 if src:
                     cmd('ip', fam, 'route', 'add', 'default', *via_route(via), 'dev', w.dev, 'table', table, ns=self.ns)
                     cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns)
@@ -355,9 +393,9 @@ class Core:
             self.p = self.dataplane.p = dataclasses.replace(self.p, wans=tuple(wans))
             self.event('WAN_NOT_ATTACHED', wan=i, error=str(e)[:200])
 
-    def detach(self, i):
+    def detach(self, i, fams=(4, 6)):
         w, table = self.p.wans[i - 1], 100 + i
-        for fam, src in (('-4', w.addr4), ('-6', w.addr6)):
+        for fam, src in ((f'-{f}', w.addr4 if f == 4 else w.addr6) for f in fams):
             cmd('ip', fam, 'rule', 'del', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=self.ns, check=False)
             if src:
                 cmd('ip', fam, 'rule', 'del', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns, check=False)
@@ -367,8 +405,10 @@ class Core:
         """The kernel deletes the routes of a link that goes down, and nobody else knows our tables. An
         uplink that came back with its old address would stay dead: put its routes back until it answers."""
         for i, w in enumerate(self.p.wans, 1):
-            if w.present and self.rtt[f'w{i}'] is None:
-                self.unrouted |= {(i, '-4', w.addr4, w.via4), (i, '-6', w.addr6, w.via6)}
+            if w.addr4 and self.rtt[f'w{i}'] is None:
+                self.unrouted.add((i, '-4', w.addr4, w.via4))
+            if w.addr6 and self.answer(i, 6) is None:
+                self.unrouted.add((i, '-6', w.addr6, w.via6))
         for row in list(self.unrouted):
             i, fam, src, via = row
             w = self.p.wans[i - 1]
@@ -376,18 +416,23 @@ class Core:
                 self.unrouted.discard(row)
                 continue
             done = cmd('ip', fam, 'route', 'replace', 'default', *via_route(via), 'dev', w.dev, 'table', 100 + i, ns=self.ns, check=False)
-            if done.returncode == 0 and self.rtt[f'w{i}'] is not None:
+            if done.returncode == 0 and self.answer(i, 4 if fam == '-4' else 6) is not None:
                 self.unrouted.discard(row)
 
     @staticmethod
-    def follow_resolvers(config, old, new):
+    def follow_resolvers(config, old, new):  # each: [IPv4 resolvers, IPv6 resolvers]
         """The operator's resolvers may answer only in its own network. Whoever never chose others gets the new ones."""
-        if not old or list(old) == list(new) or config['dns']['upstreams'] != list(old):
-            return config
-        return {**config, 'dns': {**config['dns'], 'upstreams': list(new)}}
+        dns = dict(config['dns'])
+        if old[0] and dns['upstreams'] == old[0]:
+            dns['upstreams'] = list(new[0])
+        if dns.get('upstreams6', []) == old[1]:
+            dns.pop('upstreams6', None)
+            if new[1]:
+                dns['upstreams6'] = list(new[1])
+        return config if dns == config['dns'] else {**config, 'dns': dns}
 
     def new_resolvers(self, new):
-        old, self.resolvers = self.resolvers, list(new)
+        old, self.resolvers = self.resolvers, new
         config = self.follow_resolvers(self.config, old, new)
         self.history = [{**h, 'config': self.follow_resolvers(h['config'], old, new)} for h in self.history]
         if self.pending:
@@ -403,26 +448,40 @@ class Core:
         """Follow new addresses, gateways, device names or resolvers of uplinks. The others keep their connections;
         a moved one is used again as soon as it has answered a probe."""
         moved = [i for i, (a, b) in enumerate(zip(self.p.wans, platform.wans), 1) if a != b]
-        if dataclasses.replace(platform, wans=self.p.wans, dns=self.p.dns) != self.p or len(platform.wans) != len(self.p.wans):
+        if dataclasses.replace(platform, wans=self.p.wans, dns=self.p.dns, dns6=self.p.dns6) != self.p or len(platform.wans) != len(self.p.wans):
             raise RuntimeError('NOT_ONLY_UPLINKS')  # a mistake of the caller, never of a user
-        if platform.dns != self.p.dns:
-            self.p = self.dataplane.p = dataclasses.replace(self.p, dns=platform.dns)
-            self.new_resolvers(platform.dns)
+        if (platform.dns, platform.dns6) != (self.p.dns, self.p.dns6):
+            self.p = self.dataplane.p = dataclasses.replace(self.p, dns=platform.dns, dns6=platform.dns6)
+            self.new_resolvers([list(platform.dns), list(platform.dns6)])
         if not moved:
             return
+        # A new prefix or gateway of one family leaves the connections of the other one alone.
+        moves = {}
         for i in moved:
-            self.wan_health[i - 1] = hn_health.Hysteresis()
-            self.latency.rtt.pop(i, None)
-            self.least.pop(i, None)
+            a, b = self.p.wans[i - 1], platform.wans[i - 1]
+            moves[i] = [f for f, same in ((4, (a.addr4, a.via4) == (b.addr4, b.via4)), (6, (a.addr6, a.via6) == (b.addr6, b.via6))) if a.dev != b.dev or not same]
+            if 4 in moves[i]:
+                self.wan_health[i - 1] = hn_health.Hysteresis()
+            if 6 in moves[i]:
+                self.wan_health6[i - 1] = hn_health.Hysteresis()
+            for f, least in ((4, self.least), (6, self.least6)):
+                if f in moves[i]:
+                    self.latency[f].rtt.pop(i, None)
+                    least.pop(i, None)
         # First with the old names: nothing new is sent there, and what was pinned to it starts over.
         self.install(self.config)
-        for i in moved:
-            self.detach(i)
-            self.unshape(self.p.wans[i - 1].dev, hn_shape.ifb(i))
-            self.shapers.pop(i, None)  # with its idea of the old line; tick() makes a new one
+        for i, fams in moves.items():
+            for f, alive in ((4, self.alive), (6, self.alive6)):
+                if f in fams and (i in alive or i in self.cut[f'ipv{f}']):  # not cut by install, but translated to the old address
+                    self.cut[f'ipv{f}'].discard(i)
+                    cmd('conntrack', '-D', '-f', f'ipv{f}', '--mark', i, ns=self.ns, check=False)
+            self.detach(i, fams)
+            if 4 in fams:
+                self.unshape(self.p.wans[i - 1].dev, hn_shape.ifb(i))
+                self.shapers.pop(i, None)  # with its idea of the old line; tick() makes a new one
         self.p = self.dataplane.p = platform
-        for i in moved:
-            self.attach(i)
+        for i, fams in moves.items():
+            self.attach(i, fams)
         self.event('WANS_MOVED', wans=moved)
         self.install(self.config)
 
@@ -484,10 +543,10 @@ class Core:
                         f.write(v)
             if 'preshared-key' in paths:
                 args = ['preshared-key', paths['preshared-key']]
-            base = ['wg', 'set', f'hnwg{tid}', 'private-key', paths['private-key'], 'fwmark', self.uplink or 0, 'peer', p['publicKey'], *args,
+            base = ['wg', 'set', f'hnwg{tid}', 'private-key', paths['private-key'], 'fwmark', self.underlay(tid)[0] or 0, 'peer', p['publicKey'], *args,
                     'persistent-keepalive', p['keepalive'], 'allowed-ips', '0.0.0.0/0,::/0' if p['ipv6'] else '0.0.0.0/0']
             cmd(*base, ns=self.ns)
-            if self.uplink:
+            if self.underlay(tid)[0]:
                 endpoint = f'[{p["host"]}]:{p["port"]}' if ':' in p['host'] else f'{p["host"]}:{p["port"]}'
                 # WG retries DNS for long; bound it. A later tick tries again.
                 r = subprocess.run(within(self.ns, 'timeout', 3, 'wg', 'set', f'hnwg{tid}', 'peer', p['publicKey'], 'endpoint', endpoint),
@@ -524,7 +583,7 @@ class Core:
         lines = ['no-resolv', 'no-hosts', 'stop-dns-rebind', 'bogus-priv', 'bind-dynamic', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
                  f'pid-file={RUN}/dns{tid}.pid', *(f'listen-address={a}' for a in listen), *(f'address=/{d}/' for d in self.active['dns']['blocked'])]
         if not tid:
-            lines += [f'server={u}' for u in self.active['dns']['upstreams']]
+            lines += [f'server={u}' for u in (*self.active['dns']['upstreams'], *self.active['dns'].get('upstreams6', []))]
         elif self.profiles[tid]['type'] == 'wireguard':
             lines += [f'server={u}@hnwg{tid}' for u in self.profiles[tid]['dns']]
         else:
@@ -535,52 +594,82 @@ class Core:
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     # -- dataplane --------------------------------------------------------
-    def order(self, config):
-        healthy = [i for i in config['wan']['order'] if config['wan']['enabled'][i - 1] and self.wan_health[i - 1].ok]
+    def measured6(self, i, config=None):
+        """Whether the IPv6 of an uplink has a health of its own. Without a resolver to ask it follows IPv4."""
+        return bool(self.p.wans[i - 1].addr6 and (config or self.config)['dns'].get('upstreams6'))
+
+    def healthy(self, i, fam, config=None):
+        w = self.p.wans[i - 1]
+        if fam == 4:
+            return self.wan_health[i - 1].ok
+        return bool(w.addr6) and (self.wan_health6 if self.measured6(i, config) else self.wan_health)[i - 1].ok
+
+    def paths(self, config):
+        return {fam: self.order(config, fam) for fam in (4, 6)}
+
+    def order(self, config, fam=4):
+        healthy = [i for i in config['wan']['order'] if config['wan']['enabled'][i - 1] and self.healthy(i, fam, config)]
         if config['wan']['mode'] != 'latency':
             return healthy
         # Only the best path is chosen by RTT; the order of the others selects nothing.
-        best = self.latency.order(healthy)[:1]
+        best = self.latency[fam].order(healthy)[:1]
         return best + [i for i in healthy if i not in best]
 
     def install(self, config):
         day, month, hour = self.periods()
         up = [t['id'] for t in config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnels and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
-        alive = self.order(config)
+        paths = self.paths(config)
+        alive, alive6 = paths[4], paths[6]
         try:
-            self.dataplane.install(config, alive, up, self.profiles, self.usage, hour, self.account)
+            self.dataplane.install(config, paths, up, self.profiles, self.usage, hour, self.account)
         except KERNEL_ERRORS as e:
             self.event('INSTALL_FAILED')
             raise DataplaneError(str(e)) from e
         self.spent = self.dataplane.spent(config, self.usage)
-        self.installed, self.installed_period = (alive, up, hour, day), (day, month)
-        lost = [i for i in self.alive if i not in alive] + [hn_render.VPN + t for t in self.up if t not in up]
-        # A connection is pinned to its path; when the path is gone, let it start over.
-        for mark in lost:
-            cmd('conntrack', '-D', '--mark', mark, ns=self.ns, check=False)
-        if (alive, up) != (self.alive, self.up):
-            self.event('PATHS', wans=alive, tunnels=up)
-        self.alive, self.up = alive, up
-        self.follow(alive[0] if alive else None)
+        self.installed, self.installed_period = (paths, up, hour, day), (day, month)
+        # A connection is pinned to its path. Where another path can take over, let it start over there. Where none can,
+        # keep it until one does: the same path may come back with the same address, and a download that only
+        # listens would never hear from its server again.
+        lost = {t for t in self.cut['vpn'] | set(self.up) if t not in up}
+        away = {t for t in lost if t not in self.tunnels or any(t in (r.get('tunnels') or ()) and set(r['tunnels']) & set(up) for r in config['rules'])}
+        self.cut['vpn'] = lost - away
+        for fam, old, new in (('ipv4', self.alive, alive), ('ipv6', self.alive6, alive6)):
+            gone = {i for i in self.cut[fam] | set(old) if i not in new}
+            other = new if config['wan']['mode'] != 'strict' else [i for i in new if i == config['wan']['order'][0]]
+            self.cut[fam] = set() if other else gone
+            for mark in sorted(gone if other else ()) + sorted(hn_render.VPN + t for t in away):
+                cmd('conntrack', '-D', '-f', fam, '--mark', mark, ns=self.ns, check=False)
+        if (alive, alive6, up) != (self.alive, self.alive6, self.up):
+            self.event('PATHS', wans=alive, wans6=alive6, tunnels=up)
+        self.alive, self.alive6, self.up = alive, alive6, up
+        self.follow(alive[0] if alive else None, alive6[0] if alive6 else None)
 
-    def follow(self, uplink):
-        """Move the gateway's own traffic and tunnel underlays to the best WAN."""
-        if uplink != self.uplink or self.astray:
+    def underlay(self, tid):
+        """(uplink, family) that carries a tunnel. A server with a name is reached over IPv4 while there is any."""
+        return (self.uplink6, 6) if ':' in self.profiles[tid].get('host', '') or not self.uplink else (self.uplink, 4)
+
+    def answer(self, i, fam):
+        """The delay of the last answer over this uplink, or None."""
+        return self.rtt.get(f'w{i}v6' if fam == 6 and self.measured6(i) else f'w{i}')
+
+    def follow(self, uplink, uplink6=None):
+        """Move the gateway's own traffic and tunnel underlays to the best WAN of each family."""
+        if (uplink, uplink6) != (self.uplink, self.uplink6) or self.astray:
             # Until the last rule is in place nobody knows which exist, also not a rollback to the same uplink.
             self.astray = True
-            dead = self.uplink is not None and self.uplink not in self.alive
-            for fam in ('-4', '-6'):
+            before = {tid: self.underlay(tid) for tid in self.tunnels}
+            for fam, best in (('-4', uplink), ('-6', uplink6)):
                 for uid in map(self.uid, ('dnsmasq', 'hnxray')):
                     rule = ('pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup')
                     for i in range(1, len(self.p.wans) + 1):
                         cmd('ip', fam, 'rule', 'del', *rule, 100 + i, ns=self.ns, check=False)
-                    if uplink:
-                        cmd('ip', fam, 'rule', 'add', *rule, 100 + uplink, ns=self.ns)
-            self.uplink, self.astray = uplink, False
+                    if best:
+                        cmd('ip', fam, 'rule', 'add', *rule, 100 + best, ns=self.ns)
+            self.uplink, self.uplink6, self.astray = uplink, uplink6, False
             for tid, run in self.tunnels.items():
                 if run['type'] == 'wireguard':
                     self.wireguard(tid)
-                elif dead and not run['spec'][1]:
+                elif before[tid][0] and before[tid][0] not in {4: self.alive, 6: self.alive6}[before[tid][1]] and not run['spec'][1]:
                     # Its connections are bound to the dead WAN's address and would
                     # hang until TCP gives up; a bonded tunnel moves by itself.
                     stop(run['process'])
@@ -654,6 +743,14 @@ class Core:
         return (not rates['upKbit'] or f'{hn_shape.HANDLE}:' in cmd('tc', 'qdisc', 'show', 'dev', dev, 'root', ns=self.ns, check=False).stdout) and \
             (not rates['downKbit'] or hn_shape.ifb(i) in cmd('tc', 'filter', 'show', 'dev', dev, 'ingress', ns=self.ns, check=False).stdout)
 
+    def line_delay(self, i):
+        """(delay now, least delay) of an uplink. Both families share its queue, so when IPv4 did not answer,
+        IPv6 tells how long that queue is; the way to its resolver may differ, the time in the queue does not."""
+        rtt, six, least, least6 = self.rtt[f'w{i}'], self.rtt.get(f'w{i}v6'), self.least.get(i), self.least6.get(i)
+        if rtt is not None or six is None:
+            return rtt, least
+        return (six, least6) if least is None else (least + six - least6, least)
+
     def adapt(self):
         """Let the rate of a changing line follow its delay, once per round and only while it is busy."""
         busy = {i: s for i, s in self.shapers.items() if s.auto}
@@ -669,7 +766,8 @@ class Core:
             if before is None or now <= before[0]:
                 continue
             load = {k: max(0, v - before[1][k]) * 8 / 1000 / (now - before[0]) for k, v in seen.items()}
-            for k in s.step(self.rtt[f'w{i}'], load, self.least.get(i)):
+            rtt, least = self.line_delay(i)
+            for k in s.step(rtt, load, least):
                 dev = w.dev if k == 'upKbit' else hn_shape.ifb(i)
                 if cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(hn_shape.change(dev, s.now()[k], self.cake)) + '\n', check=False).returncode:
                     self.reshape.add(i)  # the queue is gone, for example with the device
@@ -836,6 +934,7 @@ class Core:
     # -- periodic work ----------------------------------------------------
     def measure(self):
         jobs = [{'key': f'w{i}', 'dev': w.dev, 'servers': self.config['dns']['upstreams']} for i, w in enumerate(self.p.wans, 1)]
+        jobs += [{'key': f'w{i}v6', 'dev': w.dev, 'servers': self.config['dns']['upstreams6']} for i, w in enumerate(self.p.wans, 1) if self.measured6(i)]
         for tid, run in self.tunnels.items():
             jobs.append({'key': f't{tid}', 'dev': f'hnwg{tid}', 'servers': self.profiles[tid]['dns']} if run['type'] == 'wireguard'
                         else {'key': f't{tid}', 'servers': ['127.0.0.1'], 'port': hn_vpn.DNS_IN + tid})
@@ -859,13 +958,19 @@ class Core:
                 self.dns_start(tid)
         self.rtt = self.measure()
         busy = self.busy_wans()
-        for i, h in enumerate(self.wan_health, 1):
-            rtt, ok = self.rtt[f'w{i}'], h.ok
-            if i not in busy and h.update(rtt is not None) and not ok:
+        for i, (h, h6) in enumerate(zip(self.wan_health, self.wan_health6), 1):
+            rtt, rtt6, ok = self.rtt[f'w{i}'], self.rtt.get(f'w{i}v6'), h.ok or h6.ok
+            if f'w{i}' not in busy:
+                h.update(rtt is not None)
+            if self.measured6(i) and f'w{i}v6' not in busy:
+                h6.update(rtt6 is not None)
+            if (h.ok or h6.ok) and not ok:
                 self.reshape.add(i)  # its device may have been made anew, without our queue
-            self.latency.observe(i, rtt)
-            if rtt is not None:
-                self.least[i] = min(rtt, self.least.get(i, rtt) * 1.0004)
+            self.latency[4].observe(i, rtt)
+            self.latency[6].observe(i, rtt6 if self.measured6(i) else rtt)
+            for least, x in ((self.least, rtt), (self.least6, rtt6)):
+                if x is not None:
+                    least[i] = min(x, least.get(i, x) * 1.0004)
         self.reroute()
         for i in list(self.reshape):
             self.reshape.discard(i)
@@ -878,21 +983,23 @@ class Core:
         # While the uplink itself is failing, a silent tunnel proves nothing about the
         # tunnel: keep its state until the underlay has moved. Its traffic stays
         # encrypted or dropped either way.
-        judge = self.uplink is None or self.rtt[f'w{self.uplink}'] is not None
-        for tid, h in self.tunnel_health.items() if judge else ():
+        for tid, h in self.tunnel_health.items():
+            carrier, fam = self.underlay(tid)
+            if carrier and self.answer(carrier, fam) is None:
+                continue
             alive = self.rtt.get(f't{tid}') is not None
             if alive:
                 self.tunnels[tid].pop('received', None)
             elif h.ok:
                 alive = self.receiving(tid)
-            if not h.update(alive) and self.uplink:
+            if not h.update(alive) and carrier:
                 self.tunnel_unhealthy(tid)
         self.trust_clock()
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
         if self.unfinished and time.monotonic() >= self.retry_at:
             self.complete()
-        elif self.installed != (self.order(self.config), up, hour, day) or not self.dataplane.intact:
+        elif self.installed != (self.paths(self.config), up, hour, day) or not self.dataplane.intact:
             self.install(self.config)
         else:
             self.account()
@@ -908,18 +1015,20 @@ class Core:
     BULK = 32 << 10  # more than handshakes and headers bring between two questions
 
     def busy_wans(self):
-        silent = {i for i, h in enumerate(self.wan_health, 1) if h.ok and self.rtt[f'w{i}'] is None}
-        self.wan_seen = {i: x for i, x in self.wan_seen.items() if i in silent}
+        """Keys of self.rtt that owe an answer while their line still brings data."""
+        silent = {f'w{i}': i for i, h in enumerate(self.wan_health, 1) if h.ok and self.rtt[f'w{i}'] is None}
+        silent |= {f'w{i}v6': i for i, h in enumerate(self.wan_health6, 1) if h.ok and self.measured6(i) and self.rtt[f'w{i}v6'] is None}
+        self.wan_seen = {k: x for k, x in self.wan_seen.items() if k in silent}
         if not silent:
             return set()
         links, busy = {r['ifname']: r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', ns=self.ns)) if 'stats64' in r}, set()
-        for i in silent:
+        for k, i in silent.items():
             got = links.get(self.p.wans[i - 1].dev, {'rx': {'bytes': 0}})['rx']['bytes']
-            before, used = self.wan_seen.get(i, (got, 0))
+            before, used = self.wan_seen.get(k, (got, 0))
             if got - before >= self.BULK and used < self.WAN_EXCUSES:
-                busy.add(i)
+                busy.add(k)
                 used += 1
-            self.wan_seen[i] = got, used
+            self.wan_seen[k] = got, used
         return busy
 
     def receiving(self, tid):
@@ -957,6 +1066,24 @@ class Core:
                 self.event('TUNNEL_RESTARTED', tunnel=tid, reason='unhealthy')
                 self.xray(tid)
 
+    def family(self, i, fam):
+        w, own = self.p.wans[i - 1], fam == 4 or self.measured6(i)
+        present = bool(w.addr4 if fam == 4 else w.addr6)
+        # measured False: no resolver of this family is known, so "healthy" only repeats what IPv4 says.
+        return {'present': present, 'measured': present and own, 'healthy': present and self.healthy(i, fam),
+                'rttMs': self.rtt.get(f'w{i}' if fam == 4 else f'w{i}v6')}
+
+    def shaping(self, i):
+        """What the panel may show of the queue of one uplink; None without one."""
+        s, w = self.shapers.get(i), self.p.wans[i - 1]
+        if s is None:
+            return None
+        out = {'engine': 'cake' if self.cake else 'htb-fq_codel'}
+        for name, k, dev in (('down', 'downKbit', hn_shape.ifb(i)), ('up', 'upKbit', w.dev)):
+            text = cmd('tc', '-s', 'qdisc', 'show', 'dev', dev, ns=self.ns, check=False).stdout if s.row[k] else ''
+            out[name] = {'adaptive': k in s.auto, 'nowKbit': s.now()[k], 'maxKbit': s.row[k], 'minKbit': s.row[hn_shape.KEYS[k]], 'queue': hn_shape.statistics(text, self.cake)} if s.row[k] else None
+        return out
+
     def status(self):
         self.account()
         day, month, hour = self.periods()
@@ -964,11 +1091,12 @@ class Core:
         return {'schema': 2, 'source': 'isolated-linux-namespaces', 'status': 'SIMULATED', 'applied': False,
                 'revision': self.revision, 'config': copy.deepcopy(self.config),
                 'pendingSeconds': max(0, round(self.pending['deadline'] - time.monotonic())) if self.pending else None,
-                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'shapedKbit': self.shapers[i].now() if i in self.shapers else None, 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
-                         for i, (w, h) in enumerate(zip(self.p.wans, self.wan_health), 1)],
-                'selected': self.alive, 'uplink': self.uplink,
+                'wans': [{'id': i, 'healthy': self.healthy(i, 4) or self.healthy(i, 6), 'ipv4': self.family(i, 4), 'ipv6': self.family(i, 6), 'rttMs': self.rtt.get(f'w{i}'), 'shapedKbit': self.shapers[i].now() if i in self.shapers else None, 'shaping': self.shaping(i), 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
+                         for i, w in enumerate(self.p.wans, 1)],
+                'selected': self.alive, 'selected6': self.alive6, 'uplink': self.uplink, 'uplink6': self.uplink6,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
-                'clockTrusted': self.clock_ok, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
+                'dataplane': self.p.dataplane, 'bonding': {'available': self.p.mptcp, 'activePaths': sorted(self.endpoints)},
+                'clockTrusted': self.clock_ok, 'clock': self.clock_state, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
                 'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
                 'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
 

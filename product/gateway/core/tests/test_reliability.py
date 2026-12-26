@@ -27,7 +27,7 @@ def bare_core():
     return core
 
 
-CONFIG = {'wan': {}, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
+CONFIG = {'wan': {'mode': 'failover', 'order': [1, 2, 3]}, 'rules': [], 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
           'dns': {'upstreams': ['9.9.9.9'], 'blocked': [], 'enforce': True}}
 
 
@@ -37,11 +37,12 @@ class Rollback(unittest.TestCase):
         core.tunnels[1] = {'type': 'vless', 'process': None, 'spec': ('{}', False)}
         # tunnel_health deliberately empty: the pre-fix KeyError state.
         core.periods = lambda: ('2026-12-25', '2026-12', 12)
-        core.order = lambda config: [1]
+        core.paths = lambda config: {4: [1], 6: [1]}
         core.usage = lambda *a: 0
         core.account = lambda: None
-        core.follow = lambda uplink: None
-        core.alive, core.up = [], []
+        core.follow = lambda uplink, uplink6: None
+        core.alive, core.alive6, core.up = [], [], []
+        core.cut = {'ipv4': set(), 'ipv6': set(), 'vpn': set()}
         core.dataplane = mock.Mock()
         core.dataplane.spent.return_value = set()
         core.install(CONFIG)

@@ -39,6 +39,51 @@ class AutorateTests(unittest.TestCase):
         self.assertEqual(c.step(rtt_ms=20.0, load_kbit=-1)['action'], 'ignored_invalid_load')
         self.assertEqual(c.rate_kbit, 2000)
 
+    def busy(self, c, rtt, share=1.0, **kw):
+        return c.step(rtt_ms=rtt, load_kbit=c.rate_kbit * share, **kw)
+
+    def test_the_minimum_is_not_taken_for_the_capacity(self):
+        # 2 Mbit carried while something waited. At the minimum of 1 Mbit the queue drains; then back, not 15 samples later.
+        c = CakeAutorate(min_kbit=1000, max_kbit=10000, initial_kbit=5000, hold_rounds=15)
+        c.step(rtt_ms=30, load_kbit=0)
+        for _ in range(4):
+            c.step(rtt_ms=800, load_kbit=2000)
+        self.assertLess(c.rate_kbit, 1500)
+        self.busy(c, 32)
+        self.assertEqual(c.rate_kbit, 1900)
+        for _ in range(3):
+            self.assertLessEqual(self.busy(c, 32)['rateKbit'], 2000, 'held just below what filled the queue')
+
+    def test_one_late_answer_costs_one_sample(self):
+        c = CakeAutorate(min_kbit=1000, max_kbit=10000, initial_kbit=9000, hold_rounds=15)
+        c.step(rtt_ms=30, load_kbit=0)
+        for _ in range(5):
+            self.busy(c, 200)
+            self.busy(c, 31)
+            for _ in range(12):
+                self.busy(c, 31)
+        self.assertGreater(c.rate_kbit, 7500)
+
+    def test_a_known_capacity_is_tested_ever_more_rarely(self):
+        c, waits = CakeAutorate(min_kbit=1000, max_kbit=20000, initial_kbit=10000, hold_rounds=16), []
+        c.step(rtt_ms=30, load_kbit=0)
+        for _ in range(4):
+            n = 0
+            while c.rate_kbit <= 10000:
+                self.busy(c, 31)
+                n += 1
+            waits.append(n)
+            self.busy(c, 120)
+            self.busy(c, 31)
+        self.assertEqual(waits, sorted(waits), waits)
+        self.assertGreater(waits[-1], 2 * waits[1], waits)
+
+    def test_queue_of_the_other_direction_changes_nothing(self):
+        c = CakeAutorate(min_kbit=1000, max_kbit=10000, initial_kbit=8000)
+        c.step(rtt_ms=30, load_kbit=0)
+        r = self.busy(c, 900, mine=False)
+        self.assertEqual((r['action'], r['rateKbit']), ('other_direction', 8000))
+
 
 if __name__ == '__main__':
     unittest.main()
