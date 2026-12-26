@@ -1,6 +1,8 @@
 """Render nftables and tc input from validated configuration. Pure.
 
 Connection marks: 1..3 select a WAN, 17..24 select a VPN tunnel (16 + id)."""
+import ipaddress
+
 from hn_config import in_hours
 from hn_platform import LAB
 import hn_shape
@@ -54,13 +56,22 @@ def forward_allowed(config, forward, alive, up):
     the tunnel), and none on a disabled or unhealthy WAN."""
     device = next(d for d in config['devices'] if d['id'] == forward['device'])
     return (not device['blocked'] and config['wan']['enabled'][forward['wan'] - 1]
-            and forward['wan'] in alive and dns_tunnel(config, device['id'], up) is False)
+            and forward['wan'] in (alive[4] if isinstance(alive, dict) else alive) and dns_tunnel(config, device['id'], up) is False)
+
+
+def hairpins(forwards, addresses, platform):
+    """(forward, zone, address of the uplink) for clients that reach a device of their own network by the
+    address the world uses. Another network stays closed: a guest gets no way into the LAN by this."""
+    for f in forwards:
+        home = next((z for z in platform.zones if ipaddress.ip_address(addresses[f['device']]) in ipaddress.ip_network(z.net4)), None)
+        if home and platform.wans[f['wan'] - 1].addr4:
+            yield f, home, platform.wans[f['wan'] - 1].addr4
 
 
 def reachable(alive, platform, fam):
-    """Health is measured over IPv4. An uplink without an address in a family cannot carry it,
-    and must not keep it from another uplink that can."""
-    return [i for i in alive if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
+    """alive: healthy uplinks, one list for both families or {4: [...], 6: [...]}. An uplink without an
+    address in a family cannot carry it, and must not keep it from another uplink that can."""
+    return [i for i in (alive[fam] if isinstance(alive, dict) else alive) if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
 
 
 def remaining(row, used_day, used_month):
@@ -73,7 +84,7 @@ def remaining(row, used_day, used_month):
 
 
 def nft(config, alive, up, profiles, usage, hour, platform=LAB):
-    """alive: healthy WANs in preference order. up: healthy tunnel ids.
+    """alive: healthy WANs in preference order, see reachable(). up: healthy tunnel ids.
     usage(key, period) returns the bytes already used, e.g. usage('d1', 'day')."""
     c, L = config, []
     lans = quoted(z.dev for z in platform.zones)
@@ -145,7 +156,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
              'ip6 saddr :: counter drop comment "link_local_egress"',
              'ct mark != 0 goto steer']
     paths4, paths6 = (reachable(alive, platform, fam) for fam in (4, 6))
-    families = [('', alive)] if paths4 == paths6 == list(alive) else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
+    families = [('', paths4)] if paths4 == paths6 else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
     for r in ordered_rules(c):
         if r['device']:
             heads = [(m, paths6 if m.startswith('ip6') else paths4) for m in matches(devices[r['device']], 'saddr')]
@@ -194,7 +205,8 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
             body.append(f'counter name "{k}_{direction}"')
             chain(f'{k}_{direction}_chain', '', body)
     up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
-    down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
+    # From LAN to LAN (a hairpin) is no internet traffic, as between two devices on the switch.
+    down_rows = [f'oifname != {lans} return', f'iifname {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
                  f'ip6 saddr {braces([g for z in platform.zones for g in z.gws6] + ["fe80::/10"])} return']
     # One lookup per packet, however many devices there are.
     for family, key in (('ip', 'ipv4'), ('ip6', 'ipv6')):
@@ -226,9 +238,14 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
                     f'meta l4proto {{ tcp, udp }} th dport 53 redirect to :{DNS_OUT + gt}')
     if c['dns']['enforce']:
         rows.append(f'iifname {lans} meta l4proto {{ tcp, udp }} th dport 53 redirect to :53')
+    # After the DNS rows: a forward of port 53 gives nobody at home another resolver.
+    pins = list(hairpins(allowed_forwards, {i: d['ipv4'] for i, d in devices.items()}, platform))
+    rows += [f'iifname "{z.dev}" ip daddr {a} {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}' for f, z, a in pins]
     chain('nat_in', 'type nat hook prerouting priority dstnat; policy accept;', rows)
     outside = quoted([w.dev for w in platform.wans] + [f'hnwg{t}' for t in wg])
-    chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [f'oifname {outside} masquerade'])
+    chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [f'oifname {outside} masquerade',
+          # The device must answer through the router, which alone knows the translation. So it sees the router's address.
+          *(f'iifname "{z.dev}" oifname "{z.dev}" ct status dnat ip daddr {devices[f["device"]]["ipv4"]} {f["protocol"]} dport {f["toPort"]} masquerade' for f, z, _ in pins)])
 
     # 5. Default-deny forwarding: the egress must equal the selected path.
     rows = ['ct state invalid drop', 'tcp flags syn tcp option maxseg size set rt mtu',
@@ -240,6 +257,10 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
                  f'iifname "{dev}" oifname {lans} ct state established,related ct mark {mark} counter accept comment "down_{dev}"']
     for f in allowed_forwards:
         rows.append(f'iifname "{platform.wans[f["wan"] - 1].dev}" oifname {lans} ct status dnat ip daddr {devices[f["device"]]["ipv4"]} {f["protocol"]} dport {f["toPort"]} accept comment "forward_dnat"')
+    for f, z, _ in pins:
+        rows.append(f'iifname "{z.dev}" oifname "{z.dev}" ct status dnat ip daddr {devices[f["device"]]["ipv4"]} {f["protocol"]} dport {f["toPort"]} accept comment "hairpin"')
+    for dev in dict.fromkeys(z.dev for _, z, _ in pins):
+        rows.append(f'iifname "{dev}" oifname "{dev}" ct state established,related ct status dnat accept comment "hairpin_reply"')
     rows.append('counter drop comment "forward_denied"')
     chain('forwarding', 'type filter hook forward priority filter; policy drop;', rows)
     lan4 = braces(z.net4 for z in platform.zones)

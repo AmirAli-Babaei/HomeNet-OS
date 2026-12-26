@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -504,7 +505,7 @@ class Controller(unittest.TestCase):
                 self.assertTrue(kept and all(u in (list(new), chosen) for u in kept), 'going back must not bring the old ones')
                 self.assertFalse([a for a, _t in self.k.log if a[0] == 'conntrack'], 'no connection is cut')
                 served = [x[7:] for x in (hn_core.RUN / 'dns0.conf').read_text().splitlines() if x.startswith('server=')]
-                self.assertEqual(served, chosen or list(new), 'the running DNS server uses them')
+                self.assertEqual(served, (chosen or list(new)) + list(self.core.p.dns6), 'the running DNS server uses them')
                 self.core.close()
                 newer = dataclasses.replace(self.core.p, dns=('192.0.2.99',))  # changed while the power was off
                 self.core = self.start(newer)
@@ -539,16 +540,85 @@ class Controller(unittest.TestCase):
 
     def test_saved_time_in_the_future_does_not_lock_forever(self):
         self.apply()
-        self.wall += datetime.timedelta(days=4000)
+        self.wall, self.synced = self.wall + datetime.timedelta(days=4000), True
         self.core.tick()
         self.core.save()
-        self.wall -= datetime.timedelta(days=4000)
+        self.wall, self.synced = self.wall - datetime.timedelta(days=4000), False
         self.core.close()
         self.core = self.start()
         self.assertFalse(self.core.clock_ok)
         self.core.started -= hn_core.Core.CLOCK_GRACE
         self.core.tick()
         self.assertTrue(self.core.clock_ok)
+
+    def later(self, **kw):
+        """Let the uptime go on. The clock of the test stands still unless it is moved as well."""
+        up, delta = time.monotonic(), datetime.timedelta(**kw)
+        self.skipped = getattr(self, 'skipped', 0) + delta.total_seconds()
+        p = mock.patch.object(hn_core.time, 'monotonic', lambda: up + self.skipped)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def reboot(self, wall, synced=False):
+        self.core.dirty = 1
+        self.core.close()
+        self.boot, self.wall, self.synced = f'{self.boot}+', wall, synced
+        self.core = self.start()
+
+    def used(self):
+        c = base(vpn={'tunnels': []})
+        c['devices'][0].update(dailyBytes=1_000_000, hours=[0, 23])
+        self.core.apply(c, 0)
+        self.core.tick()
+        self.k.count('HNC_d1u', 5000)
+        self.core.account()
+        self.assertEqual((self.core.clock_state, self.core.usage('d1', 'day')), ('set', 5000))
+
+    def test_running_clock_that_jumps_gives_no_fresh_quota(self):
+        self.used()
+        good = self.wall
+        for jump in ({'days': 1}, {'days': 40}, {'days': -40}, {'days': 4000}):
+            with self.subTest(jump=jump):
+                self.wall = good + datetime.timedelta(**jump)
+                self.core.tick()
+                self.assertEqual((self.core.clock_state, self.core.usage('d1', 'day'), self.core.usage('d1', 'month')), ('estimated', 5000, 5000))
+                self.assertIsNone(xt_drop(self.k, 'd1'), 'the hour is still known: nobody is locked out')
+        self.wall = good + datetime.timedelta(seconds=200)
+        self.core.tick()
+        self.assertEqual(self.core.clock_state, 'set', 'a small correction needs no proof')
+        self.wall, self.synced = good + datetime.timedelta(days=1), True
+        self.core.tick()
+        self.assertEqual((self.core.clock_state, self.core.usage('d1', 'day')), ('set', 0), 'the word of a time service')
+
+    def test_days_go_on_without_any_time_service(self):
+        # No RTC, no NTP: each start begins at the last save. Ten minutes later no fresh quota, a day later one.
+        self.used()
+        frozen = self.wall
+        self.reboot(frozen)
+        self.assertEqual((self.core.clock_state, self.core.usage('d1', 'day')), ('unknown', 5000))
+        self.assertTrue(xt_drop(self.k, 'd1'))
+        self.wall = frozen + datetime.timedelta(days=30)
+        self.later(minutes=11)
+        self.core.tick()
+        self.assertEqual((self.core.clock_state, self.core.usage('d1', 'day')), ('estimated', 5000), 'waiting gives no fresh quota')
+        self.assertIsNone(xt_drop(self.k, 'd1'), 'not closed forever')
+        # Reboots every few hours do not stop the days either.
+        for _ in range(6):
+            self.later(hours=4)
+            self.core.tick()
+            self.reboot(frozen)
+        self.assertEqual(self.core.usage('d1', 'day'), 0, 'the next day came')
+
+    def test_new_device_without_any_time_is_not_closed_forever(self):
+        self.core.close()
+        (self.dir / 'core.json').unlink(missing_ok=True)
+        self.wall = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+        self.core = self.start()
+        self.assertEqual((self.core.clock_state, self.core.periods()[2]), ('unknown', None))
+        self.later(minutes=11)
+        self.core.tick()
+        self.assertEqual(self.core.clock_state, 'estimated')
+        self.assertIsNotNone(self.core.periods()[2])
 
     def test_state_without_a_time_still_loads(self):
         self.apply()
@@ -900,7 +970,7 @@ class Controller(unittest.TestCase):
     def test_uplink_rule_moves_and_leaves_others(self):
         other = ('-4', {'pref': '80', 'to': '192.0.2.1', 'lookup': '250'})
         self.k.rules.append(other)
-        self.core.follow(2)
+        self.core.follow(2, 2)
         self.assertEqual([r[1]['lookup'] for r in self.k.rules if r[1]['pref'] == '80'], ['250', '102', '102', '102', '102'])
 
     def test_zone_without_ipv6_gets_no_ipv6_route(self):

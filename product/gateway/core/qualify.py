@@ -201,6 +201,89 @@ def _(b):
     return out
 
 
+@check('ipv4_and_ipv6_fail_and_return_alone')
+def _(b):
+    """Each family of an uplink has its own health: what still works is used, and nothing else is cut."""
+    c, l, six = b.core, b.lab, lambda i: f'fd42:6:{i}::1'
+    b.set()
+    want = lambda four, v6: b.until(lambda: (c.alive, c.alive6) == (four, v6))
+    assert want([1, 2, 3], [1, 2, 3]), (c.alive, c.alive6, c.rtt)
+    code = ("import socket,sys\nsrc,dst=sys.argv[1:]\ns=socket.socket(socket.AF_INET6 if ':' in src else socket.AF_INET,socket.SOCK_DGRAM);s.bind((src,45100));s.connect((dst,46000));s.settimeout(1.5)\n"
+            "for line in sys.stdin:\n s.send(b'x')\n try:print(s.recv(99).decode(),flush=True)\n except TimeoutError:print('TIMEOUT',flush=True)\n")
+    held = [l.spawn(LAN, 'python3', '-u', '-c', code, *x, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for x in ((A, ECHO4), (C6, ECHO6))]
+
+    def ask():
+        for p in held:
+            p.stdin.write('\n')
+            p.stdin.flush()
+        return [p.stdout.readline().strip() for p in held]
+    out = {'start': ask()}
+    try:
+        l.outage(1, True, 6)
+        assert want([1, 2, 3], [2, 3]), (c.alive, c.alive6, c.rtt)
+        out['ipv6Failed'] = [l.ask(), l.ask(C6), *ask()]
+        state = c.status()['wans'][0]
+        assert state['healthy'] and state['ipv4']['healthy'] and state['ipv6'] == {'present': True, 'measured': True, 'healthy': False, 'rttMs': None}, state
+        l.outage(1, False)
+        assert want([1, 2, 3], [1, 2, 3])
+        out['ipv6Back'] = [l.ask(), l.ask(C6), ask()[0]]
+        l.outage(1, True, 4)
+        assert want([2, 3], [1, 2, 3]), (c.alive, c.alive6, c.rtt)
+        out['ipv4Failed'] = [l.ask(), l.ask(C6), l.lookup('fresh4.gateway.lab')]
+        for i in (2, 3):
+            l.outage(i, True, 4)
+        assert want([], [1, 2, 3])
+        out['onlyIpv6Left'] = [l.ask(), l.ask(C6), l.lookup('fresh6.gateway.lab')]
+        for i in (1, 2, 3):
+            l.outage(i, True)
+        assert want([], [])
+        out['bothFailed'] = [l.ask(), l.ask(C6)]
+    finally:
+        for p in held:
+            hn_core.stop(p)
+        for i in (1, 2, 3):
+            l.outage(i, False)
+    assert want([1, 2, 3], [1, 2, 3])
+    out['back'] = [l.ask(), l.ask(C6)]
+    assert out == {'start': [W1, six(1)], 'ipv6Failed': [W1, six(2), W1, six(2)], 'ipv6Back': [W1, six(1), W1],
+                   'ipv4Failed': [W2, six(1), ECHO4], 'onlyIpv6Left': [None, six(1), ECHO4], 'bothFailed': [None, None], 'back': [W1, six(1)]}, out
+    return out
+
+
+@check('new_ipv6_prefix_or_gateway_leaves_ipv4_alone')
+def _(b):
+    c, l, w = b.core, b.lab, b.core.p.wans
+    b.set()
+    assert b.until(lambda: c.alive6 == [1, 2, 3]), c.rtt
+    whole = c.p
+    # The operator hands out another prefix and another gateway address on the same link.
+    cmd('ip', '-6', 'address', 'add', 'fd42:6:71::1/64', 'dev', w[0].dev, 'nodad', ns=GW)
+    cmd('ip', '-6', 'address', 'add', 'fd42:6:71::9/64', 'dev', 'hnu1', 'nodad', ns=ISP[0])
+    cmd('ip', '-6', 'route', 'add', 'fd42:6:71::/64', 'via', 'fd42:6:f1::1', ns=NET)
+    code = ("import socket,time\ns=socket.create_connection(('" + ECHO4 + "',5201),source_address=('" + A + "',45200));print('up',flush=True);input()\n"
+            "s.settimeout(3);s.send(b'x'*37);print('alive' if s.recv(1) else 'closed',flush=True)\n")
+    held = l.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert held.stdout.readline().strip() == 'up'
+        entry = lambda: [x for x in cmd('conntrack', '-L', '-p', 'tcp', '--orig-port-src', 45200, ns=GW, check=False).stdout.splitlines() if 'ESTABLISHED' in x]
+        before = len(entry())
+        c.move_wans(dataclasses.replace(whole, wans=(dataclasses.replace(w[0], addr6='fd42:6:71::1', via6='fd42:6:71::9'), *w[1:])))
+        during = {'v4': l.ask(), 'v6': l.ask(C6)}
+        assert b.until(lambda: c.alive6 == [1, 2, 3]), c.rtt
+        out = {'before': before, 'kept': len(entry()), 'during': during, 'after': {'v4': l.ask(), 'v6': l.ask(C6)}}
+        assert out == {'before': 1, 'kept': 1, 'during': {'v4': W1, 'v6': 'fd42:6:2::1'}, 'after': {'v4': W1, 'v6': 'fd42:6:71::1'}}, out
+    finally:
+        hn_core.stop(held)
+        c.move_wans(whole)
+        cmd('ip', '-6', 'route', 'del', 'fd42:6:71::/64', ns=NET, check=False)
+        cmd('ip', '-6', 'address', 'del', 'fd42:6:71::1/64', 'dev', w[0].dev, ns=GW, check=False)
+        cmd('ip', '-6', 'address', 'del', 'fd42:6:71::9/64', 'dev', 'hnu1', ns=ISP[0], check=False)
+        b.set()
+    assert b.until(lambda: c.alive6 == [1, 2, 3]) and l.ask(C6) == 'fd42:6:1::1'
+    l.speed_servers()
+    return out
+
+
 @check('weighted_and_latency')
 def _(b):
     b.set(wan={'mode': 'weighted', 'weights': [2, 1, 1]})
@@ -217,7 +300,7 @@ def _(b):
     finally:
         for i in (1, 2):
             b.lab.netem(i)
-    return {'distribution': counts, 'rtt': b.core.latency.rtt}
+    return {'distribution': counts, 'rtt': b.core.latency[4].rtt}
 
 
 @check('transaction_rollback')
@@ -522,7 +605,8 @@ def _(b):
     c, l = b.core, b.lab
     # Real wall clock may be near midnight: pin the hour, keep it advancing by hand.
     now = [datetime.datetime(2026, 12, 20, 8, 0, tzinfo=datetime.timezone.utc)]
-    real, c.clock = c.clock, lambda: now[0]
+    # Moved by hand, but in the name of a time service: otherwise nobody would believe it.
+    real, c.clock, synced, hn_core.clock_synced = c.clock, lambda: now[0], hn_core.clock_synced, lambda: True
     try:
         b.set(devices=[device(1, 10, dailyBytes=300000), device(2, 11)])
         c.tick()
@@ -565,15 +649,23 @@ def _(b):
         # After a reboot without a clock, nobody gets a fresh quota and no schedule opens.
         b.set(devices=[device(1, 10, monthlyBytes=1), device(2, 11, hours=[0, 23]), device(3, 50)])
         l.ask()
+        hn_core.clock_synced = lambda: False
+        # Somebody sets the clock to tomorrow: no fresh quota.
+        now[0] += datetime.timedelta(days=1)
+        c.tick()
+        jumped = {'clock': c.clock_state, 'day': c.periods()[0], 'quota': l.ask()}
+        assert jumped == {'clock': 'estimated', 'day': '2026-12-21', 'quota': None}, jumped
         now[0] = datetime.datetime(1970, 1, 1, 8, tzinfo=datetime.timezone.utc)
+        c.continuous = False  # as the next start finds it
         c.tick()
         assert not c.clock_ok and l.ask() is None and l.ask(B) is None and l.ask('10.200.0.50') == W1
-        now[0] = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc)
+        now[0], hn_core.clock_synced = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc), lambda: True
         c.tick()
         assert c.clock_ok and l.ask() is None and l.ask(B) == W1
         return {'countedFor100K': counted, 'totalAtLimit300000': total}
     finally:
-        c.clock = real
+        c.clock, hn_core.clock_synced = real, synced
+        c.trust_clock()
         c.install(c.config)
         l.speed_servers()
 
@@ -966,6 +1058,58 @@ def _(b):
     return out
 
 
+@check('home_reaches_its_own_forward_by_the_public_address')
+def _(b):
+    """Hairpin: the same address works at home and outside, but opens nothing that policy closes."""
+    c, l = b.core, b.lab
+    l.spawn(LAN, 'python3', '-u', '-c', ECHO, A)
+    time.sleep(.4)
+    rows = [{'wan': w, 'protocol': p, 'port': port, 'device': 1, 'toPort': 46000} for w, p, port in ((1, 'tcp', 8080), (2, 'tcp', 8080), (1, 'udp', 8081), (1, 'udp', 53))]
+    two = [device(1, 10), device(2, 11)]
+    home = lambda src=B, dst=W1, kind='tcp', port=8080, **kw: l.ask(src, dst, kind, port, **kw)
+
+    def put(**kw):
+        b.set(**{'devices': two, 'firewall': {'blocks': [], 'forwards': rows}, **kw})
+    b.set(devices=two)
+    assert home() is None, 'control: without a forward there is nothing'
+    put()
+    c.account()
+    before = copy.deepcopy(c.days)
+    out = {'open': [home(), home(A), home(dst=W2), home(kind='udp', port=8081)], 'outside': l.ask('198.18.1.2', W1, 'tcp', 8080, ns=NET),
+           'closed': [home(port=8082), home(dst=W3), home(port=46000), home(C6, 'fd42:6:1::1')], 'guest': home('10.200.1.10', ns=GUEST)}
+    c.account()
+    used = {k: [n - o for n, o in zip(v, before.get(day, {}).get(k, [0, 0]))] for day, e in c.days.items() for k, v in e.items() if k == 'd2'}
+    # A forward of port 53 must not give anybody at home another resolver.
+    b.set(dns={'blocked': ['ads.lab']}, devices=two, firewall={'blocks': [], 'forwards': rows})
+    out['resolver'] = l.lookup('ads.lab', B, W1)
+    put(devices=[device(1, 10), device(2, 11, blocked=True)])
+    out['blockedClient'] = home()
+    put(devices=[device(1, 10, blocked=True), device(2, 11)])
+    out['blockedTarget'] = home()
+    put(firewall={'blocks': [{'device': 2, 'protocol': 'tcp', 'port': 8080, 'destination': None}], 'forwards': rows})
+    out['firewalledClient'] = home()
+    put(wan={'enabled': [False, True, True]})
+    out['disabledWan'] = [home(), home(dst=W2)]
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    stop_server = ('ip', 'link', 'set', 'hnsw1', 'down')
+    cmd(*stop_server, ns=NET)
+    try:
+        # The tunnel never comes up. A device that needs it stays off the internet; what is at home stays at home.
+        put(vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(2, 'vpn', tunnels=[1])])
+        out['vpnClient'] = [home(), l.ask(B), l.lookup(src=B, server=W1)]
+        put(vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+        out['vpnTarget'] = home()
+    finally:
+        cmd('ip', 'link', 'set', 'hnsw1', 'up', ns=NET)
+        b.set()
+    gate = '10.200.0.1'
+    assert out == {'open': [gate] * 4, 'outside': '198.18.1.2', 'closed': [None] * 4, 'guest': None, 'resolver': 'RCODE3', 'blockedClient': None, 'blockedTarget': None,
+                   'firewalledClient': None, 'disabledWan': [None, gate], 'vpnClient': [gate, None, None], 'vpnTarget': None}, out
+    assert not any(any(v) for v in used.values()), ('traffic at home counted as internet use', used)
+    return out
+
+
 @check('path_needs_a_resolver_that_answers')
 def _(b):
     # An error reply proves that something answers, not that names resolve on this path.
@@ -1173,6 +1317,121 @@ def _(b):
     assert not bad and not leaked, (bad[:6], len(bad), leaked[:3])
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1
     return {'stepsFailedOneByOne': total, 'slowestRollbackSeconds': round(slow, 1), 'packetsOutsideTunnel': 0}
+
+
+# Numbered blocks at a fixed pace; the client proves that none is lost, doubled or changed.
+BLOCKS = '''import socket,sys,threading,time
+l=socket.create_server((sys.argv[1],46520))
+def serve(s):
+ start=time.monotonic();n=0
+ try:
+  while True:s.sendall(n.to_bytes(8,'big')*128);n+=1;time.sleep(max(0,start+n*1024*8/float(sys.argv[2])-time.monotonic()))
+ except OSError:s.close()
+while True:threading.Thread(target=serve,args=(l.accept()[0],),daemon=True).start()
+'''
+TAKE = '''import json,select,socket,sys,time
+s=socket.create_connection((sys.argv[2],46520),9,(sys.argv[1],0));s.settimeout(.3);n=got=0;b=bytearray();last=time.monotonic();gap=0;ok=True;why='stopped'
+while not select.select([sys.stdin],[],[],0)[0]:
+ try:d=s.recv(65536)
+ except TimeoutError:continue
+ except OSError as e:why=str(e);break
+ if not d:why='closed';break
+ now=time.monotonic();gap=max(gap,now-last);last=now;got+=len(d);b+=d
+ while len(b)>=1024:ok&=bytes(b[:1024])==n.to_bytes(8,'big')*128;n+=1;del b[:1024]
+print(json.dumps({'end':why,'intact':ok,'bytes':got,'longestGapSeconds':round(max(gap,time.monotonic()-last),1)}))
+'''
+
+
+@check('rollback_during_transfers')
+def _(b):
+    """Changes fail halfway while a VPN-only device and a direct one download. Both downloads must go on, whole; nothing
+    of the first one may be seen outside its tunnel; routes, firewall, queues and names are the old ones; and what
+    was used is counted once."""
+    c, l, out = b.core, b.lab, {}
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    vpn = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}
+    shape = lambda k: {'shape': [{'downKbit': k, 'upKbit': k, 'downMinKbit': 0, 'upMinKbit': 0}, None, None]}
+    old = dict(devices=[device(1, 10), device(2, 11, downKbit=20000, dailyBytes=10 ** 9)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])], wan=shape(50000))
+    new = b.set(devices=[device(1, 10, group=1), device(2, 11, downKbit=9000, dailyBytes=10 ** 9)], groups=[group(1, downKbit=40000)], vpn=vpn, rules=[rule(1, 'vpn', tunnels=[1])],
+                wan={'order': [2, 1, 3], **shape(30000)}, dns={'blocked': ['ads.lab']})
+    b.set(**old)
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1, c.rtt
+    before, revision, real, driver, whole = kernel_state(c), c.revision, hn_core.cmd, c.dataplane.cmd, c.p
+    count, stop_at = [0], [0]
+
+    def failing(*args, **kw):
+        if kw.get('check', True):
+            count[0] += 1
+            if count[0] == stop_at[0]:
+                raise RuntimeError('LAB_STEP')
+        return real(*args, **kw)
+
+    def attempt(n):
+        count[0], stop_at[0] = 0, n
+        hn_core.cmd = c.dataplane.cmd = failing
+        try:
+            c.apply(new, c.revision)
+            return True
+        except RuntimeError:
+            return False
+        finally:
+            hn_core.cmd, c.dataplane.cmd = real, driver
+    server = l.spawn(NET, 'python3', '-c', BLOCKS, ECHO4, 1_500_000)
+    time.sleep(.7)
+    ears = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and port 46520 or src port 45999') for i, w in ((1, W1), (2, W2), (3, W3))]
+    c.account()
+    counted = c.usage('d2', 'day')
+    takes = {x: l.spawn(LAN, 'python3', '-c', TAKE, x, ECHO4, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for x in (A, B)}
+    try:
+        for _i in range(3):
+            c.tick()
+            time.sleep(.5)
+        assert all(p.poll() is None for p in takes.values()), 'control: both downloads run'
+        assert attempt(0), 'control: without a failure the change is accepted'
+        total = count[0]
+        b.set(**old)
+        revision, slow = c.revision, 0
+        for n in sorted({1, total, *(total * k // 7 for k in range(1, 7))}):
+            start = time.monotonic()
+            assert not attempt(n), n
+            slow = max(slow, time.monotonic() - start)
+            assert c.revision == revision and not c.unfinished, n
+            assert b.until(lambda: kernel_state(c) == before, 10), (n, differ(before, kernel_state(c)))
+        out |= {'steps': total, 'slowestRollbackSeconds': round(slow, 1)}
+        # An uplink moves to another address and its routes cannot be set: it counts as down, and nothing else changes.
+        w = whole.wans
+        moved = dataclasses.replace(whole, wans=(*w[:2], dataclasses.replace(w[2], via4='10.103.1.77')))
+
+        def refuse(*args, **kw):
+            if args[:5] == ('ip', '-4', 'route', 'add', 'default') and 103 in args:
+                raise RuntimeError('LAB_ROUTE')
+            return real(*args, **kw)
+        hn_core.cmd = refuse
+        try:
+            c.move_wans(moved)
+        finally:
+            hn_core.cmd = real
+        assert c.p.wans[2].dev == 'hn-down3' and b.until(lambda: c.alive == [1, 2]) and l.ask(B) == W1, c.alive
+        c.move_wans(whole)
+        assert b.until(lambda: c.alive == [1, 2, 3]) and l.ask() == '10.250.1.2', c.rtt
+        assert all(p.poll() is None for p in takes.values()), 'a download ended'
+        rows = {x: json.loads(p.communicate('\n', timeout=10)[0]) for x, p in takes.items()}
+        names = l.lookup(), l.lookup('ads.lab')
+        c.account()
+        out |= {'vpnDevice': rows[A], 'directDevice': rows[B], 'countedBytes': c.usage('d2', 'day') - counted}
+        outside = [[x for x in captured(e) if f'{ECHO4}.46520' in x] for e in ears]
+    finally:
+        for p in (*takes.values(), server, *ears):
+            hn_core.stop(p)
+    assert all(r['intact'] and r['end'] == 'stopped' and r['bytes'] > 10 ** 6 for r in rows.values()), out
+    # The direct device shows that the ear on uplink 1 hears; its address there is that of the uplink, so tell them apart by port.
+    assert len(outside[0]) > 20 and not outside[1] and not outside[2], ('control or leak', [len(x) for x in outside])
+    ports = {x.split(f'{W1}.')[1].split()[0].rstrip(':') for x in outside[0] if f'{W1}.' in x}
+    assert len(ports) == 1, ('a second connection was seen outside the tunnel', ports)
+    assert names[0] == ECHO4 and names[1] != '0.0.0.0', names
+    assert rows[B]['bytes'] < out['countedBytes'] < 1.15 * rows[B]['bytes'] + 300_000, out
+    return out
 
 
 def reset(lab):

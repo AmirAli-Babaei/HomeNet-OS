@@ -25,6 +25,8 @@ def default(platform=LAB):
     c, n = copy.deepcopy(DEFAULT), len(platform.wans)
     c['wan'].update(weights=(c['wan']['weights'] + [1] * n)[:n], enabled=[True] * n, order=list(range(1, n + 1)))
     c['dns']['upstreams'] = list(platform.dns)
+    if platform.dns6:
+        c['dns']['upstreams6'] = list(platform.dns6)
     return c
 
 
@@ -184,14 +186,18 @@ def validate(config, platform=LAB, profiles=None):
         used.add(key)
 
     dns = c['dns']
-    keys(dns, DEFAULT['dns'], 'INVALID_DNS')
+    # upstreams6 is optional: without it the health of IPv6 is not measured.
+    keys({k: v for k, v in dns.items() if k != 'upstreams6'} if isinstance(dns, dict) else dns, DEFAULT['dns'], 'INVALID_DNS')
     need(type(dns['enforce']) is bool and isinstance(dns['upstreams'], list) and 1 <= len(dns['upstreams']) <= 4, 'INVALID_DNS')
-    for i, u in enumerate(dns['upstreams']):
-        need(isinstance(u, str), 'INVALID_DNS')
-        try:
-            dns['upstreams'][i] = str(ipaddress.IPv4Address(u))
-        except ValueError:
-            raise ValueError('INVALID_DNS') from None
+    six = dns.get('upstreams6', [])
+    need(isinstance(six, list) and len(six) <= 4, 'INVALID_DNS')
+    for servers, kind in ((dns['upstreams'], ipaddress.IPv4Address), (six, ipaddress.IPv6Address)):
+        for i, u in enumerate(servers):
+            need(isinstance(u, str) and '%' not in u, 'INVALID_DNS')
+            try:
+                servers[i] = str(kind(u))
+            except ValueError:
+                raise ValueError('INVALID_DNS') from None
     need(isinstance(dns['blocked'], list) and len(dns['blocked']) <= 500, 'INVALID_DOMAIN')
     need(all(isinstance(x, str) and DOMAIN.match(x) for x in dns['blocked']), 'INVALID_DOMAIN')
     keys(c['time'], {'utcOffsetMinutes'}, 'INVALID_TIME')
