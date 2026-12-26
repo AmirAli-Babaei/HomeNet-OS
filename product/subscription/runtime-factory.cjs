@@ -275,6 +275,7 @@ function createRealVpnStack({
       fetcherConfigured: Boolean(resolvedFetcher),
       schedulerConfigured: Boolean(refreshScheduler),
       budgetProfile: budgetGuard.profile.name,
+      budgetEnforced: Boolean(enforceBudget),
       hardwareEvidenceLabel: budgetGuard.profile.evidenceLabel,
       registeredTunnels: runtimeManager.tunnels.size,
       sharedCores: sharedCoreManager.sharedCores.size,
