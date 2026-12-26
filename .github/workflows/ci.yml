@@ -109,10 +109,12 @@ jobs:
             product/gateway/smoke.test.cjs \
             product/gateway/update-manifest.test.cjs \
             product/gateway/vpn-adapter.test.cjs \
+            product/gateway/vpn-runtime-host.test.cjs \
             product/gateway/wifi-cellular.test.cjs \
             product/gateway/core/core-host-backup.test.cjs \
             product/gateway/core/core-host-n3b.test.cjs \
             product/gateway/core/core-host-stretch.test.cjs \
+            product/gateway/core/core-host-vpn-bridge.test.cjs \
             product/quota/allocation.test.cjs \
             product/quota/ledger.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
@@ -143,7 +145,8 @@ jobs:
               product/subscription/hn-n2b-runtime-groups-policies.test.cjs \
               product/subscription/hn-n2b-automation-persist-contract.test.cjs \
               product/subscription/hn-n2-runtime-production.test.cjs \
-              product/subscription/gateway-runtime-bridge.test.cjs
+              product/subscription/gateway-runtime-bridge.test.cjs \
+              product/subscription/runtime-activation.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
@@ -281,3 +284,6 @@ jobs:
 
       - name: Run P2 kill-switch/FD-leak check and P3 Xray vs sing-box RAM/size comparison
         run: node product/subscription/core-lab-p2-security.cjs
+
+      - name: Run full Backend -> Bridge -> MultiTunnelManager -> Real Xray Tunnel E2E lab
+        run: node product/subscription/core-lab-backend-e2e.cjs

@@ -98,6 +98,13 @@ const REASON_TO_CODE = Object.freeze({
   'empty-or-invalid-kept-last-good': 'REFRESH_FAILED',
   'refresh-already-in-flight': 'OPERATION_IN_PROGRESS',
   'config-invalid': 'CONFIG_INVALID',
+  'port-collision': 'PORT_COLLISION',
+  'binary-missing': 'BINARY_MISSING',
+  'process-crash': 'PROCESS_CRASH',
+  'startup-timeout': 'OPERATION_TIMEOUT',
+  'connectivity-failed': 'CONNECTIVITY_FAILED',
+  'max-restart-rate-exceeded': 'RESTART_RATE_LIMITED',
+  'no-lkg-config': 'NO_LKG_CONFIG',
 });
 
 function faFor(code) {
@@ -287,8 +294,16 @@ function createVpnRuntimeHost(options = {}) {
     atMs: s.atMs ?? null,
   } : null);
 
+  function normalizeRole(ctx) {
+    if (!ctx || typeof ctx !== 'object') return null;
+    if (ctx.role === 'admin') return 'admin';
+    if (ctx.role === 'operator' || ctx.role === 'viewer') return 'viewer';
+    return null;
+  }
+
   async function dispatch(op, input = {}, ctx = {}) {
-    const role = ctx && ctx.role === 'admin' ? 'admin' : 'viewer'; // operator -> viewer, as core-host
+    const role = normalizeRole(ctx);
+    if (!role) return fail(401, 'AUTH_REQUIRED', typeof op === 'string' ? op : null);
     const needed = VPN_OPS[op];
     if (!needed) return fail(404, 'UNKNOWN_OPERATION', typeof op === 'string' ? op : null);
     if (needed === 'admin' && role !== 'admin') return fail(403, 'ADMIN_REQUIRED', op);
@@ -407,14 +422,15 @@ function createVpnRuntimeHost(options = {}) {
     return {
       provenance, registered: Boolean(runtime),
       tunnels: list,
-      anyRunning: list.some((t) => t.state === 'RUNNING'),
+      anyRunning: list.some((t) => t.state === 'RUNNING' || t.state === 'CONNECTED' || t.state === 'DEGRADED'),
       // Explicit non-claims: process state proves neither of these.
       tunnelHealthy: null, trafficVerified: false,
     };
   }
 
   async function overview(ctx = {}) {
-    const role = ctx && ctx.role === 'admin' ? 'admin' : 'viewer';
+    const role = normalizeRole(ctx);
+    if (!role) return fail(401, 'AUTH_REQUIRED', 'overview');
     const reg = registration();
     const supportedOps = Object.entries(VPN_OPS).map(([name, r]) => ({
       op: name, role: r, supported: name !== 'refreshSubscription' || reg.refreshSupported,
