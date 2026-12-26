@@ -195,7 +195,7 @@ def address_and_port_change(w):
     """The provider gives the uplink a new address; then the server's port mapping changes. The session goes on."""
     old, new = LAB.wans[0].addr4, LAB.wans[0].addr4.rsplit('.', 1)[0] + '.77'
     nat = lambda text: cmd('nft', '-f', '-', ns=NET, input=text)
-    mapping = lambda port: 'table ip hn_map\ndelete table ip hn_map\ntable ip hn_map { chain p { type nat hook prerouting priority -100; policy accept; tcp dport %d redirect to :46600\n}\nchain f { type filter hook input priority 0; policy accept; tcp dport { 46601, 46602 } ct status dnat accept\n tcp dport 46600 ct original proto-dst != %d drop\n} }\n' % (port, port)
+    mapping = lambda port: 'table ip hn_map\ndelete table ip hn_map\ntable ip hn_map { chain p { type nat hook prerouting priority -100; policy accept; tcp dport %d redirect to :46600\n}\nchain f { type filter hook input priority 0; policy accept; tcp dport { 46601, 46602 } ct status dnat accept\n tcp dport 46600 ct original proto-dst != %d drop\n}\n}\n' % (port, port)
     nat(mapping(46601))
     try:
         w.dial(servers=((ECHO4, 46601), (ECHO4, 46602)))
@@ -243,8 +243,9 @@ def inside_wireguard(w):
     r = w.stream(18, [(6, lambda: w.lab.outage(1, True)), (12, lambda: w.lab.outage(1, False))])
     for e in ears:
         e.terminate()
-    out = {**brief(r), 'tcpSeenOutside': sum(len(e.communicate(timeout=5)[0].splitlines()) for e in ears), 'perLink': [w.bytes(r, i, 0, 18) for i in range(3)]}
-    assert r['intact'] and r['longestGapSeconds'] < 6 and all(x > 100000 for x in out['perLink']) and out['tcpSeenOutside'] == 0, out
+    seen = [x for e in ears for x in e.communicate(timeout=5)[0].splitlines()]
+    out = {**brief(r), 'tcpSeenOutside': seen[:6], 'perLink': [w.bytes(r, i, 0, 18) for i in range(3)]}
+    assert r['intact'] and r['longestGapSeconds'] < 6 and all(x > 100000 for x in out['perLink']) and not seen, out
     return out
 
 
@@ -292,12 +293,18 @@ f(sys.argv[1])
 def ip_packets_through_the_stream(w):
     """hn_tun: UDP, large UDP, DNS, ICMP and IPv6 in the stream. And what that costs, measured and not hidden."""
     assert cmd('python3', '-c', "import socket;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(2);s.connect(('127.0.0.1',46500));s.send(b'x');print(s.recv(9))", ns=GW, check=False).returncode, 'the stream itself takes no UDP'
-    w.lab.spawn(NET, 'python3', 'hn_tun.py', 'server', 'hntun', '127.0.0.1', 46510)
-    time.sleep(1)
+    def ready(ns, *args):
+        log = Path(f'/run/hntun-{ns}.log')
+        run = w.lab.spawn(ns, 'python3', 'hn_tun.py', *args, stdout=log.open('w'), stderr=subprocess.STDOUT)
+        end = time.monotonic() + 20
+        while 'HN_TUN_READY' not in log.read_text():
+            assert run.poll() is None and time.monotonic() < end, log.read_text()[-600:]
+            time.sleep(.2)
+        return run
+    ready(NET, 'server', 'hntun', '127.0.0.1', 46510)
     w.serve(target=46510)
     w.dial(port=46510)
-    tun = w.lab.spawn(GW, 'python3', 'hn_tun.py', 'client', 'hntun', 46510)
-    time.sleep(1)
+    tun = ready(GW, 'client', 'hntun', 46510)
     for ns, n in ((GW, 2), (NET, 1)):
         cmd('ip', 'address', 'add', f'10.77.0.{n}/24', 'dev', 'hntun', ns=ns)
         cmd('ip', 'address', 'add', f'fd77::{n}/64', 'dev', 'hntun', 'nodad', ns=ns)
