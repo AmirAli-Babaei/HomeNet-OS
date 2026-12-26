@@ -11,7 +11,7 @@ import time
 
 import qualify
 from hn_core import cmd
-from hn_lab import DNS, ECHO4, LAN, NET
+from hn_lab import DNS, ECHO4, LAN, NET, XRAY_EXIT
 from qualify import A, Pauses, device, rate, rule
 
 qualify.check.tests.clear()
@@ -149,7 +149,7 @@ def _(b):
         out[name] = {'linksKbit': kbit, **n.speeds(max(kbit), seconds=8, high=sum(kbit) * 1.05)}
         s, _marks = n.stream(8, {})
         out[name]['stream'] = {k: s[k] for k in ('intact', 'megabytes', 'longestGapSeconds', 'tunnelJudgedDead', 'probes', 'withoutCpuShare')}
-        assert s['intact'], out
+        assert s['intact'] and s['megabytes'] > 3 and s['tunnelJudgedDead'] == 0, out
     return out
 
 
@@ -159,11 +159,12 @@ def _(b):
     n.use((1, 2, 3))
     out = {'linksKbit': n.shape(extra=[('delay', '10ms')] * 3, load=.5)}
     # Link 3 is cut at 6 s and back at 14 s, inside one connection.
-    s, marks = n.stream(30, {6: (3, True), 14: (3, False), 22: (3, False)})
+    s, marks = n.stream(30, {6: (3, True), 8: (3, True), 14: (3, False), 22: (3, False)})
     out['link3'] = s
     out['link3MegabytesAfterItsReturn'] = round((marks['end'][2] - marks[22][2]) / 1e6, 2)
     assert s['intact'] and len(s['kbitPerSecond']) >= 29 and s['longestGapSeconds'] < 6, out
-    assert out['link3MegabytesAfterItsReturn'] > .1, out
+    assert marks[14][2] - marks[8][2] < 50000, 'control: link 3 was really cut'
+    assert out['link3MegabytesAfterItsReturn'] > .1 and s['tunnelJudgedDead'] == 0, out
     return out
 
 
@@ -173,8 +174,10 @@ def _(b):
     n.use((1, 2, 3))
     out = {'linksKbit': n.shape(extra=[('delay', '10ms')] * 3, load=.5), 'uplinkBefore': b.core.uplink}
     # The first cut hits the link on which the connection was opened.
-    s, _marks = n.stream(30, {5: (1, True), 13: (2, True), 21: (1, False), 21.1: (2, False)})
+    s, marks = n.stream(30, {5: (1, True), 7: (1, True), 13: (2, True), 15: (2, True), 21: (1, False), 21.1: (2, False)})
     out['stream'] = s
+    assert marks[21][0] - marks[7][0] < 50000 and marks[21][1] - marks[15][1] < 50000, 'control: links 1 and 2 were really cut'
+    assert s['tunnelJudgedDead'] == 0, out
     assert out['uplinkBefore'] == 1 and s['intact'] and len(s['kbitPerSecond']) >= 29 and s['longestGapSeconds'] < 8, out
     alone = s['kbitPerSecond'][17:21]
     assert sum(alone) / 4 > .4 * out['linksKbit'][2], out
@@ -184,26 +187,41 @@ def _(b):
 
 @check('dead_tunnel_is_noticed_during_a_download')
 def _(b):
-    # The server stops answering but its connections stay open. Data that came earlier must not hide that.
-    n, c = links(b), b.core
+    # What arrived earlier must not hide a tunnel that died. Its server either freezes with open
+    # connections, or still answers but has lost its own internet.
+    n, c, l, out = links(b), b.core, b.lab, {}
     n.use((1, 2, 3))
     n.shape(load=.5)
-    server = next(int(p.name) for p in Path('/proc').iterdir() if p.name.isdigit() and
-                  '/run/hn-lab/xray3.json' in (p / 'cmdline').read_bytes().decode(errors='replace').split('\0') and b'xray' in (p / 'comm').read_bytes())
-    run = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'python3', '-c', CLIENT, A, ECHO4, '60'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        b.until(lambda: False, 5)
-        assert c.up == [3]
-        os.kill(server, signal.SIGSTOP)
-        start = time.monotonic()
-        assert b.until(lambda: c.up == [], 40), 'a dead tunnel stayed in use'
-        noticed = round(time.monotonic() - start, 1)
-        os.kill(server, signal.SIGCONT)
-        assert b.until(lambda: c.up == [3], 40), 'the tunnel did not come back'
-    finally:
-        os.kill(server, signal.SIGCONT)
-        run.kill()
-    return {'noticedAfterSeconds': noticed}
+    c.profile_import(4, 'xhttp', l.xray(4, 'xhttp'), [DNS])
+    time.sleep(1)
+
+    def server(tid):
+        return next(int(p.name) for p in Path('/proc').iterdir() if p.name.isdigit() and b'xray' in (p / 'comm').read_bytes()
+                    and f'/run/hn-lab/xray{tid}.json'.encode() in (p / 'cmdline').read_bytes())
+
+    def internet(on):
+        cmd('nft', 'delete', 'table', 'inet', 'hn_exit', ns=NET, check=False)
+        if not on:
+            cmd('nft', '-f', '-', ns=NET, input=f'table inet hn_exit {{ chain i {{ type filter hook input priority 0; ip saddr {XRAY_EXIT} drop; }}\n}}\n')
+    freeze = lambda tid, on: os.kill(server(tid), signal.SIGCONT if on else signal.SIGSTOP)
+    for name, tid, switch in (('rawFrozen', 3, freeze), ('rawWithoutInternet', 3, lambda _t, on: internet(on)), ('xhttpWithoutInternet', 4, lambda _t, on: internet(on))):
+        b.set(devices=[device(1, 10)], vpn={'tunnels': [{'id': tid, 'enabled': True, 'bond': True}]}, rules=[rule(1, 'vpn', tunnels=[tid])])
+        assert b.until(lambda: c.up == [tid], 40), (name, c.rtt)
+        run = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'python3', '-c', CLIENT, A, ECHO4, '60'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            before = sum(n.carried())
+            b.until(lambda: False, 5)
+            assert c.up == [tid] and run.poll() is None and sum(n.carried()) - before > 300000, ('positive control: a download is running', name)
+            switch(tid, False)
+            start = time.monotonic()
+            assert b.until(lambda: c.up == [], 40), ('a dead tunnel stayed in use', name)
+            out[name] = {'noticedAfterSeconds': round(time.monotonic() - start, 1)}
+        finally:
+            switch(tid, True)
+            run.kill()
+            run.wait()
+        assert b.until(lambda: c.up == [tid], 40), ('the tunnel did not come back', name)
+    return out
 
 
 if __name__ == '__main__':
