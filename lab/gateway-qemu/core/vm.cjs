@@ -22,6 +22,7 @@ function tar(files){
 function payload(mode){
   const xray=fs.readFileSync(path.join(lab,'phase6b/Xray-linux-64.zip'));if(sha(xray)!==XRAY)throw Error('XRAY_HASH_MISMATCH');
   const files=fs.readdirSync(source).filter(f=>/\.(py|sh)$/.test(f)).sort().map(f=>[f,Buffer.from(fs.readFileSync(path.join(source,f),'utf8').replaceAll('\r\n','\n'))]);
+  if(mode==='bonding'||mode.startsWith('bonding '))files.push(['qualify_bonding.py',Buffer.from(fs.readFileSync(path.join(lab,'bonding','qualify_bonding.py'),'utf8').replaceAll('\r\n','\n'))]);
   files.push(['mode',Buffer.from(mode)],['Xray-linux-64.zip',xray]);
   files.push(['SHA256SUMS',Buffer.from(files.map(([n,d])=>`${sha(d)}  ${n}\n`).join(''))]);
   return tar(files);
@@ -48,7 +49,9 @@ async function boot(mode,{persist=false,onLine=()=>{}}={}){
     child.stdout.on('data',d=>{out.write(d);pending+=d.toString('latin1');let i;while((i=pending.indexOf('\n'))>=0){onLine(pending.slice(0,i).trimEnd());pending=pending.slice(i+1);}});
     let err='';child.stderr.on('data',d=>{err+=d;out.write(d);});
     const exit=new Promise(r=>{child.once('error',e=>r({code:-1,err:e.message}));child.once('exit',code=>r({code,err}));}).then(r=>{out.end();release();return r;});
-    const serial=await Promise.race([connected,exit.then(r=>{throw Error('QEMU_EXITED '+r.err);})]);
+    let startupTimer;
+    const serial=await Promise.race([connected,exit.then(r=>{throw Error('QEMU_EXITED '+r.err);}),new Promise(resolve=>{startupTimer=setTimeout(()=>resolve(null),90000);})]).finally(()=>clearTimeout(startupTimer));
+    if(!serial){child.kill();await exit;throw Error('QEMU_SERIAL_TIMEOUT');}
     serial.on('error',()=>{});
     return {child,serial,exit,log};
   }catch(e){listener?.close();if(!child)release();throw e;}

@@ -1,8 +1,8 @@
 // LAB_ONLY: pure contract validator for a bonding engine's status output
 // (e.g. a Codex-built engine). No network, no modem access. The contract's
 // job is honesty: load-balancing across WANs is NOT true bonding, and a
-// true-bonding claim is only verified with MPTCP capability, >=2 active
-// members/subflows, and a bonding endpoint. Everything absent is UNKNOWN.
+// aggregate counts alone do not verify true bonding. Until live same-socket
+// path evidence is available, all true-bonding claims remain unverified.
 'use strict';
 
 const UNKNOWN = 'UNKNOWN';
@@ -268,14 +268,13 @@ function validateBondingStatus(input) {
     c.warn('members', 'NO_MEMBERS', 'bonding reports available but lists no members');
   }
 
-  // Classification: the honesty gate. True bonding is verified only with
-  // MPTCP capability + >=2 active members + >=2 subflows + an endpoint.
-  value.verifiedTrueBonding = value.mode === 'true-bonding' &&
-    value.mptcp.capable === true && value.activeMemberCount >= 2 &&
-    (value.subflows ?? 0) >= 2 && value.endpoint !== null;
+  // Counts alone can describe separate connections or configured endpoints.
+  // No live observer currently binds actual subflows to the same MPTCP socket
+  // and demonstrates payload on distinct WANs. Fail closed until one exists.
+  value.verifiedTrueBonding = false;
   if (value.mode === 'true-bonding' && !value.verifiedTrueBonding) {
     c.warn('mode', 'TRUE_BONDING_UNVERIFIED',
-      'true-bonding claimed without MPTCP capability, >=2 active members/subflows and an endpoint; not verified');
+      'true-bonding requires live evidence of one MPTCP connection carrying payload across distinct WANs; not verified');
   }
   value.classification =
     value.availability === 'unavailable' ? 'unavailable'

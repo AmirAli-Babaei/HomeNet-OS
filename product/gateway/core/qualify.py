@@ -685,6 +685,10 @@ def _(b):
 @check('bonding_mptcp')
 def _(b):
     c, l, out = b.core, b.lab, {}
+    # This test is also runnable by itself, without the preceding VPN test.
+    if 3 not in c.profiles:
+        c.profile_import(3, 'raw', l.xray(3, 'raw'), [DNS])
+        time.sleep(1)
     tun = {'tunnels': [{'id': 3, 'enabled': True, 'bond': True}]}
     b.set(devices=[device(1, 10)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[3])])
     assert b.until(lambda: c.up == [3], 30)

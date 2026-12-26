@@ -1,0 +1,380 @@
+{
+  "schema": 1,
+  "scope": "isolated-qemu-core-vpn",
+  "timestamp": "2026-12-26T12:57:17.822Z",
+  "expected": [
+    "every_combination_of_links_adds_up",
+    "unequal_links_are_not_worse_than_the_best_one",
+    "jitter_and_loss",
+    "session_survives_cut_and_restore",
+    "session_survives_until_one_link_is_left",
+    "dead_tunnel_is_noticed_during_a_download"
+  ],
+  "exit": 0,
+  "timeout": false,
+  "result": {
+    "passed": 4,
+    "failed": [
+      "every_combination_of_links_adds_up",
+      "unequal_links_are_not_worse_than_the_best_one"
+    ]
+  },
+  "clean": "EMPTY",
+  "parseError": null,
+  "tests": [
+    {
+      "name": "every_combination_of_links_adds_up",
+      "status": "FAIL",
+      "error": "AssertionError: ('below the floor on a guest that was running', 4590.879287632584, 0.0)",
+      "at": [
+        "qualify.py:829 row = {'name': name, 'status': 'PASS', 'evidence': fn(bench)}",
+        "qualify_bonding.py:123 got = n.speeds(max(have) * 1.1, high=sum(have) * 1.05)",
+        "qualify_bonding.py:84 up = rate(lambda: l.iperf(seconds=seconds, down=False), lambda x: x <= low, lambda x: high and x > high)",
+        "qualify.py:69 assert p.share > .15, ('below the floor on a guest that was running', got, round(p.share, 2))"
+      ],
+      "events": [
+        {
+          "at": "2026-12-26T12:52:37+00:00",
+          "event": "PROFILE_IMPORTED",
+          "tunnel": 3
+        },
+        {
+          "at": "2026-12-26T12:52:38+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 1
+        },
+        {
+          "at": "2026-12-26T12:52:39+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T12:52:53+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T12:52:53+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 2
+        }
+      ],
+      "logs": {
+        "/run/hn-core/xray3.log": ":46.434358 from 10.200.0.10:42217 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:46.473141 from 10.200.0.10:50461 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:49.549123 from 10.200.0.10:41795 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:49.567939 from 10.200.0.10:45437 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:53.212262 from 127.0.0.1:49442 accepted udp:198.18.9.53:53\n2026/12/26 12:52:53.320182 from 10.200.0.10:43431 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:53.353566 from 10.200.0.10:41501 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.550775 from 10.200.0.10:40499 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.685563 from 10.200.0.10:46825 accepted tcp:198.18.9.10:5201\n",
+        "/run/hn-lab/xray3.log": ":52:46.467090 from 10.101.1.1:40174 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:46.490267 from 10.101.1.1:40182 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:49.564268 from 10.101.1.1:40186 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:49.583343 from 10.101.1.1:40198 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:53.241393 from tcp:10.101.1.1:39842 accepted udp:198.18.9.53:53\n2026/12/26 12:52:53.346702 from 10.101.1.1:39852 accepted tcp:198.18.9.10:5201\n2026/12/26 12:52:53.391913 from 10.101.1.1:39862 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.679745 from 10.101.1.1:39872 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.709606 from 10.101.1.1:39876 accepted tcp:198.18.9.10:5201\n"
+      },
+      "seconds": 30.2
+    },
+    {
+      "name": "unequal_links_are_not_worse_than_the_best_one",
+      "status": "FAIL",
+      "error": "AssertionError: the server is busy running a test. try again later",
+      "at": [
+        "qualify.py:829 row = {'name': name, 'status': 'PASS', 'evidence': fn(bench)}",
+        "qualify_bonding.py:137 out[name] = {'linksKbit': kbit, **n.speeds(max(kbit) * .8, seconds=8, high=sum(kbit) * 1.05)}",
+        "qualify_bonding.py:82 down = rate(lambda: l.iperf(seconds=seconds), lambda x: x <= low, lambda x: high and x > high)",
+        "qualify.py:65 got = measure()"
+      ],
+      "events": [
+        {
+          "at": "2026-12-26T12:52:39+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T12:52:53+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T12:52:53+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 2
+        },
+        {
+          "at": "2026-12-26T12:53:06+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T12:53:06+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 3
+        }
+      ],
+      "logs": {
+        "/run/hn-core/xray3.log": ":53.353566 from 10.200.0.10:41501 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.550775 from 10.200.0.10:40499 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.685563 from 10.200.0.10:46825 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:06.618734 from 127.0.0.1:43731 accepted udp:198.18.9.53:53\n2026/12/26 12:53:06.820212 from 10.200.0.10:38977 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:06.892302 from 10.200.0.10:37641 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:15.283553 from 10.200.0.10:49427 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:15.716315 from 10.200.0.10:33737 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:24.462490 from 10.200.0.10:51013 accepted tcp:198.18.9.10:5201\n",
+        "/run/hn-lab/xray3.log": ":52:53.391913 from 10.101.1.1:39862 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.679745 from 10.101.1.1:39872 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:00.709606 from 10.101.1.1:39876 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:06.635368 from tcp:10.101.1.1:38112 accepted udp:198.18.9.53:53\n2026/12/26 12:53:06.876967 from 10.101.1.1:38122 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:07.213621 from 10.101.1.1:38124 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:15.704174 from 10.101.1.1:39270 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:15.773014 from 10.101.1.1:39272 accepted tcp:198.18.9.10:5201\n2026/12/26 12:53:24.519277 from 10.101.1.1:52416 accepted tcp:198.18.9.10:5201\n"
+      },
+      "seconds": 18.4
+    },
+    {
+      "name": "jitter_and_loss",
+      "status": "PASS",
+      "evidence": {
+        "jitter": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 16348,
+          "upKbit": 15733,
+          "share": [
+            0.23,
+            0.33,
+            0.44
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 21.07,
+            "longestGapSeconds": 0.24,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 14,
+              "unanswered": 0,
+              "medianMs": 560.46,
+              "maxMs": 816.87
+            },
+            "withoutCpuShare": 0
+          }
+        },
+        "loss1percentOnOneLink": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 14628,
+          "upKbit": 13755,
+          "share": [
+            0.25,
+            0.37,
+            0.38
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 18.19,
+            "longestGapSeconds": 0.96,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 13,
+              "unanswered": 2,
+              "medianMs": 534.59,
+              "maxMs": 916.16
+            },
+            "withoutCpuShare": 0
+          }
+        },
+        "loss1percentOnAll": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 13975,
+          "upKbit": 14689,
+          "share": [
+            0.26,
+            0.33,
+            0.41
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 17.22,
+            "longestGapSeconds": 0.18,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 16,
+              "unanswered": 2,
+              "medianMs": 220.7,
+              "maxMs": 845.54
+            },
+            "withoutCpuShare": 0
+          }
+        }
+      },
+      "seconds": 91.2
+    },
+    {
+      "name": "session_survives_cut_and_restore",
+      "status": "PASS",
+      "evidence": {
+        "linksKbit": [
+          2000,
+          3000,
+          4000
+        ],
+        "link3": {
+          "intact": true,
+          "megabytes": 27.93,
+          "longestGapSeconds": 1.13,
+          "gapAtSecond": 6.9,
+          "kbitPerSecond": [
+            6161,
+            5934,
+            10280,
+            8112,
+            8767,
+            7779,
+            8838,
+            0,
+            4285,
+            5208,
+            4417,
+            4548,
+            4482,
+            4684,
+            4679,
+            4351,
+            5077,
+            4553,
+            4613,
+            5606,
+            6393,
+            10220,
+            7910,
+            6988,
+            10351,
+            8374,
+            8178,
+            7845,
+            8238,
+            8969,
+            8374,
+            8571,
+            8304,
+            2390
+          ],
+          "tunnelJudgedDead": 0,
+          "probes": {
+            "sent": 33,
+            "unanswered": 6,
+            "medianMs": 615.55,
+            "maxMs": 785.42
+          },
+          "withoutCpuShare": 0
+        },
+        "link3MegabytesAfterItsReturn": 5.07
+      },
+      "seconds": 35.9
+    },
+    {
+      "name": "session_survives_until_one_link_is_left",
+      "status": "PASS",
+      "evidence": {
+        "linksKbit": [
+          2000,
+          3000,
+          4000
+        ],
+        "uplinkBefore": 1,
+        "stream": {
+          "intact": true,
+          "megabytes": 27.34,
+          "longestGapSeconds": 1.87,
+          "gapAtSecond": 13.6,
+          "kbitPerSecond": [
+            3126,
+            10154,
+            8964,
+            9297,
+            7255,
+            1714,
+            3822,
+            7053,
+            2773,
+            655,
+            7916,
+            5536,
+            7321,
+            3559,
+            0,
+            2571,
+            3030,
+            4417,
+            1124,
+            3756,
+            3690,
+            3761,
+            3559,
+            3822,
+            3761,
+            8964,
+            10814,
+            7184,
+            10487,
+            8041,
+            9004,
+            8192,
+            9241,
+            7602,
+            8520,
+            9175,
+            7864,
+            1034
+          ],
+          "tunnelJudgedDead": 0,
+          "probes": {
+            "sent": 37,
+            "unanswered": 10,
+            "medianMs": 527.63,
+            "maxMs": 861.16
+          },
+          "withoutCpuShare": 0
+        }
+      },
+      "seconds": 39.1
+    },
+    {
+      "name": "dead_tunnel_is_noticed_during_a_download",
+      "status": "PASS",
+      "evidence": {
+        "rawFrozen": {
+          "noticedAfterSeconds": 14.5
+        },
+        "rawWithoutInternet": {
+          "noticedAfterSeconds": 9.9
+        },
+        "xhttpWithoutInternet": {
+          "noticedAfterSeconds": 15.8
+        }
+      },
+      "seconds": 64.3
+    }
+  ],
+  "rawLog": "D:\\HomeNet OS\\worktrees\\hn-n1\\lab\\gateway-qemu\\core\\logs\\bonding-1798289527262-b7ec.log"
+}

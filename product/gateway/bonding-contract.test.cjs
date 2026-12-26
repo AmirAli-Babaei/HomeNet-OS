@@ -22,14 +22,14 @@ const TRUE_BONDING = {
   lastUpdated: '2026-12-26T00:00:00Z',
 };
 
-test('verified true bonding requires MPTCP + >=2 active members/subflows + endpoint', () => {
+test('configured paths and aggregate subflow counts do not prove one bonded connection', () => {
   const r = validateBondingStatus(TRUE_BONDING);
   assert.equal(r.ok, true, JSON.stringify(r.errors));
-  assert.equal(r.value.verifiedTrueBonding, true);
-  assert.equal(r.value.classification, 'true-bonding');
+  assert.equal(r.value.verifiedTrueBonding, false);
+  assert.equal(r.value.classification, 'unverified-bonding-claim');
   assert.equal(r.value.subflows, 2); // summed from members
   assert.equal(r.value.activeMemberCount, 2);
-  assert.equal(classifyBonding(TRUE_BONDING), 'true-bonding');
+  assert.equal(classifyBonding(TRUE_BONDING), 'unverified-bonding-claim');
 });
 
 test('load-balancing is distinguished and never upgraded to bonding', () => {

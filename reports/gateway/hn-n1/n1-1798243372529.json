@@ -1,0 +1,2364 @@
+{
+  "schema": 1,
+  "scope": "isolated-qemu-namespaces",
+  "timestamp": "2026-12-26T00:02:52.528Z",
+  "exit": 4294967295,
+  "timeout": false,
+  "clean": null,
+  "blocked": null,
+  "parseError": null,
+  "result": null,
+  "comparisons": [
+    {
+      "test": "dual-12",
+      "paths": [
+        1,
+        2
+      ],
+      "baselineMbps": [
+        1.899,
+        2.84
+      ],
+      "aggregateMbps": 4.623,
+      "ratioToBest": 1.628
+    }
+  ],
+  "tests": [
+    {
+      "test": "single-1",
+      "status": "PASS",
+      "timestamp": "2026-12-26T00:02:27.097655+00:00",
+      "kernel": "6.12.117+deb13-amd64",
+      "topology": "two QEMU guest namespaces, three direct veth paths",
+      "paths": [
+        1
+      ],
+      "ratesMbps": [
+        2,
+        3,
+        4
+      ],
+      "fault": null,
+      "events": [],
+      "samples": [
+        {
+          "at": 0.11,
+          "mono": 13.350496,
+          "counters": {
+            "hnn1c1": 176,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 0,
+            "paths": {}
+          }
+        },
+        {
+          "at": 1.24,
+          "mono": 14.4729328,
+          "counters": {
+            "hnn1c1": 246266,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 214873,
+                "rttMs": 112.734,
+                "retransmittedBytes": 52216
+              }
+            }
+          }
+        },
+        {
+          "at": 2.29,
+          "mono": 15.5245308,
+          "counters": {
+            "hnn1c1": 499638,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 360121,
+                "rttMs": 103.682,
+                "retransmittedBytes": 56488
+              }
+            }
+          }
+        },
+        {
+          "at": 3.31,
+          "mono": 16.5459084,
+          "counters": {
+            "hnn1c1": 738182,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 720393,
+                "rttMs": 89.341,
+                "retransmittedBytes": 57912
+              }
+            }
+          }
+        },
+        {
+          "at": 4.32,
+          "mono": 17.5620618,
+          "counters": {
+            "hnn1c1": 977970,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 965321,
+                "rttMs": 90.654,
+                "retransmittedBytes": 57912
+              }
+            }
+          }
+        },
+        {
+          "at": 5.34,
+          "mono": 18.5782975,
+          "counters": {
+            "hnn1c1": 1228458,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 1203129,
+                "rttMs": 118.151,
+                "retransmittedBytes": 57912
+              }
+            }
+          }
+        },
+        {
+          "at": 6.36,
+          "mono": 19.5943952,
+          "counters": {
+            "hnn1c1": 1472804,
+            "hnn1c2": 176,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "1": {
+                "localPort": 48600,
+                "acked": 1439513,
+                "rttMs": 113.165,
+                "retransmittedBytes": 63608
+              }
+            }
+          }
+        }
+      ],
+      "progress": [
+        {
+          "elapsed": 1.0451201,
+          "bytes": 570280,
+          "cookie": "0100000000000000"
+        },
+        {
+          "elapsed": 2.0509947000000004,
+          "bytes": 710160,
+          "cookie": "0100000000000000"
+        },
+        {
+          "elapsed": 3.0973714,
+          "bytes": 1086760,
+          "cookie": "0100000000000000"
+        },
+        {
+          "elapsed": 4.120831599999999,
+          "bytes": 1323480,
+          "cookie": "0100000000000000"
+        }
+      ],
+      "received": [
+        {
+          "at": 13.5257794,
+          "bytes": 10760
+        },
+        {
+          "at": 14.0294593,
+          "bytes": 133704
+        },
+        {
+          "at": 14.5700913,
+          "bytes": 260440
+        },
+        {
+          "at": 15.1511662,
+          "bytes": 360120
+        },
+        {
+          "at": 15.6598031,
+          "bytes": 444168
+        },
+        {
+          "at": 16.1742678,
+          "bytes": 637800
+        },
+        {
+          "at": 16.7192939,
+          "bytes": 765960
+        },
+        {
+          "at": 17.2643756,
+          "bytes": 894120
+        },
+        {
+          "at": 17.809565,
+          "bytes": 1022280
+        },
+        {
+          "at": 18.3483701,
+          "bytes": 1149016
+        },
+        {
+          "at": 18.8518025,
+          "bytes": 1267208
+        },
+        {
+          "at": 19.3788177,
+          "bytes": 1391096
+        }
+      ],
+      "recovery": null,
+      "connection": {
+        "identity": [
+          [
+            "10.253.1.1",
+            48600
+          ],
+          [
+            "10.253.1.2",
+            49001
+          ]
+        ],
+        "cookie": "0100000000000000",
+        "isMptcp": 1
+      },
+      "result": {
+        "bytes": 1538680,
+        "sha256": "72241f9369e1a5c108589cd16c956a6fabad1be53d47ad917da35f79ae390990",
+        "remote": {
+          "bytes": 1538680,
+          "sha256": "72241f9369e1a5c108589cd16c956a6fabad1be53d47ad917da35f79ae390990",
+          "peer": [
+            "10.253.1.1",
+            48600
+          ]
+        },
+        "seconds": 6.481984700000002,
+        "identity": [
+          [
+            "10.253.1.1",
+            48600
+          ],
+          [
+            "10.253.1.2",
+            49001
+          ]
+        ],
+        "cookie": "0100000000000000"
+      },
+      "txBytes": {
+        "hnn1c1": 1577328,
+        "hnn1c2": 0,
+        "hnn1c3": 0
+      },
+      "maxSubflows": 1,
+      "resources": {
+        "guestCpuBusyPercent": 2.38,
+        "memoryStartKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3711316
+        },
+        "memoryEndKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3717416
+        }
+      },
+      "Mbps": 1.899,
+      "commands": [
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ]
+    },
+    {
+      "test": "single-2",
+      "status": "PASS",
+      "timestamp": "2026-12-26T00:02:33.402495+00:00",
+      "kernel": "6.12.117+deb13-amd64",
+      "topology": "two QEMU guest namespaces, three direct veth paths",
+      "paths": [
+        2
+      ],
+      "ratesMbps": [
+        2,
+        3,
+        4
+      ],
+      "fault": null,
+      "events": [],
+      "samples": [
+        {
+          "at": 0.04,
+          "mono": 20.8007386,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 266,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 0,
+            "paths": {}
+          }
+        },
+        {
+          "at": 1.06,
+          "mono": 21.8204748,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 372926,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "2": {
+                "localPort": 45512,
+                "acked": 362257,
+                "rttMs": 83.979,
+                "retransmittedBytes": 41296
+              }
+            }
+          }
+        },
+        {
+          "at": 2.08,
+          "mono": 22.8399631,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 753714,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "2": {
+                "localPort": 45512,
+                "acked": 721105,
+                "rttMs": 113.92,
+                "retransmittedBytes": 41296
+              }
+            }
+          }
+        },
+        {
+          "at": 3.1,
+          "mono": 23.8601378,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 1136756,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "2": {
+                "localPort": 45512,
+                "acked": 1065713,
+                "rttMs": 98.098,
+                "retransmittedBytes": 41296
+              }
+            }
+          }
+        },
+        {
+          "at": 4.12,
+          "mono": 24.8802063,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 1514954,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "2": {
+                "localPort": 45512,
+                "acked": 1438801,
+                "rttMs": 96.807,
+                "retransmittedBytes": 42720
+              }
+            }
+          }
+        },
+        {
+          "at": 5.13,
+          "mono": 25.8975244,
+          "counters": {
+            "hnn1c1": 1577504,
+            "hnn1c2": 1879266,
+            "hnn1c3": 90
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "2": {
+                "localPort": 45512,
+                "acked": 1796225,
+                "rttMs": 68.149,
+                "retransmittedBytes": 44144
+              }
+            }
+          }
+        }
+      ],
+      "progress": [
+        {
+          "elapsed": 1.0135383000000004,
+          "bytes": 720920,
+          "cookie": "0300000000000000"
+        },
+        {
+          "elapsed": 2.027469,
+          "bytes": 1076000,
+          "cookie": "0300000000000000"
+        },
+        {
+          "elapsed": 3.1903679999999994,
+          "bytes": 1420320,
+          "cookie": "0300000000000000"
+        },
+        {
+          "elapsed": 4.195683899999999,
+          "bytes": 1839960,
+          "cookie": "0300000000000000"
+        }
+      ],
+      "received": [
+        {
+          "at": 20.8511482,
+          "bytes": 10760
+        },
+        {
+          "at": 21.3517513,
+          "bytes": 191376
+        },
+        {
+          "at": 21.852407,
+          "bytes": 367952
+        },
+        {
+          "at": 22.352869,
+          "bytes": 544528
+        },
+        {
+          "at": 22.8541478,
+          "bytes": 721104
+        },
+        {
+          "at": 23.3548369,
+          "bytes": 897680
+        },
+        {
+          "at": 24.041684,
+          "bytes": 1131248
+        },
+        {
+          "at": 24.5418655,
+          "bytes": 1316336
+        },
+        {
+          "at": 25.0425577,
+          "bytes": 1492912
+        },
+        {
+          "at": 25.5432685,
+          "bytes": 1669488
+        }
+      ],
+      "recovery": null,
+      "connection": {
+        "identity": [
+          [
+            "10.253.2.1",
+            45512
+          ],
+          [
+            "10.253.2.2",
+            49001
+          ]
+        ],
+        "cookie": "0300000000000000",
+        "isMptcp": 1
+      },
+      "result": {
+        "bytes": 2130480,
+        "sha256": "e1be654f91c20bc162eb2763bb5b5d068c4ae88a4bf3d796c49e4cf9940689ac",
+        "remote": {
+          "bytes": 2130480,
+          "sha256": "e1be654f91c20bc162eb2763bb5b5d068c4ae88a4bf3d796c49e4cf9940689ac",
+          "peer": [
+            "10.253.2.1",
+            45512
+          ]
+        },
+        "seconds": 6.001335600000001,
+        "identity": [
+          [
+            "10.253.2.1",
+            45512
+          ],
+          [
+            "10.253.2.2",
+            49001
+          ]
+        ],
+        "cookie": "0300000000000000"
+      },
+      "txBytes": {
+        "hnn1c1": 0,
+        "hnn1c2": 2236640,
+        "hnn1c3": 0
+      },
+      "maxSubflows": 1,
+      "resources": {
+        "guestCpuBusyPercent": 1.35,
+        "memoryStartKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3717416
+        },
+        "memoryEndKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3729976
+        }
+      },
+      "Mbps": 2.84,
+      "commands": [
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ]
+    },
+    {
+      "test": "single-3",
+      "status": "PASS",
+      "timestamp": "2026-12-26T00:02:39.702211+00:00",
+      "kernel": "6.12.117+deb13-amd64",
+      "topology": "two QEMU guest namespaces, three direct veth paths",
+      "paths": [
+        3
+      ],
+      "ratesMbps": [
+        2,
+        3,
+        4
+      ],
+      "fault": null,
+      "events": [],
+      "samples": [
+        {
+          "at": 0.04,
+          "mono": 27.1008623,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 180
+          },
+          "sockets": {
+            "subflowsTotal": 0,
+            "paths": {}
+          }
+        },
+        {
+          "at": 1.06,
+          "mono": 28.1205702,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 498690
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "3": {
+                "localPort": 54798,
+                "acked": 481161,
+                "rttMs": 48.997,
+                "retransmittedBytes": 24208
+              }
+            }
+          }
+        },
+        {
+          "at": 2.08,
+          "mono": 29.1399938,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 987410
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "3": {
+                "localPort": 54798,
+                "acked": 959625,
+                "rttMs": 54.972,
+                "retransmittedBytes": 27056
+              }
+            }
+          }
+        },
+        {
+          "at": 3.1,
+          "mono": 30.1594495,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 1460750
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "3": {
+                "localPort": 54798,
+                "acked": 1436665,
+                "rttMs": 54.156,
+                "retransmittedBytes": 27056
+              }
+            }
+          }
+        },
+        {
+          "at": 4.12,
+          "mono": 31.1781156,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 1955450
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "3": {
+                "localPort": 54798,
+                "acked": 1913705,
+                "rttMs": 55.671,
+                "retransmittedBytes": 27056
+              }
+            }
+          }
+        },
+        {
+          "at": 5.13,
+          "mono": 32.1955305,
+          "counters": {
+            "hnn1c1": 1577594,
+            "hnn1c2": 2236906,
+            "hnn1c3": 2460374
+          },
+          "sockets": {
+            "subflowsTotal": 1,
+            "paths": {
+              "3": {
+                "localPort": 54798,
+                "acked": 2396441,
+                "rttMs": 94.003,
+                "retransmittedBytes": 27056
+              }
+            }
+          }
+        }
+      ],
+      "progress": [
+        {
+          "elapsed": 1.0126920999999989,
+          "bytes": 850040,
+          "cookie": "0500000000000000"
+        },
+        {
+          "elapsed": 2.040077499999999,
+          "bytes": 1323480,
+          "cookie": "0500000000000000"
+        },
+        {
+          "elapsed": 3.0542184,
+          "bytes": 1796920,
+          "cookie": "0500000000000000"
+        },
+        {
+          "elapsed": 4.071766100000001,
+          "bytes": 2281120,
+          "cookie": "0500000000000000"
+        }
+      ],
+      "received": [
+        {
+          "at": 27.1438202,
+          "bytes": 10760
+        },
+        {
+          "at": 28.0264742,
+          "bytes": 219144
+        },
+        {
+          "at": 28.5986968,
+          "bytes": 627832
+        },
+        {
+          "at": 29.1076564,
+          "bytes": 938264
+        },
+        {
+          "at": 29.6224979,
+          "bytes": 1180344
+        },
+        {
+          "at": 30.1371879,
+          "bytes": 1422424
+        },
+        {
+          "at": 30.6521229,
+          "bytes": 1664504
+        },
+        {
+          "at": 31.181998,
+          "bytes": 1913704
+        },
+        {
+          "at": 31.6844581,
+          "bytes": 2150088
+        },
+        {
+          "at": 32.1871203,
+          "bytes": 2386472
+        }
+      ],
+      "recovery": null,
+      "connection": {
+        "identity": [
+          [
+            "10.253.3.1",
+            54798
+          ],
+          [
+            "10.253.3.2",
+            49001
+          ]
+        ],
+        "cookie": "0500000000000000",
+        "isMptcp": 1
+      },
+      "result": {
+        "bytes": 2722280,
+        "sha256": "06b6d2c16c8236590a1e6ca527dd51ede89b5dbf46fe5077ac220f404e3d370c",
+        "remote": {
+          "bytes": 2722280,
+          "sha256": "06b6d2c16c8236590a1e6ca527dd51ede89b5dbf46fe5077ac220f404e3d370c",
+          "peer": [
+            "10.253.3.1",
+            54798
+          ]
+        },
+        "seconds": 5.758976599999997,
+        "identity": [
+          [
+            "10.253.3.1",
+            54798
+          ],
+          [
+            "10.253.3.2",
+            49001
+          ]
+        ],
+        "cookie": "0500000000000000"
+      },
+      "txBytes": {
+        "hnn1c1": 0,
+        "hnn1c2": 0,
+        "hnn1c3": 2807290
+      },
+      "maxSubflows": 1,
+      "resources": {
+        "guestCpuBusyPercent": 1.42,
+        "memoryStartKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3729848
+        },
+        "memoryEndKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3733740
+        }
+      },
+      "Mbps": 3.782,
+      "commands": [
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ]
+    },
+    {
+      "test": "dual-12",
+      "status": "PASS",
+      "timestamp": "2026-12-26T00:02:48.106717+00:00",
+      "kernel": "6.12.117+deb13-amd64",
+      "topology": "two QEMU guest namespaces, three direct veth paths",
+      "paths": [
+        1,
+        2
+      ],
+      "ratesMbps": [
+        2,
+        3,
+        4
+      ],
+      "fault": null,
+      "events": [],
+      "samples": [
+        {
+          "at": 0.04,
+          "mono": 33.4116351,
+          "counters": {
+            "hnn1c1": 1577684,
+            "hnn1c2": 2236996,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 0,
+            "paths": {}
+          }
+        },
+        {
+          "at": 1.06,
+          "mono": 34.4325463,
+          "counters": {
+            "hnn1c1": 1827216,
+            "hnn1c2": 2612758,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 240993,
+                "rttMs": 62.815,
+                "retransmittedBytes": 8512
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 362393,
+                "rttMs": 89.499,
+                "retransmittedBytes": 31328
+              }
+            }
+          }
+        },
+        {
+          "at": 2.08,
+          "mono": 35.4523767,
+          "counters": {
+            "hnn1c1": 2076282,
+            "hnn1c2": 2985702,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 485097,
+                "rttMs": 43.769,
+                "retransmittedBytes": 11360
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 721841,
+                "rttMs": 71.259,
+                "retransmittedBytes": 31328
+              }
+            }
+          }
+        },
+        {
+          "at": 3.1,
+          "mono": 36.4747834,
+          "counters": {
+            "hnn1c1": 2323494,
+            "hnn1c2": 3359470,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 722241,
+                "rttMs": 90.524,
+                "retransmittedBytes": 11360
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 1071297,
+                "rttMs": 99.046,
+                "retransmittedBytes": 31328
+              }
+            }
+          }
+        },
+        {
+          "at": 4.12,
+          "mono": 37.4962913,
+          "counters": {
+            "hnn1c1": 2563958,
+            "hnn1c2": 3745894,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 953481,
+                "rttMs": 120.475,
+                "retransmittedBytes": 11360
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 1440665,
+                "rttMs": 91.753,
+                "retransmittedBytes": 35600
+              }
+            }
+          }
+        },
+        {
+          "at": 5.16,
+          "mono": 38.5328,
+          "counters": {
+            "hnn1c1": 2812718,
+            "hnn1c2": 4122190,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 1190065,
+                "rttMs": 123.194,
+                "retransmittedBytes": 11360
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 1801121,
+                "rttMs": 84.291,
+                "retransmittedBytes": 35600
+              }
+            }
+          }
+        },
+        {
+          "at": 6.18,
+          "mono": 39.5535219,
+          "counters": {
+            "hnn1c1": 3052176,
+            "hnn1c2": 4495842,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 1422353,
+                "rttMs": 116.221,
+                "retransmittedBytes": 11360
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 2167593,
+                "rttMs": 70.123,
+                "retransmittedBytes": 39872
+              }
+            }
+          }
+        },
+        {
+          "at": 7.2,
+          "mono": 40.5766754,
+          "counters": {
+            "hnn1c1": 3295960,
+            "hnn1c2": 4869692,
+            "hnn1c3": 2807380
+          },
+          "sockets": {
+            "subflowsTotal": 2,
+            "paths": {
+              "1": {
+                "localPort": 36430,
+                "acked": 1666985,
+                "rttMs": 94.712,
+                "retransmittedBytes": 12784
+              },
+              "2": {
+                "localPort": 44041,
+                "acked": 2532801,
+                "rttMs": 98.222,
+                "retransmittedBytes": 39872
+              }
+            }
+          }
+        }
+      ],
+      "progress": [
+        {
+          "elapsed": 1.0202917000000014,
+          "bytes": 1097520,
+          "cookie": "0120000000000000"
+        },
+        {
+          "elapsed": 2.0427216,
+          "bytes": 1635520,
+          "cookie": "0120000000000000"
+        },
+        {
+          "elapsed": 3.0431877999999983,
+          "bytes": 2238080,
+          "cookie": "0120000000000000"
+        },
+        {
+          "elapsed": 4.082848999999996,
+          "bytes": 2851400,
+          "cookie": "0120000000000000"
+        },
+        {
+          "elapsed": 5.104935099999999,
+          "bytes": 3486240,
+          "cookie": "0120000000000000"
+        },
+        {
+          "elapsed": 6.129244499999999,
+          "bytes": 4131840,
+          "cookie": "0120000000000000"
+        }
+      ],
+      "received": [
+        {
+          "at": 33.4532208,
+          "bytes": 10760
+        },
+        {
+          "at": 33.9574419,
+          "bytes": 283240
+        },
+        {
+          "at": 34.4611387,
+          "bytes": 524368
+        },
+        {
+          "at": 34.9931497,
+          "bytes": 775688
+        },
+        {
+          "at": 35.4957152,
+          "bytes": 1066568
+        },
+        {
+          "at": 35.9965154,
+          "bytes": 1383344
+        },
+        {
+          "at": 36.499454,
+          "bytes": 1704688
+        },
+        {
+          "at": 37.0002126,
+          "bytes": 1955032
+        },
+        {
+          "at": 37.5036662,
+          "bytes": 2275312
+        },
+        {
+          "at": 38.0059643,
+          "bytes": 2583520
+        },
+        {
+          "at": 38.5139038,
+          "bytes": 2899344
+        },
+        {
+          "at": 39.0392631,
+          "bytes": 3271040
+        },
+        {
+          "at": 39.5410473,
+          "bytes": 3552224
+        },
+        {
+          "at": 40.0665011,
+          "bytes": 3801760
+        },
+        {
+          "at": 40.5693174,
+          "bytes": 4161584
+        }
+      ],
+      "recovery": null,
+      "connection": {
+        "identity": [
+          [
+            "10.253.1.1",
+            36430
+          ],
+          [
+            "10.253.1.2",
+            49001
+          ]
+        ],
+        "cookie": "0120000000000000",
+        "isMptcp": 1
+      },
+      "result": {
+        "bytes": 4648320,
+        "sha256": "56a6e345793556f8caced78ca6ba1f24329f6defb822703651d30e7a578b67d8",
+        "remote": {
+          "bytes": 4648320,
+          "sha256": "56a6e345793556f8caced78ca6ba1f24329f6defb822703651d30e7a578b67d8",
+          "peer": [
+            "10.253.1.1",
+            36430
+          ]
+        },
+        "seconds": 8.0432901,
+        "identity": [
+          [
+            "10.253.1.1",
+            36430
+          ],
+          [
+            "10.253.1.2",
+            49001
+          ]
+        ],
+        "cookie": "0120000000000000"
+      },
+      "txBytes": {
+        "hnn1c1": 1869852,
+        "hnn1c2": 2970840,
+        "hnn1c3": 0
+      },
+      "maxSubflows": 2,
+      "resources": {
+        "guestCpuBusyPercent": 1.92,
+        "memoryStartKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3733616
+        },
+        "memoryEndKiB": {
+          "MemTotal": 4015392,
+          "MemAvailable": 3733552
+        }
+      },
+      "Mbps": 4.623,
+      "commands": [
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "down"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ss",
+            "-Mti"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "-j",
+            "-s",
+            "link"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c1",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c2",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "argv": [
+            "ip",
+            "netns",
+            "exec",
+            "hnn1_client",
+            "ip",
+            "link",
+            "set",
+            "hnn1c3",
+            "up"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ]
+    }
+  ],
+  "rawLog": "D:\\HomeNet OS\\worktrees\\hn-n1\\lab\\gateway-qemu\\core\\logs\\n1-1798243314092-2c7c.log"
+}

@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "scope": "isolated-qemu-core-vpn",
+  "timestamp": "2026-12-26T13:10:20.770Z",
+  "expected": [
+    "jitter_and_loss"
+  ],
+  "exit": 0,
+  "guestExit": 0,
+  "powerOff": true,
+  "timeout": false,
+  "result": {
+    "passed": 1,
+    "failed": []
+  },
+  "clean": "EMPTY",
+  "parseError": null,
+  "tests": [
+    {
+      "name": "jitter_and_loss",
+      "status": "PASS",
+      "evidence": {
+        "jitter": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 16113,
+          "upKbit": 16271,
+          "share": [
+            0.23,
+            0.33,
+            0.44
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 20.22,
+            "longestGapSeconds": 0.51,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 13,
+              "unanswered": 0,
+              "medianMs": 638,
+              "maxMs": 742.53
+            },
+            "withoutCpuShare": 0
+          }
+        },
+        "loss1percentOnOneLink": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 15145,
+          "upKbit": 15055,
+          "share": [
+            0.24,
+            0.36,
+            0.4
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 19.14,
+            "longestGapSeconds": 0.34,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 14,
+              "unanswered": 0,
+              "medianMs": 663.32,
+              "maxMs": 784.9
+            },
+            "withoutCpuShare": 0
+          }
+        },
+        "loss1percentOnAll": {
+          "linksKbit": [
+            4000,
+            6000,
+            8000
+          ],
+          "downKbit": 14466,
+          "upKbit": 14165,
+          "share": [
+            0.25,
+            0.35,
+            0.4
+          ],
+          "stream": {
+            "intact": true,
+            "megabytes": 18.28,
+            "longestGapSeconds": 0.21,
+            "tunnelJudgedDead": 0,
+            "probes": {
+              "sent": 16,
+              "unanswered": 1,
+              "medianMs": 205.28,
+              "maxMs": 710.4
+            },
+            "withoutCpuShare": 0
+          }
+        }
+      },
+      "seconds": 105.5
+    }
+  ],
+  "rawLog": "D:\\HomeNet OS\\worktrees\\hn-n1\\lab\\gateway-qemu\\core\\logs\\bonding-1798290494511-485e.log"
+}

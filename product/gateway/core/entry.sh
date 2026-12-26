@@ -6,6 +6,8 @@ python3 -c "import zipfile;zipfile.ZipFile('Xray-linux-64.zip').extract('xray','
 mode=$(cat mode)
 case "$mode" in
   qualify*) python3 -u qualify.py ${mode#qualify} ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
+  n1) python3 -u hn_n1_lab.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
+  bonding*) python3 -u qualify_bonding.py ${mode#bonding} ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   serve) python3 -u hn_service.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   *) echo HN_BAD_MODE ; systemctl --no-block poweroff ;;
 esac
