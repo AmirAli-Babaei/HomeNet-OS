@@ -1,6 +1,8 @@
 """HomeNet gateway core: one transactional controller for routing, VPN, DNS,
 firewall, QoS and accounting inside a single network namespace."""
 import copy
+import ctypes
+import dataclasses
 import datetime
 import json
 import os
@@ -9,6 +11,7 @@ import pwd
 import re
 import signal
 import subprocess
+import sys
 import time
 import uuid
 
@@ -16,8 +19,9 @@ import hn_backend
 import hn_config
 import hn_health
 import hn_render
+import hn_shape
 import hn_vpn
-from hn_platform import LAB
+from hn_platform import LAB, Wan
 
 HERE = Path(__file__).resolve().parent
 RUN = Path('/run/hn-core')
@@ -40,6 +44,32 @@ def cmd(*args, ns=None, input=None, check=True, timeout=15):
     if check and p.returncode:
         raise RuntimeError(f'{" ".join(argv[:8])}: {p.stderr.strip()[:400]}')
     return p.stdout if check else p
+
+
+def boot_id():
+    try:
+        return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    except OSError:
+        return None
+
+
+def clock_synced():
+    """Whether a time service has set the clock since boot: the kernel keeps STA_UNSYNC until then."""
+    try:
+        # struct timex is 208 bytes at most. Zero modes: only read. status follows modes and four longs.
+        buf = ctypes.create_string_buffer(256)
+        if ctypes.CDLL(None, use_errno=True).adjtimex(buf) < 0:
+            return False
+        at = 5 * ctypes.sizeof(ctypes.c_long)
+        return not int.from_bytes(buf.raw[at:at + 4], sys.byteorder) & 0x40
+    except (OSError, AttributeError, TypeError):
+        return False
+
+
+def newest(buckets, n, current):
+    """The last n periods. The current one stays even if a corrected clock made it older than all of them."""
+    keep = {*sorted(buckets)[-n:], current}
+    return {k: buckets[k] for k in sorted(buckets) if k in keep}
 
 
 def atomic(file, data, mode=0o600):
@@ -69,8 +99,31 @@ def stop(process):
             process.wait()
 
 
+def via_route(via):
+    # onlink: otherwise the kernel looks the gateway up through our own rules and finds the blackhole.
+    return ['via', via, 'onlink'] if via else []
+
+
+def own_rule(row, tables):
+    """Is this line of "ip rule show" one of ours? By its shape: the earlier run may have known
+    other addresses and devices than the uplinks have now."""
+    pref, rule = row.split(':', 1)
+    r = [x for x in rule.split() if x != '[detached]']
+    shapes = {'50': ['from', 'all', 'oif'], '70': ['from', 'all', 'fwmark'], '80': ['from', 'all', 'uidrange']}
+    if r[-2:-1] != ['lookup'] or r[-1] not in map(str, tables):
+        return False
+    if pref == '60':
+        return len(r) == 4 and r[0] == 'from' and r[1] != 'all'
+    return pref in shapes and len(r) == 6 and r[:3] == shapes[pref] and '/' not in r[3]
+
+
 class Core:
     SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
+    # A router without a battery wakes up in 1970 or at the time of its last file. No clock may be older than this...
+    CLOCK_FLOOR = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    # ...and after a boot it is only believed once a time service has set it, or after so many seconds without one:
+    # OpenWrt starts with the time of the newest file, which is our last save, however long the power was off.
+    CLOCK_GRACE = 600
 
     def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
         self.p, self.ns, self.state = platform, platform.ns, state
@@ -81,11 +134,18 @@ class Core:
         self.profiles, self.events, self.pending = {}, [], None
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
         self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
+        self.shapers, self.loads, self.reshape, self.cake = {}, {}, set(), False
+        self.least = {}  # the least delay of each uplink; it rises by half in about 1000 rounds, if nothing confirms it
+        self.wan_seen = {}  # uplinks that owe an answer: (bytes received, excuses used)
+        self.unrouted = set()  # routes of uplinks that stopped answering
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
+        self.astray = False  # a move of the gateway's own traffic was cut short
         self.spent = set()
+        self.last_time, self.last_period, self.clock_ok, self.same_boot, self.resolvers = None, None, True, False, list(platform.dns)
         self.load()
+        self.trust_clock()
 
     # -- persistence ------------------------------------------------------
     def load(self):
@@ -97,6 +157,13 @@ class Core:
             s = json.loads(file.read_text())
             self.config = hn_config.validate(s['config'], self.p, self.profiles)
             self.revision, self.history, self.days, self.months = s['revision'], s['history'], s['days'], s['months']
+            if 'savedAt' in s:
+                self.last_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
+                self.same_boot = s.get('boot') is not None and s['boot'] == boot_id()
+                self.config = self.follow_resolvers(self.config, s.get('resolvers'), self.p.dns)
+                self.history = [{**h, 'config': self.follow_resolvers(h['config'], s.get('resolvers'), self.p.dns)} for h in self.history]
+            else:  # written before these existed
+                self.last_period = max(self.days, default=None)
             return
         legacy = self.state / 'operational.json'
         if legacy.exists():
@@ -109,7 +176,11 @@ class Core:
         # While a change awaits confirmation the disk keeps the previous one,
         # so a crash or power cut also ends in the known-good configuration.
         config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
+        saved = self.last_time or self.clock()
         atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
+                                         'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period,
+                                         'boot': boot_id() if self.clock_ok else None,  # a time nobody confirmed proves nothing to the next start
+                                         'resolvers': self.resolvers,
                                          'days': self.days, 'months': self.months})
         self.dirty, self.saved_at = 0, time.monotonic()
 
@@ -120,7 +191,23 @@ class Core:
     def local(self):
         return self.clock() + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
 
+    def trust_clock(self):
+        """A wrong clock must not hand out a fresh quota or open a schedule. Until it can be true, usage counts
+        for the last known day, and devices with a schedule stay closed."""
+        now = self.clock()
+        ok = now >= self.CLOCK_FLOOR and (self.last_time is None or self.same_boot and now >= self.last_time or clock_synced()
+                                          or time.monotonic() - self.started >= self.CLOCK_GRACE)
+        if ok:
+            self.last_period = self.local().date().isoformat()
+            self.last_time = None  # from here on a correction by NTP, in either direction, is believed
+        if ok != self.clock_ok:
+            self.clock_ok = ok
+            self.event('CLOCK_SET' if ok else 'CLOCK_NOT_SET')
+
     def periods(self):
+        if not self.clock_ok:
+            day = self.last_period or self.local().date().isoformat()
+            return day, day[:7], None
         now = self.local()
         return now.date().isoformat(), now.strftime('%Y-%m'), now.hour
 
@@ -142,8 +229,7 @@ class Core:
                 for bucket in (self.days.setdefault(day, {}), self.months.setdefault(month, {})):
                     bucket.setdefault(entity, [0, 0])[direction == 'down'] += count
                 self.dirty += count
-        self.days = dict(sorted(self.days.items())[-62:])
-        self.months = dict(sorted(self.months.items())[-24:])
+        self.days, self.months = newest(self.days, 62, day), newest(self.months, 24, month)
 
     # -- static plumbing --------------------------------------------------
     def reclaim(self):
@@ -154,19 +240,19 @@ class Core:
             # Before the links: a redirect to a missing device drops everything on the LAN.
             if any('hnifb' in cmd('tc', 'filter', 'show', 'dev', z.dev, side, check=False).stdout for side in ('ingress', 'egress')):
                 cmd('tc', 'qdisc', 'del', 'dev', z.dev, 'clsact', check=False)
+        for i, w in enumerate(self.p.wans, 1):
+            self.unshape(w.dev, hn_shape.ifb(i))
         tunnels = range(1, 9)
         for dev in ('hnifbd', 'hnifbu', *(f'hnwg{t}' for t in tunnels)):
             cmd('ip', 'link', 'del', dev, check=False)
-        marks = [*range(1, len(self.p.wans) + 1), *(hn_render.VPN + t for t in tunnels)]
-        rules = [(50, 'oif', w.dev, i) for i, w in enumerate(self.p.wans, 1)] + [(50, 'oif', f'hnwg{t}', hn_render.VPN + t) for t in tunnels]
-        rules += [(70, 'fwmark', m, m) for m in marks]
-        rules += [(80, 'uidrange', f'{uid}-{uid}', i) for uid in map(self.uid, ('dnsmasq', 'hnxray')) for i in range(1, len(self.p.wans) + 1)]
+        tables = [100 + m for m in (*range(1, len(self.p.wans) + 1), *(hn_render.VPN + t for t in tunnels))]
         for fam in ('-4', '-6'):
-            own = [(60, 'from', a, i) for i, w in enumerate(self.p.wans, 1) if (a := w.addr4 if fam == '-4' else w.addr6)]
-            for pref, key, value, mark in rules + own:
-                cmd('ip', fam, 'rule', 'del', 'pref', pref, key, value, 'lookup', 100 + mark, check=False)
-            for mark in marks:
-                cmd('ip', fam, 'route', 'flush', 'table', 100 + mark, check=False)
+            for row in cmd('ip', fam, 'rule', 'show', check=False).stdout.splitlines():
+                if own_rule(row, tables):
+                    pref, rule = row.split(':', 1)
+                    cmd('ip', fam, 'rule', 'del', 'pref', pref, *(x for x in rule.split() if x != '[detached]'), check=False)
+            for table in tables:
+                cmd('ip', fam, 'route', 'flush', 'table', table, check=False)
 
     @staticmethod
     def end_orphans():
@@ -212,8 +298,6 @@ class Core:
         # looked up in the tunnel's "local default" table and dropped as a martian.
         cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
             'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
-        for w in self.p.wans:
-            cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=n)
         for z in self.p.zones:
             cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
         if not n:
@@ -221,18 +305,18 @@ class Core:
         for ifb in ('hnifbd', 'hnifbu'):
             cmd('ip', 'link', 'add', ifb, 'type', 'ifb', ns=n)
             cmd('ip', 'link', 'set', ifb, 'up', ns=n)
-        for i, w in enumerate(self.p.wans, 1):
-            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+        self.cake = cmd('tc', 'qdisc', 'add', 'dev', 'hnifbd', 'root', 'cake', ns=n, check=False).returncode == 0
+        cmd('tc', 'qdisc', 'del', 'dev', 'hnifbd', 'root', ns=n, check=False)
+        for i in range(1, len(self.p.wans) + 1):
+            for fam in ('-4', '-6'):
                 table = 100 + i
+                # First, so that a packet of this uplink never falls through to the main table.
+                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
                 for z in self.p.zones:
                     for net in [z.net4] if fam == '-4' else z.nets6:
                         cmd('ip', fam, 'route', 'add', net, 'dev', z.dev, 'table', table, ns=n)
-                if src:
-                    cmd('ip', fam, 'route', 'add', 'default', *(['via', via] if via else []), 'dev', w.dev, 'table', table, ns=n)
-                    cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=n)
-                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
-                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=n)
                 cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', i, 'lookup', table, ns=n)
+            self.attach(i)
         if self.p.mptcp:
             cmd('ip', 'mptcp', 'limits', 'set', 'subflows', 8, 'add_addr_accepted', 8, ns=n)
         self.probe = subprocess.Popen(within(n, 'python3', '-u', HERE / 'hn_probe.py'),
@@ -250,6 +334,97 @@ class Core:
             self.event('TUNNEL_START_FAILED', error=str(e)[:200])
         self.event('SERVICE_READY')
         self.save()
+
+    # -- uplinks ----------------------------------------------------------
+    def attach(self, i):
+        """Point the table of one uplink at it. If the link vanished meanwhile it counts as down, and the others go on."""
+        w, table = self.p.wans[i - 1], 100 + i
+        if not w.present:
+            return
+        try:
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=self.ns)
+            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+                if src:
+                    cmd('ip', fam, 'route', 'add', 'default', *via_route(via), 'dev', w.dev, 'table', table, ns=self.ns)
+                    cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns)
+                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=self.ns)
+        except KERNEL_ERRORS as e:
+            self.detach(i)
+            wans = list(self.p.wans)
+            wans[i - 1] = Wan(f'hn-down{i}', None, None, None, None)
+            self.p = self.dataplane.p = dataclasses.replace(self.p, wans=tuple(wans))
+            self.event('WAN_NOT_ATTACHED', wan=i, error=str(e)[:200])
+
+    def detach(self, i):
+        w, table = self.p.wans[i - 1], 100 + i
+        for fam, src in (('-4', w.addr4), ('-6', w.addr6)):
+            cmd('ip', fam, 'rule', 'del', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=self.ns, check=False)
+            if src:
+                cmd('ip', fam, 'rule', 'del', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns, check=False)
+            cmd('ip', fam, 'route', 'del', 'default', 'dev', w.dev, 'table', table, ns=self.ns, check=False)
+
+    def reroute(self):
+        """The kernel deletes the routes of a link that goes down, and nobody else knows our tables. An
+        uplink that came back with its old address would stay dead: put its routes back until it answers."""
+        for i, w in enumerate(self.p.wans, 1):
+            if w.present and self.rtt[f'w{i}'] is None:
+                self.unrouted |= {(i, '-4', w.addr4, w.via4), (i, '-6', w.addr6, w.via6)}
+        for row in list(self.unrouted):
+            i, fam, src, via = row
+            w = self.p.wans[i - 1]
+            if not src or row[2:] not in ((w.addr4, w.via4), (w.addr6, w.via6)):
+                self.unrouted.discard(row)
+                continue
+            done = cmd('ip', fam, 'route', 'replace', 'default', *via_route(via), 'dev', w.dev, 'table', 100 + i, ns=self.ns, check=False)
+            if done.returncode == 0 and self.rtt[f'w{i}'] is not None:
+                self.unrouted.discard(row)
+
+    @staticmethod
+    def follow_resolvers(config, old, new):
+        """The operator's resolvers may answer only in its own network. Whoever never chose others gets the new ones."""
+        if not old or list(old) == list(new) or config['dns']['upstreams'] != list(old):
+            return config
+        return {**config, 'dns': {**config['dns'], 'upstreams': list(new)}}
+
+    def new_resolvers(self, new):
+        old, self.resolvers = self.resolvers, list(new)
+        config = self.follow_resolvers(self.config, old, new)
+        self.history = [{**h, 'config': self.follow_resolvers(h['config'], old, new)} for h in self.history]
+        if self.pending:
+            self.pending['config'] = self.follow_resolvers(self.pending['config'], old, new)
+        if config is not self.config:
+            # No policy changed, so no connection is cut.
+            self.config = self.active = config
+            self.dns_start(0)
+            self.event('RESOLVERS_CHANGED')
+        self.save()
+
+    def move_wans(self, platform):
+        """Follow new addresses, gateways, device names or resolvers of uplinks. The others keep their connections;
+        a moved one is used again as soon as it has answered a probe."""
+        moved = [i for i, (a, b) in enumerate(zip(self.p.wans, platform.wans), 1) if a != b]
+        if dataclasses.replace(platform, wans=self.p.wans, dns=self.p.dns) != self.p or len(platform.wans) != len(self.p.wans):
+            raise RuntimeError('NOT_ONLY_UPLINKS')  # a mistake of the caller, never of a user
+        if platform.dns != self.p.dns:
+            self.p = self.dataplane.p = dataclasses.replace(self.p, dns=platform.dns)
+            self.new_resolvers(platform.dns)
+        if not moved:
+            return
+        for i in moved:
+            self.wan_health[i - 1] = hn_health.Hysteresis()
+            self.latency.rtt.pop(i, None)
+            self.least.pop(i, None)
+        # First with the old names: nothing new is sent there, and what was pinned to it starts over.
+        self.install(self.config)
+        for i in moved:
+            self.detach(i)
+            self.unshape(self.p.wans[i - 1].dev, hn_shape.ifb(i))
+            self.shapers.pop(i, None)  # with its idea of the old line; tick() makes a new one
+        self.p = self.dataplane.p = platform
+        for i in moved:
+            self.attach(i)
+        self.event('WANS_MOVED', wans=moved)
+        self.install(self.config)
 
     # -- tunnels ----------------------------------------------------------
     def tunnel_start(self, t):
@@ -344,7 +519,9 @@ class Core:
     def dns_start(self, tid=0):
         stop(self.dns.get(tid))
         listen = [z.gw4 for z in self.p.zones] + [g for z in self.p.zones for g in z.gws6] + (['127.0.0.1'] if not tid else [])
-        lines = ['no-resolv', 'no-hosts', 'bind-interfaces', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
+        # bind-dynamic: a LAN prefix that the operator took back must not keep DNS from starting; it waits for the address.
+        # A public name never points into the home: that is DNS rebinding, or a filter's block page.
+        lines = ['no-resolv', 'no-hosts', 'stop-dns-rebind', 'bogus-priv', 'bind-dynamic', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
                  f'pid-file={RUN}/dns{tid}.pid', *(f'listen-address={a}' for a in listen), *(f'address=/{d}/' for d in self.active['dns']['blocked'])]
         if not tid:
             lines += [f'server={u}' for u in self.active['dns']['upstreams']]
@@ -388,16 +565,18 @@ class Core:
 
     def follow(self, uplink):
         """Move the gateway's own traffic and tunnel underlays to the best WAN."""
-        if uplink != self.uplink:
+        if uplink != self.uplink or self.astray:
+            # Until the last rule is in place nobody knows which exist, also not a rollback to the same uplink.
+            self.astray = True
             dead = self.uplink is not None and self.uplink not in self.alive
             for fam in ('-4', '-6'):
                 for uid in map(self.uid, ('dnsmasq', 'hnxray')):
                     rule = ('pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup')
-                    for i in filter(None, (self.uplink, uplink)):
+                    for i in range(1, len(self.p.wans) + 1):
                         cmd('ip', fam, 'rule', 'del', *rule, 100 + i, ns=self.ns, check=False)
                     if uplink:
                         cmd('ip', fam, 'rule', 'add', *rule, 100 + uplink, ns=self.ns)
-            self.uplink = uplink
+            self.uplink, self.astray = uplink, False
             for tid, run in self.tunnels.items():
                 if run['type'] == 'wireguard':
                     self.wireguard(tid)
@@ -413,10 +592,11 @@ class Core:
             for r in rows:
                 if r.split()[0] == self.p.wans[i - 1].addr4:
                     cmd('ip', 'mptcp', 'endpoint', 'del', 'id', r.split()[r.split().index('id') + 1], ns=self.ns, check=False)
+            self.endpoints.discard(i)
         for i in wanted - self.endpoints:
             w = self.p.wans[i - 1]
             cmd('ip', 'mptcp', 'endpoint', 'add', w.addr4, 'dev', w.dev, 'subflow', ns=self.ns)
-        self.endpoints = wanted
+            self.endpoints.add(i)
 
     def shape(self, config):
         self.shaped = None  # nothing is known to be installed if a step below fails
@@ -428,6 +608,71 @@ class Core:
         if lines:
             cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(lines) + '\n')
         self.shaped = lines
+
+    def shape_wan(self, i):
+        """Queues of one uplink. They sit on a device that belongs to netifd, so only ours are removed."""
+        w, row, ifb = self.p.wans[i - 1], hn_shape.wanted(self.config, i), hn_shape.ifb(i)
+        shaper = self.shapers.get(i)
+        if row is None and shaper is None:
+            return
+        if shaper is None or shaper.row != row:
+            shaper = hn_shape.Rates(row) if row else None
+        self.shapers.pop(i, None)  # nothing is known to be installed if a step below fails
+        self.unshape(w.dev, ifb)
+        if not (shaper and w.present):
+            return
+        rates = shaper.now()
+        try:
+            if rates['downKbit']:
+                cmd('ip', 'link', 'add', ifb, 'type', 'ifb', ns=self.ns)
+                cmd('ip', 'link', 'set', ifb, 'up', ns=self.ns)
+            lines = hn_shape.lines(i, w.dev, rates, self.cake)
+            if lines:
+                cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(lines) + '\n')
+        except KERNEL_ERRORS:
+            self.unshape(w.dev, ifb)
+            raise
+        self.shapers[i] = shaper
+
+    def unshape(self, dev, ifb):
+        if f'{hn_shape.HANDLE}:' in cmd('tc', 'qdisc', 'show', 'dev', dev, 'root', ns=self.ns, check=False).stdout:
+            cmd('tc', 'qdisc', 'del', 'dev', dev, 'root', ns=self.ns, check=False)
+        # Before the link: a redirect to a missing device drops everything that arrives.
+        if ifb in cmd('tc', 'filter', 'show', 'dev', dev, 'ingress', ns=self.ns, check=False).stdout:
+            cmd('tc', 'qdisc', 'del', 'dev', dev, 'clsact', ns=self.ns, check=False)
+        cmd('ip', 'link', 'del', ifb, ns=self.ns, check=False)
+
+    def check_queues(self):
+        """A device that was made anew under its old name has lost our queue, and no health check notices."""
+        for i in self.shapers:
+            w = self.p.wans[i - 1]
+            if w.present and any(self.shapers[i].now().values()) and not self.queued(i, w.dev):
+                self.reshape.add(i)
+
+    def queued(self, i, dev):
+        rates = self.shapers[i].now()
+        return (not rates['upKbit'] or f'{hn_shape.HANDLE}:' in cmd('tc', 'qdisc', 'show', 'dev', dev, 'root', ns=self.ns, check=False).stdout) and \
+            (not rates['downKbit'] or hn_shape.ifb(i) in cmd('tc', 'filter', 'show', 'dev', dev, 'ingress', ns=self.ns, check=False).stdout)
+
+    def adapt(self):
+        """Let the rate of a changing line follow its delay, once per round and only while it is busy."""
+        busy = {i: s for i, s in self.shapers.items() if s.auto}
+        if not busy:
+            return
+        links, now = {r['ifname']: r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', ns=self.ns)) if 'stats64' in r}, time.monotonic()
+        for i, s in busy.items():
+            w = self.p.wans[i - 1]
+            if w.dev not in links:
+                continue
+            seen = {'downKbit': links[w.dev]['rx']['bytes'], 'upKbit': links[w.dev]['tx']['bytes']}
+            before, self.loads[i] = self.loads.get(i), (now, seen)
+            if before is None or now <= before[0]:
+                continue
+            load = {k: max(0, v - before[1][k]) * 8 / 1000 / (now - before[0]) for k, v in seen.items()}
+            for k in s.step(self.rtt[f'w{i}'], load, self.least.get(i)):
+                dev = w.dev if k == 'upKbit' else hn_shape.ifb(i)
+                if cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(hn_shape.change(dev, s.now()[k], self.cake)) + '\n', check=False).returncode:
+                    self.reshape.add(i)  # the queue is gone, for example with the device
 
     def activate(self, config):
         """Make the running system match config. Idempotent."""
@@ -466,6 +711,9 @@ class Core:
                     failed = failed or e
         if self.dataplane.tc(config) != getattr(self, 'shaped', None):
             self.shape(config)
+        for i in range(1, len(self.p.wans) + 1):
+            if hn_shape.wanted(config, i) != (self.shapers[i].row if i in self.shapers else None):
+                self.shape_wan(i)
         if failed:
             raise failed
         self.unfinished = False
@@ -610,10 +858,23 @@ class Core:
                 self.event('DNS_RESTARTED', tunnel=tid)
                 self.dns_start(tid)
         self.rtt = self.measure()
+        busy = self.busy_wans()
         for i, h in enumerate(self.wan_health, 1):
-            rtt = self.rtt[f'w{i}']
-            h.update(rtt is not None)
+            rtt, ok = self.rtt[f'w{i}'], h.ok
+            if i not in busy and h.update(rtt is not None) and not ok:
+                self.reshape.add(i)  # its device may have been made anew, without our queue
             self.latency.observe(i, rtt)
+            if rtt is not None:
+                self.least[i] = min(rtt, self.least.get(i, rtt) * 1.0004)
+        self.reroute()
+        for i in list(self.reshape):
+            self.reshape.discard(i)
+            try:
+                if hn_shape.wanted(self.config, i):
+                    self.shape_wan(i)
+            except KERNEL_ERRORS as e:
+                self.event('SHAPING_FAILED', wan=i, error=str(e)[:200])
+        self.adapt()
         # While the uplink itself is failing, a silent tunnel proves nothing about the
         # tunnel: keep its state until the underlay has moved. Its traffic stays
         # encrypted or dropped either way.
@@ -626,6 +887,7 @@ class Core:
                 alive = self.receiving(tid)
             if not h.update(alive) and self.uplink:
                 self.tunnel_unhealthy(tid)
+        self.trust_clock()
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
         if self.unfinished and time.monotonic() >= self.retry_at:
@@ -639,6 +901,26 @@ class Core:
                 self.install(self.config)
         if self.dirty >= self.SAVE_BYTES or self.dirty and time.monotonic() - self.saved_at >= self.SAVE_SECONDS:
             self.save()
+
+    # A full line answers late or not at all. While it still brings data, so many more questions may stay
+    # unanswered before it counts as down: moving everybody to another line because of one download is worse.
+    WAN_EXCUSES = 3
+    BULK = 32 << 10  # more than handshakes and headers bring between two questions
+
+    def busy_wans(self):
+        silent = {i for i, h in enumerate(self.wan_health, 1) if h.ok and self.rtt[f'w{i}'] is None}
+        self.wan_seen = {i: x for i, x in self.wan_seen.items() if i in silent}
+        if not silent:
+            return set()
+        links, busy = {r['ifname']: r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', ns=self.ns)) if 'stats64' in r}, set()
+        for i in silent:
+            got = links.get(self.p.wans[i - 1].dev, {'rx': {'bytes': 0}})['rx']['bytes']
+            before, used = self.wan_seen.get(i, (got, 0))
+            if got - before >= self.BULK and used < self.WAN_EXCUSES:
+                busy.add(i)
+                used += 1
+            self.wan_seen[i] = got, used
+        return busy
 
     def receiving(self, tid):
         """Whether an Xray tunnel delivered bulk data between two unanswered probes. On a full link the
@@ -657,7 +939,7 @@ class Core:
             if f'pid={run["process"].pid},' in line and size:
                 now[tuple(line.split()[2:4])] = int(size[1])
         before, run['received'] = run.get('received'), now
-        return before is not None and any(n - before.get(k, 0) >= 32768 for k, n in now.items())
+        return before is not None and any(n - before.get(k, 0) >= self.BULK for k, n in now.items())
 
     def tunnel_unhealthy(self, tid, now=None):
         run = self.tunnels.get(tid)
@@ -682,11 +964,11 @@ class Core:
         return {'schema': 2, 'source': 'isolated-linux-namespaces', 'status': 'SIMULATED', 'applied': False,
                 'revision': self.revision, 'config': copy.deepcopy(self.config),
                 'pendingSeconds': max(0, round(self.pending['deadline'] - time.monotonic())) if self.pending else None,
-                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'rxBytes': links[w.dev]['rx']['bytes'], 'txBytes': links[w.dev]['tx']['bytes']}
+                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'shapedKbit': self.shapers[i].now() if i in self.shapers else None, 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
                          for i, (w, h) in enumerate(zip(self.p.wans, self.wan_health), 1)],
                 'selected': self.alive, 'uplink': self.uplink,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
-                'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
+                'clockTrusted': self.clock_ok, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
                 'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
                 'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
 
