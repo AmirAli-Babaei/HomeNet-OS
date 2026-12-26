@@ -195,7 +195,7 @@ def address_and_port_change(w):
     """The provider gives the uplink a new address; then the server's port mapping changes. The session goes on."""
     old, new = LAB.wans[0].addr4, LAB.wans[0].addr4.rsplit('.', 1)[0] + '.77'
     nat = lambda text: cmd('nft', '-f', '-', ns=NET, input=text)
-    mapping = lambda port: 'table ip hn_map\ndelete table ip hn_map\ntable ip hn_map { chain p { type nat hook prerouting priority -100; policy accept; tcp dport %d redirect to :46600\n}\nchain f { type filter hook input priority 0; policy accept; tcp dport { 46601, 46602 } ct status dnat accept\n tcp dport 46600 ct original proto-dst != %d drop\n}\n}\n' % (port, port)
+    mapping = lambda port: 'table ip hn_map\ndelete table ip hn_map\ntable ip hn_map { chain p { type nat hook prerouting priority -100; policy accept; tcp dport %d dnat to %s:46600\n}\nchain f { type filter hook input priority 0; policy accept; tcp dport { 46601, 46602 } ct status dnat accept\n tcp dport 46600 ct original proto-dst != %d drop\n}\n}\n' % (port, ECHO4, port)
     nat(mapping(46601))
     try:
         w.dial(servers=((ECHO4, 46601), (ECHO4, 46602)))
@@ -330,7 +330,7 @@ def ip_packets_through_the_stream(w):
     w.lab.outage(1, False)
     assert out['udpWhileThePathDies']['answered'] >= .9 * 240, out
     time.sleep(3)
-    r = json.loads(cmd('iperf3', '-c', '10.77.0.1', '-B', '10.77.0.2', '-p', 5301, '-t', 12, '-O', 3, '-R', '-J', ns=GW))
+    r = json.loads(cmd('iperf3', '-c', '10.77.0.1', '-B', '10.77.0.2', '-p', 5301, '-t', 12, '-O', 3, '-R', '-J', ns=GW, timeout=60))
     out['tcpInsideKbit'] = round(r['end']['sum_received']['bits_per_second'] / 1000)
     assert out['tcpInsideKbit'] > 1000, out
     stop(tun)
