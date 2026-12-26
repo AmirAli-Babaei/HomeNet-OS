@@ -589,7 +589,8 @@ def heard(ears, port):
 def _(b):
     c, l = b.core, b.lab
     for i in (1, 2):
-        c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+        if i not in c.profiles:  # an earlier check may have made the first one
+            c.profile_import(i, f'wg{i}', l.wireguard(i), [])
     tun = {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}, {'id': 2, 'enabled': True, 'bond': False}]}
     cfg = dict(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[1, 2])])
     c_ = b.set(**cfg)
