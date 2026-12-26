@@ -7,6 +7,7 @@ mode=$(cat mode)
 case "$mode" in
   qualify*) python3 -u qualify.py ${mode#qualify} ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   n1) python3 -u hn_n1_lab.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
+  observer) python3 -u hn_mptcp_observer_probe.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   bonding*) python3 -u qualify_bonding.py ${mode#bonding} ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   serve) python3 -u hn_service.py ; echo HN_EXIT $? ; sync ; systemctl --no-block poweroff ;;
   *) echo HN_BAD_MODE ; systemctl --no-block poweroff ;;

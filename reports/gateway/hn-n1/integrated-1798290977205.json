@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "scope": "isolated-qemu-core-vpn",
+  "timestamp": "2026-12-26T13:16:17.205Z",
+  "expected": [
+    "every_combination_of_links_adds_up",
+    "unequal_links_are_not_worse_than_the_best_one"
+  ],
+  "exit": 0,
+  "guestExit": 0,
+  "powerOff": true,
+  "timeout": false,
+  "result": {
+    "passed": 0,
+    "failed": [
+      "every_combination_of_links_adds_up",
+      "unequal_links_are_not_worse_than_the_best_one"
+    ]
+  },
+  "clean": "EMPTY",
+  "parseError": null,
+  "tests": [
+    {
+      "name": "every_combination_of_links_adds_up",
+      "status": "FAIL",
+      "error": "AssertionError: ('below the floor on a guest that was running', 7093.894253292284, 0.0)",
+      "at": [
+        "qualify.py:1217 row = {'name': name, 'status': 'PASS', 'evidence': fn(bench)}",
+        "qualify_bonding.py:124 got = n.speeds(max(have) * 1.1, high=sum(have) * 1.05)",
+        "qualify_bonding.py:84 up = rate(lambda: l.iperf(seconds=seconds, down=False), lambda x: x <= low, lambda x: high and x > high)",
+        "qualify.py:70 assert p.share > .15, ('below the floor on a guest that was running', got, round(p.share, 2))"
+      ],
+      "events": [
+        {
+          "at": "2026-12-26T13:15:25+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T13:15:37+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T13:15:37+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 2
+        },
+        {
+          "at": "2026-12-26T13:15:53+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T13:15:53+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 3
+        }
+      ],
+      "logs": {
+        "/run/hn-core/xray3.log": ":37.317715 from 10.200.0.10:56171 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:37.334061 from 10.200.0.10:57395 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:43.579246 from 10.200.0.10:38087 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:45.651726 from 10.200.0.10:35051 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.292291 from 127.0.0.1:38845 accepted udp:198.18.9.53:53\n2026/12/26 13:15:53.851685 from 10.200.0.10:43087 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.871889 from 10.200.0.10:54615 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:00.587278 from 10.200.0.10:41599 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:01.064664 from 10.200.0.10:39319 accepted tcp:198.18.9.10:5201\n",
+        "/run/hn-lab/xray3.log": ":15:37.331713 from 10.101.1.1:60746 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:37.348077 from 10.101.1.1:60756 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:45.647951 from 10.101.1.1:60770 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:45.666377 from 10.101.1.1:60774 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.309523 from tcp:10.101.1.1:41640 accepted udp:198.18.9.53:53\n2026/12/26 13:15:53.867649 from 10.101.1.1:41656 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.887618 from 10.101.1.1:41662 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:00.894766 from 10.101.1.1:59582 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:01.360885 from 10.101.1.1:59594 accepted tcp:198.18.9.10:5201\n"
+      },
+      "seconds": 44.7
+    },
+    {
+      "name": "unequal_links_are_not_worse_than_the_best_one",
+      "status": "FAIL",
+      "error": "AssertionError: ('below the floor on a guest that was running', 5078.9847660406695, 0.0)",
+      "at": [
+        "qualify.py:1217 row = {'name': name, 'status': 'PASS', 'evidence': fn(bench)}",
+        "qualify_bonding.py:138 out[name] = {'linksKbit': kbit, **n.speeds(max(kbit) * .8, seconds=8, high=sum(kbit) * 1.05)}",
+        "qualify_bonding.py:82 down = rate(lambda: l.iperf(seconds=seconds), lambda x: x <= low, lambda x: high and x > high)",
+        "qualify.py:70 assert p.share > .15, ('below the floor on a guest that was running', got, round(p.share, 2))"
+      ],
+      "events": [
+        {
+          "at": "2026-12-26T13:15:37+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 2
+        },
+        {
+          "at": "2026-12-26T13:15:53+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T13:15:53+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 3
+        },
+        {
+          "at": "2026-12-26T13:16:07+00:00",
+          "event": "PATHS",
+          "wans": [
+            1,
+            2,
+            3
+          ],
+          "tunnels": [
+            3
+          ]
+        },
+        {
+          "at": "2026-12-26T13:16:07+00:00",
+          "event": "CONFIG_COMMITTED",
+          "revision": 4
+        }
+      ],
+      "logs": {
+        "/run/hn-core/xray3.log": "3:15:45.651726 from 10.200.0.10:35051 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.292291 from 127.0.0.1:38845 accepted udp:198.18.9.53:53\n2026/12/26 13:15:53.851685 from 10.200.0.10:43087 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.871889 from 10.200.0.10:54615 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:00.587278 from 10.200.0.10:41599 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:01.064664 from 10.200.0.10:39319 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:07.033506 from 127.0.0.1:39335 accepted udp:198.18.9.53:53\n2026/12/26 13:16:07.095396 from 10.200.0.10:46479 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:07.158674 from 10.200.0.10:39903 accepted tcp:198.18.9.10:5201\n",
+        "/run/hn-lab/xray3.log": "5:45.666377 from 10.101.1.1:60774 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.309523 from tcp:10.101.1.1:41640 accepted udp:198.18.9.53:53\n2026/12/26 13:15:53.867649 from 10.101.1.1:41656 accepted tcp:198.18.9.10:5201\n2026/12/26 13:15:53.887618 from 10.101.1.1:41662 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:00.894766 from 10.101.1.1:59582 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:01.360885 from 10.101.1.1:59594 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:07.037630 from tcp:10.101.1.1:54344 accepted udp:198.18.9.53:53\n2026/12/26 13:16:07.142107 from 10.101.1.1:54360 accepted tcp:198.18.9.10:5201\n2026/12/26 13:16:07.206830 from 10.101.1.1:54366 accepted tcp:198.18.9.10:5201\n"
+      },
+      "seconds": 8.4
+    }
+  ],
+  "rawLog": "D:\\HomeNet OS\\worktrees\\hn-n1\\lab\\gateway-qemu\\core\\logs\\bonding-1798290909290-c8b7.log"
+}

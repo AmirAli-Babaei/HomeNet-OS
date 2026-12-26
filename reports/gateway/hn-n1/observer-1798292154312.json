@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "timestamp": "2026-12-26T13:35:54.312Z",
+  "scope": "isolated-qemu-loopback-and-namespaces",
+  "exit": 0,
+  "guestExit": 0,
+  "powerOff": true,
+  "timeout": false,
+  "cleanup": "EMPTY",
+  "parseError": null,
+  "result": {
+    "status": "PASS",
+    "mptcp": {
+      "status": "UNVERIFIED",
+      "mptcp": true,
+      "subflowCount": 1,
+      "paths": [
+        {
+          "wanId": "loopback"
+        }
+      ],
+      "reason": "NO_PER_PATH_PAYLOAD_PROOF"
+    },
+    "tcpFallback": {
+      "status": "UNVERIFIED",
+      "mptcp": false,
+      "subflowCount": null,
+      "paths": [],
+      "reason": "TCP_FALLBACK"
+    },
+    "multi": {
+      "payloadBytes": 9156760,
+      "observation": {
+        "status": "UNVERIFIED",
+        "mptcp": true,
+        "subflowCount": 3,
+        "paths": [
+          {
+            "wanId": "wan1"
+          },
+          {
+            "wanId": "wan2"
+          },
+          {
+            "wanId": "wan3"
+          }
+        ],
+        "reason": "NO_PER_PATH_PAYLOAD_PROOF"
+      }
+    }
+  }
+}
