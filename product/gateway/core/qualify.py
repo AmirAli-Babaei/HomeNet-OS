@@ -417,11 +417,17 @@ def _(b):
         while ping.poll() is None:
             c.tick()
             time.sleep(.5)
-        ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate(timeout=30)[0])
-        assert 'sum_received' in r.get('end', {}), r.get('error')
+        # A line that counts as down comes back only while the core runs. A download that never ends counts as nothing.
+        end = time.monotonic() + 30
+        while run.poll() is None and time.monotonic() < end:
+            c.tick()
+            time.sleep(.5)
+        run.kill()
+        ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate()[0] or '{}')
+        r = r.get('end', {}).get('sum_received', {}).get('bits_per_second', 0)
         lost, stuck = sum(x >= 3000 for x in ms), sum(x for x in ms if x > 300) / (sum(ms) + 50 * len(ms))
         ms = [x for x in ms if x < 3000] or [3000]
-        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000), 'stuck': round(stuck, 2)}
+        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r / 1000), 'stuck': round(stuck, 2)}
     real = c.cake
     try:
         line(6)
