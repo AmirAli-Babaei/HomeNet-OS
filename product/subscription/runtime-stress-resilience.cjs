@@ -103,6 +103,8 @@ function registerStressResilienceTests(test) {
 
     // Concurrent refreshSubscription + startTunnel on vpn-runtime-host -> 409 OPERATION_IN_PROGRESS
     let releaseFetch;
+    let markFetchStarted;
+    const fetchStarted = new Promise((r) => { markFetchStarted = r; });
     const stack = createRealVpnStack({
       validateConfig: () => ({ ok: true }),
       spawnProcess: async () => ({ pid: 9001, async stop() {} }),
@@ -113,9 +115,13 @@ function registerStressResilienceTests(test) {
     const host = createVpnRuntimeHost({
       bridge: stack.gateway,
       runtime: stack.processRuntime,
-      fetcher: () => new Promise((res) => { releaseFetch = () => res(NODE_B); }),
+      fetcher: () => new Promise((res) => {
+        markFetchStarted();
+        releaseFetch = () => res(NODE_B);
+      }),
     });
     const refP = host.dispatch('refreshSubscription', { sourceId: 'main' }, { role: 'admin' });
+    await fetchStarted;
     const startDuringRef = await host.dispatch('startTunnel', { tunnelId: 't-conc', config: { valid: true } }, { role: 'admin' });
     assert.equal(startDuringRef.http, 409);
     assert.equal(startDuringRef.body.code, 'OPERATION_IN_PROGRESS');
