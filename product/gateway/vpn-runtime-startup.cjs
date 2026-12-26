@@ -138,12 +138,33 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
   // (501 FETCHER_REQUIRED / UNKNOWN_TUNNEL) inside real mode.
   const prerequisites = typeof stack.checkPrerequisites === 'function'
     ? stack.checkPrerequisites() : null;
-  if (prerequisites && prerequisites.missing.some((m) => m.startsWith('binary:'))) {
+  // AGY #153 checkPrerequisites() returns {issues:[...],budgetEnforced}
+  // (no `missing` array): reading prerequisites.missing.some() would
+  // throw on the real stack. Accept both shapes; only a total binary
+  // absence (NO_VPN_BINARY_AVAILABLE) or a legacy per-tunnel
+  // 'binary:' entry means UNAVAILABLE — one engine missing while the
+  // other is usable stays per-op honest inside real mode.
+  const prereqMissing = Array.isArray(prerequisites?.missing) ? prerequisites.missing : [];
+  const prereqIssues = Array.isArray(prerequisites?.issues) ? prerequisites.issues : [];
+  if (prerequisites && (prereqMissing.some((m) => String(m).startsWith('binary:'))
+    || prereqIssues.includes('NO_VPN_BINARY_AVAILABLE'))) {
     return {
       mode: 'unavailable', requestedMode: mode, reason: 'BINARY_MISSING',
       prerequisites, options: { vpnGateway: null }, stack,
       stop: async () => { if (typeof stack.stopAll === 'function') await stack.stopAll(); },
     };
+  }
+  // AGY lifecycle alignment: the factory creates the refresh
+  // scheduler but does not start it; without this it is dead
+  // (refresh.running stays false) while shutdown stopAll() stops
+  // it. Start only in real mode after prerequisites pass (no-op/
+  // false when no fetcher/sources); stop() below stops scheduler +
+  // shared + dedicated via stack.stopAll().
+  if (typeof stack.startScheduler === 'function') {
+    try { stack.startScheduler(); } catch (e) {
+      try { Promise.resolve(stack.stopAll?.()).catch(() => {}); } catch {}
+      throw e;
+    }
   }
   let stopPromise = null;
   return {

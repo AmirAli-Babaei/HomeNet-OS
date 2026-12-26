@@ -15,7 +15,7 @@ const labStart = require('./lab-start.cjs');
 const TOKENS = { admin: 'admin-token-123', operator: 'operator-token-123', viewer: 'viewer-token-123' };
 
 function fakeStack({ fetcher = true } = {}) {
-  const calls = { dispatch: [], fetch: [], stopAll: 0 };
+  const calls = { dispatch: [], fetch: [], stopAll: 0, startScheduler: 0 };
   const gateway = {
     contractVersion: '1.0.0',
     async dispatch(op, input) {
@@ -42,6 +42,7 @@ function fakeStack({ fetcher = true } = {}) {
     gateway,
     processRuntime,
     fetcher: fetcher ? { fetchText: async (id) => { calls.fetch.push(id); return { text: 'vless://fake', headers: {} }; } } : null,
+    startScheduler: () => { calls.startScheduler++; return true; },
     stopAll: async () => { calls.stopAll++; },
   };
   return { stack, calls };
@@ -131,6 +132,7 @@ test('real: ONE injected stack serves dispatch/overview; RBAC 401/403; stop idem
   });
   assert.equal(vpn.mode, 'real');
   assert.equal(created, 1, 'exactly one stack: no parallel runtime/fetcher');
+  assert.equal(calls.startScheduler, 1, 'AGY refresh scheduler started at startup (stopAll stops it)');
   assert.equal(stackOpts.xrayBin, '/opt/xray');
   assert.deepEqual(Object.keys(stackOpts.sources), ['main']);
   assert.equal(stackOpts.tunnels[0].localPort, 10881);
@@ -174,11 +176,24 @@ test('real: ONE injected stack serves dispatch/overview; RBAC 401/403; stop idem
 });
 
 test('real without sources: fetcher null stays honest 501 seam', () => {
-  const { stack } = fakeStack({ fetcher: false });
+  const { stack, calls } = fakeStack({ fetcher: false });
+  // AGY #153 checkPrerequisites shape: {issues,budgetEnforced}, no
+  // `missing` — must not throw, and one missing engine is not total.
+  stack.checkPrerequisites = () => ({ status: 'UNAVAILABLE', issues: ['XRAY_BINARY_MISSING', 'FETCHER_UNCONFIGURED'], budgetEnforced: false });
   const vpn = resolveVpnRuntimeOptions({
     env: { HOMENET_VPN_RUNTIME: 'real' }, createStack: () => stack,
   });
+  assert.equal(vpn.mode, 'real');
+  assert.equal(vpn.prerequisites.budgetEnforced, false);
+  assert.equal(calls.startScheduler, 1);
   assert.equal(vpn.options.vpnFetcher, null);
+  const dead = fakeStack().stack;
+  dead.checkPrerequisites = () => ({ status: 'UNAVAILABLE', issues: ['NO_VPN_BINARY_AVAILABLE'], budgetEnforced: true });
+  const off = resolveVpnRuntimeOptions({
+    env: { HOMENET_VPN_RUNTIME: 'real' }, createStack: () => dead,
+  });
+  assert.equal(off.mode, 'unavailable'); assert.equal(off.reason, 'BINARY_MISSING');
+  assert.deepEqual(off.options, { vpnGateway: null });
 });
 
 test('explicit DI wins over env flag: no stack created beside caller seams', () => {
