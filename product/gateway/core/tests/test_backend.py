@@ -378,8 +378,13 @@ class Controller(unittest.TestCase):
                 self.core.close()
                 self.boot, self.synced, self.wall = f'boot{later}', False, good + datetime.timedelta(seconds=later)
                 self.core = self.start()
+                for _ in range(2):  # a crash or a new LAN prefix starts the core again before NTP answers
+                    self.assertFalse(self.core.clock_ok)
+                    self.assertTrue(xt_drop(self.k, 'd1'))
+                    self.core.dirty = 1
+                    self.core.close()
+                    self.core = self.start()
                 self.assertFalse(self.core.clock_ok)
-                self.assertTrue(xt_drop(self.k, 'd1'))
                 self.synced = True
                 self.core.tick()
                 self.assertTrue(self.core.clock_ok)
@@ -409,11 +414,14 @@ class Controller(unittest.TestCase):
                 self.k.log.clear()
                 self.core.move_wans(dataclasses.replace(self.core.p, dns=new))
                 self.assertEqual(self.core.config['dns']['upstreams'], chosen or list(new))
+                kept = [h['config']['dns']['upstreams'] for h in self.core.history]
+                self.assertTrue(kept and all(u in (list(new), chosen) for u in kept), 'going back must not bring the old ones')
                 self.assertFalse([a for a, _t in self.k.log if a[0] == 'conntrack'], 'no connection is cut')
                 self.core.close()
                 newer = dataclasses.replace(self.core.p, dns=('192.0.2.99',))  # changed while the power was off
                 self.core = self.start(newer)
                 self.assertEqual(self.core.config['dns']['upstreams'], chosen or ['192.0.2.99'])
+                self.assertTrue(all(h['config']['dns']['upstreams'] in (['192.0.2.99'], chosen) for h in self.core.history))
 
     def test_saved_time_in_the_future_does_not_lock_forever(self):
         self.apply()

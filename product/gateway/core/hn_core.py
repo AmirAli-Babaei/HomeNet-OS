@@ -159,6 +159,7 @@ class Core:
                 self.last_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
                 self.same_boot = s.get('boot') is not None and s['boot'] == boot_id()
                 self.config = self.follow_resolvers(self.config, s.get('resolvers'), self.p.dns)
+                self.history = [{**h, 'config': self.follow_resolvers(h['config'], s.get('resolvers'), self.p.dns)} for h in self.history]
             else:  # written before these existed
                 self.last_period = max(self.days, default=None)
             return
@@ -175,7 +176,8 @@ class Core:
         config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
         saved = self.last_time or self.clock()
         atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
-                                         'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period, 'boot': boot_id(),
+                                         'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period,
+                                         'boot': boot_id() if self.clock_ok else None,  # a time nobody confirmed proves nothing to the next start
                                          'resolvers': self.resolvers,
                                          'days': self.days, 'months': self.months})
         self.dirty, self.saved_at = 0, time.monotonic()
@@ -385,6 +387,7 @@ class Core:
     def new_resolvers(self, new):
         old, self.resolvers = self.resolvers, list(new)
         config = self.follow_resolvers(self.config, old, new)
+        self.history = [{**h, 'config': self.follow_resolvers(h['config'], old, new)} for h in self.history]
         if self.pending:
             self.pending['config'] = self.follow_resolvers(self.pending['config'], old, new)
         if config is not self.config:
