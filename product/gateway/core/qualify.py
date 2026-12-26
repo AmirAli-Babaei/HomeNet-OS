@@ -436,14 +436,17 @@ def _(b):
                 # Only a throughput below the floor is taken again, and only if the guest was paused (see rate).
                 row['cake' if kind else 'htbFqCodel'] = rate(lambda: load(down), lambda x: x['kbit'] <= .6 * 5100, lambda x: x['kbit'] > 5100 * 1.05)
         # A mobile link: the capacity falls to a third while the rate was set for all of it.
-        b.set(wan=only)
-        c.cake = real
-        b.set(wan=shape(downMinKbit=1000))
-        line(2)
-        out['afterTheLineShrank'] = {'adaptive': load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
+        a = out['afterTheLineShrank'] = {}
+        for kind in {real, False}:
+            line(6)
+            b.set(wan=only)
+            c.cake = kind
+            b.set(wan=shape(downMinKbit=1000))
+            line(2)
+            a['adaptiveCake' if kind else 'adaptiveHtb'] = {**load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
         b.set(wan=shape())
         # Long enough for the flows to fill the queue again after the losses of their start.
-        out['afterTheLineShrank']['fixed'] = load(True, 18, 6)
+        a['fixed'] = load(True, 18, 6)
     finally:
         c.cake = real
         l.netem(1)
@@ -455,11 +458,10 @@ def _(b):
         assert bad['medianMs'] > 150, ('control: the line has a long queue', out, bad)
         assert all(r['medianMs'] < bad['medianMs'] / 3 and r['p95Ms'] < bad['p95Ms'] / 2 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
-    a = out['afterTheLineShrank']
     # With the fixed rate the queue grows until pings are lost, the line counts as down and its flows are cut. What
     # stays the same is the share of the time in which somebody waits more than 300 ms, lost pings included.
     assert a['fixed']['stuck'] > .3, ('control: a fixed rate leaves a long queue', out)
-    assert a['adaptive']['medianMs'] < 100 and a['adaptive']['stuck'] < .1 and a['adaptive']['lost'] == 0 and a['adaptive']['kbit'] > 1000, out
+    assert all(r['medianMs'] < 100 and r['stuck'] < .1 and r['lost'] == 0 and r['kbit'] > 1000 for k, r in a.items() if k != 'fixed'), out
     return out
 
 
