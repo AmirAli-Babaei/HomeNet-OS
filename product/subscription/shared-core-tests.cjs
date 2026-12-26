@@ -155,6 +155,101 @@ function registerSharedCoreTests(test) {
     assert.ok(!serialized.includes('MYSECRET'));
     assert.ok(!serialized.includes('hidden.example.com'));
   });
+
+  test('lifecycle integration: createRealVpnStack wires Shared/Dedicated/Hybrid, LKG crash handler, concurrency lock, applyPolicyToCore honesty, and full stopAll', async () => {
+    const { createRealVpnStack } = require('./runtime-factory.cjs');
+    let spawnCount = 0;
+    let onExitCallbacks = [];
+    let releaseSlowSpawn = null;
+    let failSecondSpawn = false;
+    let outboundHealthy = false;
+    let failValidation = false;
+
+    const stack = createRealVpnStack({
+      confirmedRamMb: 628,
+      sources: { lab: 'https://sub.example.com/list?token=TOPSECRET' },
+      fetcher: { fetchText: async () => ({ text: NODE_A, headers: { etag: '"e1"' } }) },
+      validateConfig: () => (failValidation ? { ok: false, error: 'config-invalid' } : { ok: true }),
+      spawnProcess: async (_cfg, ctx) => {
+        spawnCount++;
+        const mySpawn = spawnCount;
+        if (releaseSlowSpawn) await releaseSlowSpawn;
+        if (failSecondSpawn && mySpawn === 2) throw new Error('spawn-boom');
+        const h = { pid: 7000 + mySpawn, async stop() {} };
+        onExitCallbacks.push({ coreId: ctx.id, pid: h.pid, fire: () => ctx.onExit(1, 'SIGKILL') });
+        return h;
+      },
+      checkConnectivityFactory: () => async () => ({ ok: true }),
+      checkOutboundHealth: async () => ({ ok: outboundHealthy, latencyMs: 3.1 }),
+      tunnels: [{ id: 'ded-1', engine: 'xray', localPort: 10951 }],
+    });
+
+    // Check prerequisite metadata surfaces budget + scheduler
+    const pre = stack.checkPrerequisites();
+    assert.equal(pre.schedulerConfigured, true);
+    assert.equal(pre.budgetProfile, 'performance');
+    assert.equal(pre.hardwareEvidenceLabel, 'INFERRED');
+
+    // Start dedicated tunnel + shared core -> hybrid architecture in getRuntimeTelemetry!
+    assert.equal((await stack.runtimeManager.get('ded-1').start({ valid: true })).ok, true);
+    assert.equal(stack.sharedCoreManager.registerSharedCore({ coreId: 'sh-1', engine: 'xray' }).ok, true);
+    assert.equal(stack.sharedCoreManager.addOutbound('sh-1', { profileId: 'p1', tag: 'out-1', localPort: 10952, outbound: { protocol: 'freedom' }, active: true }).ok, true);
+
+    // Concurrent applySharedCore rejected with OPERATION_IN_PROGRESS
+    let finishSlow;
+    releaseSlowSpawn = new Promise((r) => { finishSlow = r; });
+    const firstApply = stack.sharedCoreManager.applySharedCore('sh-1');
+    await new Promise((r) => setTimeout(r, 10));
+    const concurrentApply = await stack.sharedCoreManager.applySharedCore('sh-1');
+    assert.equal(concurrentApply.ok, false);
+    assert.equal(concurrentApply.error, 'OPERATION_IN_PROGRESS');
+    finishSlow();
+    releaseSlowSpawn = null;
+    assert.equal((await firstApply).ok, true);
+
+    // Hybrid telemetry via bridge
+    const tel = await stack.gateway.dispatch('getRuntimeTelemetry', {}, { role: 'viewer' });
+    assert.equal(tel.ok, true);
+    assert.equal(tel.data.runtime.architecture, 'hybrid');
+    assert.equal(tel.data.runtime.activeCores, 2);
+    assert.equal(tel.data.runtime.activeOutbounds, 2);
+    assert.ok(!JSON.stringify(tel).includes('TOPSECRET'));
+
+    // Failed validation on applyPolicyToCore NEVER sets VERIFIED
+    failValidation = true;
+    const badPol = await stack.sharedCoreManager.applyPolicyToCore('sh-1');
+    assert.equal(badPol.ok, false);
+    assert.equal(badPol.applied.status, 'FAILED');
+    assert.equal(badPol.verified.status, 'UNVERIFIED');
+    failValidation = false;
+
+    // Healthy reload -> APPLIED + VERIFIED only when outbound probe passes
+    outboundHealthy = true;
+    const okPol = await stack.sharedCoreManager.applyPolicyToCore('sh-1');
+    assert.equal(okPol.applied.status, 'APPLIED');
+    assert.equal(okPol.verified.status, 'VERIFIED');
+
+    // Crash handler on recovered LKG core catches future crash and marks outbounds UNREACHABLE
+    spawnCount = 1;
+    failSecondSpawn = true;
+    const lkgRec = await stack.sharedCoreManager.applySharedCore('sh-1');
+    assert.equal(lkgRec.ok, false);
+    assert.equal(lkgRec.recoveredLkg, true);
+    const lkgExit = onExitCallbacks[onExitCallbacks.length - 1];
+    lkgExit.fire();
+    assert.equal(stack.sharedCoreManager.sharedCores.get('sh-1').state, 'FAILED');
+    assert.equal(stack.sharedCoreManager.telemetry().outbounds.find((o) => o.tag === 'out-1').healthState, 'UNREACHABLE');
+
+    // Scheduler start/export/restore/stopAll lifecycle (zero secrets)
+    assert.equal(stack.startScheduler(60_000), true);
+    const snap = stack.exportSchedulerState();
+    assert.ok(!JSON.stringify(snap).includes('TOPSECRET'));
+    assert.equal(stack.restoreSchedulerState(snap).ok, true);
+    const stopped = await stack.stopAll();
+    assert.equal(stopped.ok, true);
+    assert.equal(stack.refreshScheduler.running, false);
+    assert.equal(stack.runtimeManager.get('ded-1').state, 'STOPPED');
+  });
 }
 
 module.exports = { registerSharedCoreTests };

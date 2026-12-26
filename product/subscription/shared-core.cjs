@@ -128,8 +128,24 @@ class SharedCoreManager {
     this.validateConfig = validateConfig;
     this.spawnProcess = spawnProcess;
     this.checkOutboundHealthFn = checkOutboundHealth;
-    this.sharedCores = new Map(); // coreId -> { coreId, engine, port, handle, pid, state, activeConfig, lkgConfig, outbounds: Map<tag, meta>, lastError }
-    this.policyStatus = { computed: 0, applied: 0, verified: 0, lastError: null };
+    this.sharedCores = new Map(); // coreId -> { coreId, engine, port, handle, pid, state, activeConfig, lkgConfig, outbounds: Map<tag, meta>, lastError, applying }
+    this.policyStatus = { computed: 0, applied: 0, verified: 0, lastError: null, lastAppliedState: 'NOT_APPLIED', lastVerifiedState: 'UNVERIFIED' };
+  }
+
+  _bindCrashHandler(core, handle) {
+    return () => {
+      if (core.handle === handle) {
+        core.handle = null;
+        core.pid = null;
+        core.state = 'FAILED';
+        core.lastError = 'shared-core-crash';
+        this.policyStatus.lastError = 'shared-core-crash';
+        this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+        for (const o of core.outbounds.values()) {
+          if (o.active) o.healthState = 'UNREACHABLE';
+        }
+      }
+    };
   }
 
   // Build valid combined Xray or sing-box config with ONLY active/needed outbounds (lazy activation!).
@@ -234,6 +250,7 @@ class SharedCoreManager {
       lkgConfig: null,
       outbounds: new Map(),
       lastError: null,
+      applying: false,
     });
     return { ok: true, coreId };
   }
@@ -273,85 +290,129 @@ class SharedCoreManager {
   async applySharedCore(coreId, { routingRules = null, estimatedProcessRssMb = 35 } = {}) {
     const core = this.sharedCores.get(coreId);
     if (!core) return { ok: false, error: 'UNKNOWN_CORE' };
+    if (core.applying) return { ok: false, error: 'OPERATION_IN_PROGRESS' };
+    core.applying = true;
 
-    const needNewProcess = core.pid === null;
-    if (needNewProcess && this.budgetGuard) {
-      const counts = this._counts();
-      const rss = this.budgetGuard.measurePidsRssMb(this._allPids());
-      const check = this.budgetGuard.canAdmit({
-        kind: 'process',
-        currentProcesses: counts.activeProcesses,
-        currentOutbounds: counts.activeOutbounds,
-        currentRssMb: rss.totalRssMb,
-        estimatedDeltaMb: estimatedProcessRssMb,
-      });
-      if (!check.ok) {
-        core.lastError = check.code;
-        this.policyStatus.lastError = check.code;
-        return { ok: false, error: check.code, budget: check, keptRunning: core.pid !== null };
-      }
-    }
-
-    const built = this.buildSharedConfig(coreId, core.engine, core.defaultPort, [...core.outbounds.values()], { routingRules });
-    if (built.error) return { ok: false, error: built.error };
-
-    // Validate BEFORE stopping/replacing running shared core (safe rollback guarantee!).
-    const val = await Promise.resolve().then(() => this.validateConfig(built));
-    if (!val || val.ok !== true) {
-      const errCode = (val && val.error) || 'config-invalid';
-      core.lastError = errCode;
-      this.policyStatus.lastError = errCode;
-      return { ok: false, error: errCode, keptRunning: core.pid !== null, rolledBack: Boolean(core.lkgConfig) };
-    }
-
-    const prevHandle = core.handle;
-    if (prevHandle) {
-      try { await prevHandle.stop(); } catch {}
-      core.handle = null;
-      core.pid = null;
-    }
-
-    let handle;
     try {
-      handle = await this.spawnProcess(built, {
-        id: coreId,
-        engine: core.engine,
-        onExit: () => {
-          if (core.handle === handle) {
-            core.handle = null;
-            core.pid = null;
-            core.state = 'FAILED';
-            core.lastError = 'shared-core-crash';
-            for (const o of core.outbounds.values()) {
-              if (o.active) o.healthState = 'UNREACHABLE';
-            }
-          }
-        },
-      });
-    } catch (err) {
-      core.lastError = (err && err.code) || 'spawn-failed';
-      core.state = 'FAILED';
-      // Attempt single LKG recovery if a prior config existed.
-      if (core.lkgConfig) {
-        try {
-          const recHandle = await this.spawnProcess(core.lkgConfig, { id: coreId, engine: core.engine, onExit: () => {} });
-          core.handle = recHandle;
-          core.pid = recHandle.pid ?? null;
-          core.state = 'CONNECTED';
-          return { ok: false, error: core.lastError, recoveredLkg: true, pid: core.pid };
-        } catch {}
+      const needNewProcess = core.pid === null;
+      if (needNewProcess && this.budgetGuard) {
+        const counts = this._counts();
+        const rss = this.budgetGuard.measurePidsRssMb(this._allPids());
+        const check = this.budgetGuard.canAdmit({
+          kind: 'process',
+          currentProcesses: counts.activeProcesses,
+          currentOutbounds: counts.activeOutbounds,
+          currentRssMb: rss.totalRssMb,
+          estimatedDeltaMb: estimatedProcessRssMb,
+        });
+        if (!check.ok) {
+          core.lastError = check.code;
+          this.policyStatus.lastError = check.code;
+          this.policyStatus.lastAppliedState = 'FAILED';
+          this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+          return { ok: false, error: check.code, budget: check, keptRunning: core.pid !== null };
+        }
       }
-      return { ok: false, error: core.lastError, recoveredLkg: false };
-    }
 
-    core.handle = handle;
-    core.pid = handle.pid ?? null;
-    core.activeConfig = built;
-    core.lkgConfig = built;
-    core.state = 'CONNECTED';
-    core.lastError = null;
-    this.policyStatus.applied += 1;
-    return { ok: true, coreId, pid: core.pid, activeOutbounds: [...core.outbounds.values()].filter((o) => o.active).length };
+      const built = this.buildSharedConfig(coreId, core.engine, core.defaultPort, [...core.outbounds.values()], { routingRules });
+      if (built.error) {
+        this.policyStatus.lastAppliedState = 'FAILED';
+        this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+        return { ok: false, error: built.error };
+      }
+
+      // Validate BEFORE stopping/replacing running shared core (safe rollback guarantee!).
+      const val = await Promise.resolve().then(() => this.validateConfig(built));
+      if (!val || val.ok !== true) {
+        const errCode = (val && val.error) || 'config-invalid';
+        core.lastError = errCode;
+        this.policyStatus.lastError = errCode;
+        this.policyStatus.lastAppliedState = 'FAILED';
+        this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+        return { ok: false, error: errCode, keptRunning: core.pid !== null, rolledBack: Boolean(core.lkgConfig) };
+      }
+
+      const prevHandle = core.handle;
+      if (prevHandle) {
+        try { await prevHandle.stop(); } catch {}
+        core.handle = null;
+        core.pid = null;
+      }
+
+      let handle;
+      try {
+        const holder = { ref: null };
+        handle = await this.spawnProcess(built, {
+          id: coreId,
+          engine: core.engine,
+          onExit: () => { if (holder.ref) this._bindCrashHandler(core, holder.ref)(); },
+        });
+        holder.ref = handle;
+      } catch (err) {
+        core.lastError = (err && err.code) || 'spawn-failed';
+        core.state = 'FAILED';
+        this.policyStatus.lastError = core.lastError;
+        this.policyStatus.lastAppliedState = 'FAILED';
+        this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+        for (const o of core.outbounds.values()) if (o.active) o.healthState = 'UNREACHABLE';
+        // Attempt single LKG recovery with full crash handler bound.
+        if (core.lkgConfig) {
+          try {
+            const recHolder = { ref: null };
+            const recHandle = await this.spawnProcess(core.lkgConfig, {
+              id: coreId,
+              engine: core.engine,
+              onExit: () => { if (recHolder.ref) this._bindCrashHandler(core, recHolder.ref)(); },
+            });
+            recHolder.ref = recHandle;
+            core.handle = recHandle;
+            core.pid = recHandle.pid ?? null;
+            core.activeConfig = core.lkgConfig;
+            core.state = 'CONNECTED';
+            for (const o of core.outbounds.values()) if (o.active) o.healthState = 'UNKNOWN';
+            return { ok: false, error: core.lastError, recoveredLkg: true, pid: core.pid };
+          } catch {}
+        }
+        return { ok: false, error: core.lastError, recoveredLkg: false };
+      }
+
+      core.handle = handle;
+      core.pid = handle.pid ?? null;
+      core.activeConfig = built;
+      core.lkgConfig = built;
+      core.state = 'CONNECTED';
+      core.lastError = null;
+      for (const o of core.outbounds.values()) if (o.active) o.healthState = 'UNKNOWN';
+      this.policyStatus.applied += 1;
+      this.policyStatus.lastAppliedState = 'APPLIED';
+      this.policyStatus.lastVerifiedState = 'UNVERIFIED';
+      return { ok: true, coreId, pid: core.pid, activeOutbounds: [...core.outbounds.values()].filter((o) => o.active).length };
+    } finally {
+      core.applying = false;
+    }
+  }
+
+  // Apply compiled policy routing and ONLY mark VERIFIED when real outbound health check passes.
+  async applyPolicyToCore(coreId, { routingRules = null, estimatedProcessRssMb = 35 } = {}) {
+    this.policyStatus.computed += 1;
+    const applied = await this.applySharedCore(coreId, { routingRules, estimatedProcessRssMb });
+    if (!applied.ok) {
+      return {
+        ok: false,
+        error: applied.error,
+        recoveredLkg: Boolean(applied.recoveredLkg),
+        applied: { status: 'FAILED' },
+        verified: { status: 'UNVERIFIED', trafficVerified: false },
+      };
+    }
+    const health = await this.checkAllOutboundHealth(coreId);
+    const allOk = Boolean(health.ok && health.results && health.results.length > 0 && health.results.every((r) => r.ok));
+    this.policyStatus.lastVerifiedState = allOk ? 'VERIFIED' : 'UNVERIFIED';
+    return {
+      ok: true,
+      applied: { status: 'APPLIED', pid: applied.pid, activeOutbounds: applied.activeOutbounds },
+      verified: { status: this.policyStatus.lastVerifiedState, trafficVerified: allOk, outbounds: health.results || [] },
+    };
   }
 
   async checkAllOutboundHealth(coreId) {
@@ -375,20 +436,41 @@ class SharedCoreManager {
 
   async stopAll() {
     const tasks = [];
+    const failed = [];
+    let stopped = 0;
     for (const core of this.sharedCores.values()) {
       if (core.handle) {
         const h = core.handle;
         core.handle = null;
         core.pid = null;
         core.state = 'STOPPED';
-        tasks.push(Promise.resolve().then(() => h.stop()));
+        tasks.push(
+          Promise.resolve()
+            .then(() => h.stop())
+            .then(() => { stopped += 1; })
+            .catch(() => { failed.push(core.coreId); }),
+        );
       } else {
         core.state = 'STOPPED';
       }
     }
-    if (this.dedicated) tasks.push(this.dedicated.stopAll());
-    const settled = await Promise.allSettled(tasks);
-    return { ok: settled.every((r) => r.status === 'fulfilled') };
+    let dedicatedRes = { ok: true, stopped: 0, failed: [] };
+    if (this.dedicated) {
+      tasks.push(
+        Promise.resolve()
+          .then(() => this.dedicated.stopAll())
+          .then((res) => { dedicatedRes = res || dedicatedRes; })
+          .catch(() => { dedicatedRes = { ok: false, stopped: 0, failed: ['dedicated'] }; }),
+      );
+    }
+    await Promise.allSettled(tasks);
+    const allFailed = [...failed, ...(Array.isArray(dedicatedRes.failed) ? dedicatedRes.failed : [])];
+    const totalStopped = stopped + (Number.isInteger(dedicatedRes.stopped) ? dedicatedRes.stopped : 0);
+    return {
+      ok: allFailed.length === 0 && dedicatedRes.ok !== false,
+      stopped: totalStopped,
+      failed: allFailed,
+    };
   }
 
   telemetry() {
