@@ -138,15 +138,20 @@ class TunnelRuntime {
 
     this.state = RUNTIME_STATES.CONNECTING;
     let probeOk = false;
+    let startupTimer = null;
     try {
       const check = await Promise.race([
         Promise.resolve().then(() => this.checkConnectivity(handle, config)),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('startup-timeout')), this.policy.startupTimeoutMs)),
+        new Promise((_, reject) => {
+          startupTimer = setTimeout(() => reject(new Error('startup-timeout')), this.policy.startupTimeoutMs);
+        }),
       ]);
       probeOk = Boolean(check && check.ok === true);
     } catch (err) {
       this.lastError = classifyRuntimeError(err);
       probeOk = false;
+    } finally {
+      if (startupTimer !== null) clearTimeout(startupTimer);
     }
 
     if (!probeOk) {

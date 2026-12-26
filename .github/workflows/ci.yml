@@ -48,6 +48,9 @@ jobs:
           else
             echo "product/gateway/core/openwrt/tests/test_openwrt.py not present on this branch; skipping."
           fi
+          if [ -f product/gateway/core/openwrt/tests/test_plan.py ]; then
+            python -B -m unittest product/gateway/core/openwrt/tests/test_plan.py
+          fi
 
       - name: Run device evidence unit tests when present
         run: |
@@ -88,9 +91,28 @@ jobs:
             product/d5h/vnstat-access.test.cjs \
             product/d5h/wan-discovery.test.cjs \
             product/gateway/backup.test.cjs \
+            product/gateway/bonding-contract.test.cjs \
+            product/gateway/config-backup.test.cjs \
+            product/gateway/devices.test.cjs \
+            product/gateway/dns-policy.test.cjs \
+            product/gateway/firewall.test.cjs \
             product/gateway/gateway.test.cjs \
+            product/gateway/lab-start.test.cjs \
+            product/gateway/monitoring.test.cjs \
+            product/gateway/multiwan.test.cjs \
             product/gateway/operational.test.cjs \
+            product/gateway/overview.test.cjs \
+            product/gateway/product.test.cjs \
+            product/gateway/qos.test.cjs \
+            product/gateway/quota.test.cjs \
+            product/gateway/rbac.test.cjs \
+            product/gateway/smoke.test.cjs \
             product/gateway/update-manifest.test.cjs \
+            product/gateway/vpn-adapter.test.cjs \
+            product/gateway/wifi-cellular.test.cjs \
+            product/gateway/core/core-host-backup.test.cjs \
+            product/gateway/core/core-host-n3b.test.cjs \
+            product/gateway/core/core-host-stretch.test.cjs \
             product/quota/allocation.test.cjs \
             product/quota/ledger.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
@@ -98,17 +120,6 @@ jobs:
 
       - name: Run C24 archive verification test
         run: node --test product/quota/verify.test.cjs
-
-      - name: Run gateway core Node.js tests when present
-        run: |
-          if [ -f product/gateway/core/tests/host.test.cjs ]; then
-            node --test \
-              product/gateway/core/tests/host.test.cjs \
-              product/gateway/core/tests/panel-contract.test.cjs \
-              product/gateway/core/tests/panel-i18n.test.cjs
-          else
-            echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
-          fi
 
       - name: Run subscription Node.js test suites when present
         run: |
@@ -130,7 +141,9 @@ jobs:
               product/subscription/hn-n2-lifecycle-manager.test.cjs \
               product/subscription/hn-n2-security-reliability.test.cjs \
               product/subscription/hn-n2b-runtime-groups-policies.test.cjs \
-              product/subscription/hn-n2b-automation-persist-contract.test.cjs
+              product/subscription/hn-n2b-automation-persist-contract.test.cjs \
+              product/subscription/hn-n2-runtime-production.test.cjs \
+              product/subscription/gateway-runtime-bridge.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
@@ -142,6 +155,17 @@ jobs:
           fi
           if [ -f product/subscription/hn-n2b-stress-benchmark.cjs ]; then
             node product/subscription/hn-n2b-stress-benchmark.cjs
+          fi
+
+      - name: Run gateway core Node.js tests when present
+        run: |
+          if [ -f product/gateway/core/tests/host.test.cjs ]; then
+            node --test \
+              product/gateway/core/tests/host.test.cjs \
+              product/gateway/core/tests/panel-contract.test.cjs \
+              product/gateway/core/tests/panel-i18n.test.cjs
+          else
+            echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
 
   nft-syntax-check:
@@ -248,3 +272,12 @@ jobs:
 
       - name: Run local encrypted loopback VPN E2E lab (positive & negative cases)
         run: node product/subscription/core-lab-e2e.cjs
+
+      - name: Run real simultaneous multi-tunnel runtime lab (Xray + sing-box + crash recovery)
+        run: node product/subscription/core-lab-multitunnel-e2e.cjs
+
+      - name: Run P1 real protocol transfers (Hysteria2/TUIC/QUIC/UDP/DNS/XHTTP/gRPC/HTTPUpgrade/IPv6)
+        run: node product/subscription/core-lab-p1-protocols.cjs
+
+      - name: Run P2 kill-switch/FD-leak check and P3 Xray vs sing-box RAM/size comparison
+        run: node product/subscription/core-lab-p2-security.cjs
