@@ -87,7 +87,7 @@ function validatePersistentState(ps){
   if(digest!==ps.sha256&&rawDigest!==ps.sha256)return bad(['PERSISTENT_DIGEST_MISMATCH']);
   return {ok:true,errors:[],state,seq:state.seq,devices:Object.keys(state.devices).length};
 }
-const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
+const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/usability-view.js':['usability-view.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
   'GET /api/status':['status','viewer',[]],

@@ -1,5 +1,5 @@
-:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#17211d;--dim:#5a6862;--line:#d5ddd9;--accent:#0b6b50;--on:#fff;--ok:#0b6b50;--bad:#b3261e;--warn:#fff3d6}
-@media(prefers-color-scheme:dark){:root{--bg:#121816;--card:#1b2320;--ink:#e8eeeb;--dim:#a2b0aa;--line:#35413c;--accent:#5fd0a8;--on:#08261c;--ok:#5fd0a8;--bad:#ff9a90;--warn:#40340f}}
+:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#17211d;--dim:#5a6862;--line:#d5ddd9;--accent:#0b6b50;--on:#fff;--ok:#0b6b50;--bad:#b3261e;--warn:#fff3d6;--degraded:#8a5a00}
+@media(prefers-color-scheme:dark){:root{--bg:#121816;--card:#1b2320;--ink:#e8eeeb;--dim:#a2b0aa;--line:#35413c;--accent:#5fd0a8;--on:#08261c;--ok:#5fd0a8;--bad:#ff9a90;--warn:#40340f;--degraded:#ffcf7a}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Vazirmatn,"Segoe UI",Tahoma,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;padding:.8rem 1.2rem;background:var(--card);border-bottom:1px solid var(--line)}
@@ -28,3 +28,7 @@ footer{flex-wrap:wrap}footer span{flex:1 1 14rem}.tx-preview{border-color:var(--
 pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:.7rem;font-size:.85rem;text-align:left}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media(max-width:640px){main{padding:.7rem .7rem 7rem}footer{justify-content:stretch}footer button{flex:1}}
+
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}.badge.degraded{color:var(--degraded);border-color:var(--degraded);font-weight:700}.badge.unknown{color:var(--dim)}
+.degraded{color:var(--degraded);font-weight:700}.evidence{border:1px solid var(--line);border-radius:99px;padding:0 .6rem;white-space:nowrap}.evidence.ok{color:var(--ok);border-color:var(--ok)}.evidence.bad{color:var(--bad);border-color:var(--bad)}.evidence.degraded{color:var(--degraded);border-color:var(--degraded)}.evidence.unknown,.evidence.dim{color:var(--dim)}
+.freshness{color:var(--dim);font-size:.875rem}.freshness.stale{color:var(--bad);font-weight:700}body[aria-busy=true] button{cursor:progress}body[aria-busy=true] #view button,body[aria-busy=true] #bar button{opacity:.55;pointer-events:none}
