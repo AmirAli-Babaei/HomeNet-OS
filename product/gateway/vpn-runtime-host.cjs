@@ -98,6 +98,13 @@ const REASON_TO_CODE = Object.freeze({
   'empty-or-invalid-kept-last-good': 'REFRESH_FAILED',
   'refresh-already-in-flight': 'OPERATION_IN_PROGRESS',
   'config-invalid': 'CONFIG_INVALID',
+  'port-collision': 'PORT_COLLISION',
+  'binary-missing': 'BINARY_MISSING',
+  'process-crash': 'PROCESS_CRASH',
+  'startup-timeout': 'OPERATION_TIMEOUT',
+  'connectivity-failed': 'CONNECTIVITY_FAILED',
+  'max-restart-rate-exceeded': 'RESTART_RATE_LIMITED',
+  'no-lkg-config': 'NO_LKG_CONFIG',
 });
 
 function faFor(code) {
@@ -168,7 +175,6 @@ function withTimeout(work, ms) {
     timer = setTimeout(() => {
       const e = new Error('OPERATION_TIMEOUT'); e.code = 'OPERATION_TIMEOUT'; reject(e);
     }, ms);
-    if (timer.unref) timer.unref();
   });
   return Promise.race([Promise.resolve().then(work), timeout])
     .finally(() => clearTimeout(timer));
@@ -198,6 +204,7 @@ function createVpnRuntimeHost(options = {}) {
   let runtime = null;
   let fetcher = null;
   let mutationBusy = false;
+  let timedOutMutationPending = false;
   // Last-known-good, secret-scrubbed. Updated ONLY by successful reads /
   // successful refresh; a failed refresh must leave this byte-identical.
   let lastKnownGood = null;
@@ -256,11 +263,30 @@ function createVpnRuntimeHost(options = {}) {
   }
 
   // Raw bridge call (already authorised). Throws on timeout/bridge throw.
-  async function callBridge(op, input, role) {
-    return withTimeout(
-      () => bridge.dispatch(op, input, { role, nowMs: now() }),
-      timeoutMs,
-    );
+  async function callBridge(op, input, role, { onTimeoutHold = false } = {}) {
+    const bridgePromise = Promise.resolve().then(() => bridge.dispatch(op, input, { role, nowMs: now() }));
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const e = new Error('OPERATION_TIMEOUT'); e.code = 'OPERATION_TIMEOUT'; reject(e);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([bridgePromise, timeout]);
+    } catch (err) {
+      if (onTimeoutHold && err && err.code === 'OPERATION_TIMEOUT') {
+        timedOutMutationPending = true;
+        // Keep the mutation lock held until the underlying bridge promise settles
+        // so a second mutation cannot overlap a hidden timed-out operation.
+        bridgePromise.then(() => {}, () => {}).finally(() => {
+          timedOutMutationPending = false;
+          mutationBusy = false;
+        });
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // Snapshot of config/tunnel plane for refresh preservation. Best-effort:
@@ -287,8 +313,16 @@ function createVpnRuntimeHost(options = {}) {
     atMs: s.atMs ?? null,
   } : null);
 
+  function normalizeRole(ctx) {
+    if (!ctx || typeof ctx !== 'object') return null;
+    if (ctx.role === 'admin') return 'admin';
+    if (ctx.role === 'operator' || ctx.role === 'viewer') return 'viewer';
+    return null;
+  }
+
   async function dispatch(op, input = {}, ctx = {}) {
-    const role = ctx && ctx.role === 'admin' ? 'admin' : 'viewer'; // operator -> viewer, as core-host
+    const role = normalizeRole(ctx);
+    if (!role) return fail(401, 'AUTH_REQUIRED', typeof op === 'string' ? op : null);
     const needed = VPN_OPS[op];
     if (!needed) return fail(404, 'UNKNOWN_OPERATION', typeof op === 'string' ? op : null);
     if (needed === 'admin' && role !== 'admin') return fail(403, 'ADMIN_REQUIRED', op);
@@ -319,7 +353,7 @@ function createVpnRuntimeHost(options = {}) {
       }
       let r;
       try {
-        r = await callBridge(op, clean, role);
+        r = await callBridge(op, clean, role, { onTimeoutHold: mutating });
       } catch (e) {
         const code = e && e.code === 'OPERATION_TIMEOUT' ? 'OPERATION_TIMEOUT' : 'RUNTIME_UNAVAILABLE';
         if (op === 'refreshSubscription') return await refreshFailure(op, code, prior, role);
@@ -351,7 +385,7 @@ function createVpnRuntimeHost(options = {}) {
       }
       return { http: body.ok ? 200 : mapError(body.code).http, body };
     } finally {
-      if (mutating) mutationBusy = false;
+      if (mutating && !timedOutMutationPending) mutationBusy = false;
     }
   }
 
@@ -407,14 +441,15 @@ function createVpnRuntimeHost(options = {}) {
     return {
       provenance, registered: Boolean(runtime),
       tunnels: list,
-      anyRunning: list.some((t) => t.state === 'RUNNING'),
+      anyRunning: list.some((t) => t.state === 'RUNNING' || t.state === 'CONNECTED' || t.state === 'DEGRADED'),
       // Explicit non-claims: process state proves neither of these.
       tunnelHealthy: null, trafficVerified: false,
     };
   }
 
   async function overview(ctx = {}) {
-    const role = ctx && ctx.role === 'admin' ? 'admin' : 'viewer';
+    const role = normalizeRole(ctx);
+    if (!role) return fail(401, 'AUTH_REQUIRED', 'overview');
     const reg = registration();
     const supportedOps = Object.entries(VPN_OPS).map(([name, r]) => ({
       op: name, role: r, supported: name !== 'refreshSubscription' || reg.refreshSupported,
