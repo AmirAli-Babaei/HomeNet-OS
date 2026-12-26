@@ -12,11 +12,12 @@ const baseConfig = () => ({
   devices: [{ id: 'd1', name: 'phone' }],
 });
 
-async function harness(t, { failApply = false, applyDelayMs = 0 } = {}) {
+async function harness(t, { failApply = false, applyDelayMs = 0, duringApply = null } = {}) {
   const state = { config: baseConfig(), revision: 7 };
   const request = async (op, input = {}) => {
     if (op === 'status') return { ok: true, result: { config: structuredClone(state.config), revision: state.revision, history: [], wans: [] } };
     if (op === 'apply') {
+      if (duringApply) await duringApply();
       if (applyDelayMs) await new Promise((r) => setTimeout(r, applyDelayMs));
       if (failApply) return { ok: false, error: 'APPLY_FAILED_LAB' };
       if (input.revision !== state.revision) return { ok: false, error: 'REVISION_CONFLICT' };
@@ -203,13 +204,16 @@ test('viewer status is redacted like config-active; empty tokens never authentic
 });
 
 test('all mutations share the lock: revert/confirm/profile-remove cannot race a restore', async (t) => {
-  const h = await harness(t, { applyDelayMs: 150 });
+  // The restore stays inside its apply until every rival was answered, however slow the host is.
+  let entered, release;
+  const inside = new Promise((r) => { entered = r; }), hold = new Promise((r) => { release = r; });
+  t.after(() => release());
+  const h = await harness(t, { duringApply: () => { entered(); return hold; } });
   const exp = await h.call('POST', '/api/backup-export', { body: {} });
   const restore = h.call('POST', '/api/backup-restore', {
     body: { bundle: exp.data.bundle, expectedRevision: 7, confirm: true },
   });
-  // Let the restore enter its apply before racing other mutations.
-  await new Promise((r) => setTimeout(r, 30));
+  await inside;
   for (const [path, body] of [
     ['/api/revert', {}],
     ['/api/confirm', { revision: 7 }],
@@ -220,6 +224,7 @@ test('all mutations share the lock: revert/confirm/profile-remove cannot race a 
     assert.equal(raced.code, 409, path);
     assert.equal(raced.data.error, 'OPERATION_IN_PROGRESS', path);
   }
+  release();
   const done = await restore;
   assert.equal(done.code, 200);
   // Lock released afterwards.

@@ -88,9 +88,28 @@ jobs:
             product/d5h/vnstat-access.test.cjs \
             product/d5h/wan-discovery.test.cjs \
             product/gateway/backup.test.cjs \
+            product/gateway/bonding-contract.test.cjs \
+            product/gateway/config-backup.test.cjs \
+            product/gateway/devices.test.cjs \
+            product/gateway/dns-policy.test.cjs \
+            product/gateway/firewall.test.cjs \
             product/gateway/gateway.test.cjs \
+            product/gateway/lab-start.test.cjs \
+            product/gateway/monitoring.test.cjs \
+            product/gateway/multiwan.test.cjs \
             product/gateway/operational.test.cjs \
+            product/gateway/overview.test.cjs \
+            product/gateway/product.test.cjs \
+            product/gateway/qos.test.cjs \
+            product/gateway/quota.test.cjs \
+            product/gateway/rbac.test.cjs \
+            product/gateway/smoke.test.cjs \
             product/gateway/update-manifest.test.cjs \
+            product/gateway/vpn-adapter.test.cjs \
+            product/gateway/wifi-cellular.test.cjs \
+            product/gateway/core/core-host-backup.test.cjs \
+            product/gateway/core/core-host-n3b.test.cjs \
+            product/gateway/core/core-host-stretch.test.cjs \
             product/quota/allocation.test.cjs \
             product/quota/ledger.test.cjs \
             lab/d5h-4b-4b-20261216T235407Z-probe/snapshot.test.cjs \
