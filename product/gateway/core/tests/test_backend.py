@@ -392,6 +392,33 @@ class Controller(unittest.TestCase):
         self.assertIn(failed, adds())
         self.assertEqual(self.core.endpoints, set(self.core.alive))
 
+    def test_mptcp_endpoint_removed_before_a_failure_comes_back(self):
+        self.apply()
+        self.core.active = {**self.core.active, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': True}]}}
+        kernel, broken = set(), [None]
+
+        def mptcp(argv, _):
+            if argv[2:4] == ['endpoint', 'add']:
+                if argv[4] == broken[0]:
+                    raise RuntimeError('INJECTED')
+                kernel.add(argv[4])
+            elif argv[2:4] == ['endpoint', 'show']:
+                return '\n'.join(f'{a} id {x[0]}' for a in kernel if (x := [i for i, w in enumerate(self.core.p.wans, 1) if w.addr4 == a]))
+            elif argv[2:4] == ['endpoint', 'del']:
+                kernel.discard(self.core.p.wans[int(argv[5]) - 1].addr4)
+        real = self.k.ip
+        with mock.patch.object(self.k, 'ip', lambda argv, text: mptcp(argv, text) if argv[1] == 'mptcp' else real(argv, text), create=True):
+            uplink, (one, two, three) = self.core.uplink, [w.addr4 for w in self.core.p.wans]
+            self.core.alive = [1, 2]
+            self.core.follow(uplink)
+            self.assertEqual(kernel, {one, two})
+            self.core.alive, broken[0] = [2, 3], three
+            with self.assertRaises(RuntimeError):
+                self.core.follow(uplink)
+            self.core.alive, broken[0] = [1, 2], None
+            self.core.follow(uplink)
+            self.assertEqual((kernel, self.core.endpoints), ({one, two}, {1, 2}))
+
     def test_wrong_clock_gives_no_fresh_quota_and_opens_no_schedule(self):
         c = base(vpn={'tunnels': []})
         c['devices'][0].update(dailyBytes=1_000_000, monthlyBytes=9_000_000)

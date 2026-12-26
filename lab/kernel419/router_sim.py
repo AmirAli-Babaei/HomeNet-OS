@@ -348,6 +348,7 @@ def disable_brings_everything_back(s):
     foreign = ('pref', 70, 'fwmark', '0x100/0xf00', 'lookup', 101)
     cmd('ip', 'rule', 'add', *foreign)
     # The core gets no chance to tidy up: hn-guard.sh has to do it alone.
+    (S / 'procd' / 'stop').touch()  # and nobody starts it again
     os.kill(int(PID.read_text()), signal.SIGKILL)
     p = run(SETUP, 'disable')
     assert cmd('ip', 'rule', 'show', 'pref', 70).split()[3:5] == ['fwmark', '0x100/0xf00'], p.stdout

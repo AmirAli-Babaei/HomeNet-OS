@@ -402,7 +402,9 @@ def _(b):
     """One device fills the line; what does another one wait? The operator's queue holds 200 packets."""
     c, l, out = b.core, b.lab, {'cakeInThisKernel': b.core.cake}
     line = lambda mbit: l.netem(1, 'netem', 'delay', '10ms', 'rate', f'{mbit}mbit', 'limit', 200)
-    shape = lambda **kw: {'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 0, 'upMinKbit': 0, **kw}, None, None]}
+    # Only this uplink: a queue this long makes it look dead, and then the pings would take an idle one.
+    only = {'enabled': [True, False, False]}
+    shape = lambda **kw: {**only, 'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 0, 'upMinKbit': 0, **kw}, None, None]}
 
     def load(down, seconds=7, skip=2):
         # The core keeps running meanwhile, as it would.
@@ -424,16 +426,16 @@ def _(b):
     try:
         line(6)
         for name, down in (('download', True), ('upload', False)):
-            b.set()
-            row = out[name] = {'withoutQueue': load(down)}
+            b.set(wan=only)
+            row = out[name] = {'withoutQueue': load(down, 12)}
             for kind in ([True] if real else []) + [False]:
-                b.set()
+                b.set(wan=only)
                 c.cake = kind
                 b.set(wan=shape())
                 assert c.shapers[1].now()['downKbit'] == 5100
                 row['cake' if kind else 'htbFqCodel'] = load(down)
         # A mobile link: the capacity falls to a third while the rate was set for all of it.
-        b.set()
+        b.set(wan=only)
         c.cake = real
         b.set(wan=shape(downMinKbit=1000))
         line(2)
@@ -450,10 +452,10 @@ def _(b):
     for row in (out['download'], out['upload']):
         bad = row.pop('withoutQueue')
         assert bad['medianMs'] > 150, ('control: the line has a long queue', out, bad)
-        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
+        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['p95Ms'] < bad['p95Ms'] / 2 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
     a = out['afterTheLineShrank']
-    assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['kbit'] > 1000, out
+    assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['lost'] < 2 and a['adaptive']['kbit'] > 1000, out
     return out
 
 
@@ -647,9 +649,13 @@ def _(b):
     for first, second in ((3, 4), (4, 3)):
         b.set(devices=[device(1, 10), device(2, 11)], vpn=tun, rules=[rule(1, 'vpn', tunnels=[first, second])])
         assert b.until(lambda: c.up == [3, 4], 20), c.rtt
-        got = {'tcp': l.ask(kind='tcp'), 'udp': l.ask(), 'other': l.ask(B)}
-        assert got == {'tcp': XRAY_EXIT, 'udp': XRAY_EXIT, 'other': W1}, got
-        out[c.profiles[first]['transport']] = got
+        # The first handshake may outlast the client on a slow host. An answer from anywhere but the tunnel never passes.
+        tries = [l.ask(kind='tcp')]
+        while tries[-1] is None and len(tries) < 4:
+            tries.append(l.ask(kind='tcp'))
+        got = {'tcp': tries[-1], 'udp': l.ask(), 'other': l.ask(B)}
+        assert got == {'tcp': XRAY_EXIT, 'udp': XRAY_EXIT, 'other': W1}, (got, tries)
+        out[c.profiles[first]['transport']] = {**got, 'tcpTries': len(tries)}
     l.dnslog.write_text('')
     assert l.lookup('xr.gateway.lab') == ECHO4 and f'xr.gateway.lab from {XRAY_EXIT}' in l.dnslog.read_text()
     before = c.usage('d1', 'day')

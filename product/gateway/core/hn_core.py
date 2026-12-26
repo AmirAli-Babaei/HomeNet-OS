@@ -589,11 +589,11 @@ class Core:
             for r in rows:
                 if r.split()[0] == self.p.wans[i - 1].addr4:
                     cmd('ip', 'mptcp', 'endpoint', 'del', 'id', r.split()[r.split().index('id') + 1], ns=self.ns, check=False)
+            self.endpoints.discard(i)
         for i in wanted - self.endpoints:
             w = self.p.wans[i - 1]
             cmd('ip', 'mptcp', 'endpoint', 'add', w.addr4, 'dev', w.dev, 'subflow', ns=self.ns)
             self.endpoints.add(i)
-        self.endpoints &= wanted
 
     def shape(self, config):
         self.shaped = None  # nothing is known to be installed if a step below fails

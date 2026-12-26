@@ -94,7 +94,7 @@ def main():
                 # A device without any rule or limit works whenever there is a line.
                 # "strict" is meant to drop everything while the first uplink of the order is down.
                 closed = lambda: core.config['devices'][1:2] and core.config['devices'][1]['blocked'] or core.config['wan']['mode'] == 'strict' and core.config['wan']['order'][0] not in core.alive
-                assert b.until(lambda: lab.ask(B) or closed(), 30), ('nobody gets through', name, core.alive, core.config['wan'])
+                assert b.until(lambda: lab.ask(B) is None if closed() else lab.ask(B), 30), ('nobody gets through', name, core.alive, core.config['wan'])
         restore()
         b.set(**first)
         assert b.until(calm, 60), ('did not settle', core.rtt, core.alive, core.up)
