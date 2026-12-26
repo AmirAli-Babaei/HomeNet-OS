@@ -162,3 +162,169 @@ test('backup round-trip: export, mutate, preview, restore returns to exported st
   assert.equal(h.state.config.wifi.ssid, 'HomeNet');
   assert.equal(h.state.config.devices.length, 1);
 });
+
+// --- HN-N3B regression tests ---
+
+test('export/preview/restore responses carry explicit shareable scope, never full recovery', async (t) => {
+  const h = await harness(t);
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  assert.equal(exp.data.recoveryScope, 'configuration-only');
+  assert.equal(exp.data.confidentiality, 'shareable');
+  assert.equal(exp.data.shareable, true);
+  assert.equal(exp.data.fullRecovery, false);
+  assert.equal(exp.data.secretsIncluded, false);
+  assert.equal(exp.data.bundle.recoveryScope, 'configuration-only');
+  assert.equal(exp.data.bundle.fullRecovery, false);
+  const prev = await h.call('POST', '/api/backup-preview', { body: { bundle: exp.data.bundle } });
+  assert.equal(prev.data.recoveryScope, 'configuration-only');
+  assert.equal(prev.data.fullRecovery, false);
+  const ok = await h.call('POST', '/api/backup-restore', {
+    body: { bundle: exp.data.bundle, expectedRevision: 7, confirm: true },
+  });
+  assert.equal(ok.code, 200);
+  assert.equal(ok.data.recoveryScope, 'configuration-only');
+  assert.equal(ok.data.fullRecovery, false);
+  assert.equal(ok.data.secretsPreservedFromActive, true);
+  assert.equal(ok.data.confirmationRequired, true);
+  assert.equal(h.state.config.wifi.password, 'FAKE_SECRET_PW');
+});
+
+test('viewer status is redacted like config-active; empty tokens never authenticate', async (t) => {
+  const h = await harness(t);
+  const v = await h.call('GET', '/api/status', { token: h.tokens.viewer });
+  assert.equal(v.code, 200);
+  assert.ok(!JSON.stringify(v.data).includes('FAKE_SECRET_PW'));
+  const a = await h.call('GET', '/api/status');
+  assert.equal(a.data.config.wifi.password, 'FAKE_SECRET_PW');
+  const { role } = require('./core-host.cjs');
+  assert.equal(role(undefined, { admin: '', viewer: 'viewer-test-token' }), null);
+  assert.equal(role('Bearer ', { admin: '' }), null);
+  assert.equal(role('Bearer x', { admin: 'x' }), null);
+});
+
+test('all mutations share the lock: revert/confirm/profile-remove cannot race a restore', async (t) => {
+  const h = await harness(t, { applyDelayMs: 150 });
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  const restore = h.call('POST', '/api/backup-restore', {
+    body: { bundle: exp.data.bundle, expectedRevision: 7, confirm: true },
+  });
+  // Let the restore enter its apply before racing other mutations.
+  await new Promise((r) => setTimeout(r, 30));
+  for (const [path, body] of [
+    ['/api/revert', {}],
+    ['/api/confirm', { revision: 7 }],
+    ['/api/profile-remove', { id: 1 }],
+    ['/api/config', { config: baseConfig(), revision: 7, confirmSeconds: 60 }],
+  ]) {
+    const raced = await h.call('POST', path, { body });
+    assert.equal(raced.code, 409, path);
+    assert.equal(raced.data.error, 'OPERATION_IN_PROGRESS', path);
+  }
+  const done = await restore;
+  assert.equal(done.code, 200);
+  // Lock released afterwards.
+  const again = await h.call('POST', '/api/backup-export', { body: {} });
+  assert.equal(again.code, 200);
+});
+
+test('pending confirmation blocks export and restore', async (t) => {
+  const h = await harness(t);
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  assert.equal(exp.code, 200);
+  // Dedicated server whose guest reports a pending (unconfirmed) config.
+  const { serve: serve2 } = require('./core-host.cjs');
+  const state = { config: baseConfig(), revision: 7, pending: true, pendingSeconds: 30 };
+  const request = async (op, input = {}) => {
+    if (op === 'status') {
+      return { ok: true, result: { config: structuredClone(state.config), revision: state.revision, pending: state.pending, pendingSeconds: state.pendingSeconds, history: [], wans: [] } };
+    }
+    if (op === 'apply') { state.config = structuredClone(input.config); state.revision += 1; return { ok: true, result: { config: structuredClone(state.config), revision: state.revision } }; }
+    return { ok: false, error: 'UNKNOWN_OP' };
+  };
+  const tokens = { admin: 'admin-test-token', viewer: 'viewer-test-token' };
+  const server = serve2(request, tokens);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const call = async (path, body) => {
+    const r = await fetch(url + path, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokens.admin}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { code: r.status, data: await r.json() };
+  };
+  const blockedExport = await call('/api/backup-export', {});
+  assert.equal(blockedExport.code, 409);
+  assert.equal(blockedExport.data.error, 'CONFIRM_PENDING');
+  const blockedRestore = await call('/api/backup-restore', {
+    bundle: exp.data.bundle, expectedRevision: 7, confirm: true,
+  });
+  assert.equal(blockedRestore.code, 409);
+  assert.equal(blockedRestore.data.error, 'CONFIRM_PENDING');
+  const prev = await call('/api/backup-preview', { bundle: exp.data.bundle });
+  assert.equal(prev.code, 200);
+  assert.ok(prev.data.warnings.includes('CONFIRM_PENDING_ACTIVE'));
+});
+
+test('partial apply failure is not claimed as rolled back; unverified success is reported', async (t) => {
+  const { serve: serve2 } = require('./core-host.cjs');
+  async function scenario(applyImpl) {
+    const state = { config: baseConfig(), revision: 7 };
+    const request = async (op, input = {}) => {
+      if (op === 'status') return { ok: true, result: { config: structuredClone(state.config), revision: state.revision, history: [], wans: [] } };
+      if (op === 'apply') return applyImpl(state, input);
+      return { ok: false, error: 'UNKNOWN_OP' };
+    };
+    const tokens = { admin: 'admin-test-token', viewer: 'viewer-test-token' };
+    const server = serve2(request, tokens);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const call = async (path, body) => {
+      const r = await fetch(url + path, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tokens.admin}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { code: r.status, data: await r.json() };
+    };
+    const exp = await call('/api/backup-export', {});
+    state.config.wifi.ssid = 'Changed';
+    state.revision = 8;
+    return call('/api/backup-restore', { bundle: exp.data.bundle, expectedRevision: 8, confirm: true });
+  }
+  // Guest mutates state, then reports failure: no rollback happened.
+  const partial = await scenario(async (state, input) => {
+    state.config = structuredClone(input.config);
+    state.revision += 1;
+    return { ok: false, error: 'APPLY_PARTIAL_LAB' };
+  });
+  assert.equal(partial.code, 409);
+  assert.equal(partial.data.rolledBack, false);
+  assert.equal(partial.data.currentRevision, 9);
+  // Guest claims success but state never changed to the restored config.
+  const unverified = await scenario(async (state) => ({
+    ok: true, result: { config: structuredClone(state.config), revision: state.revision + 1 },
+  }));
+  assert.equal(unverified.code, 409);
+  assert.equal(unverified.data.error, 'RESTORE_UNVERIFIED');
+  assert.equal(unverified.data.applied, true);
+  assert.equal(unverified.data.rolledBack, false);
+});
+
+test('restore/export input validation: confirmSeconds and target', async (t) => {
+  const h = await harness(t);
+  const exp = await h.call('POST', '/api/backup-export', { body: {} });
+  for (const confirmSeconds of [-1, 1.5, 99999, '60']) {
+    const r = await h.call('POST', '/api/backup-restore', {
+      body: { bundle: exp.data.bundle, expectedRevision: 7, confirm: true, confirmSeconds },
+    });
+    assert.equal(r.code, 400, String(confirmSeconds));
+    assert.equal(r.data.error, 'INVALID_CONFIRM_SECONDS');
+  }
+  const badTarget = await h.call('POST', '/api/backup-export', { body: { target: 'vless://x' } });
+  assert.equal(badTarget.code, 400);
+  assert.equal(badTarget.data.error, 'INVALID_TARGET');
+  assert.equal(h.state.revision, 7);
+});

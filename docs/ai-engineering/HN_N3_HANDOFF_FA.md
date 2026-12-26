@@ -35,3 +35,11 @@
 - `redactSecrets`: ماسک کلیدهای راز + لینک‌های vless/vmess/trojan/ss/hysteria2/tuic + UUID + Bearer در هر جای ساختار.
 - پنل: نمایش LKG، نتیجه سازگاری در پیش‌نمایش، دکمه بسته تشخیصی، همگام‌سازی چندتبی (BroadcastChannel + focus/visibility؛ پیش‌نویس کثیف هرگز بی‌صدا بازنویسی نمی‌شود و پرچم قدیمی می‌خورد).
 - تست: `node --test product/gateway/core/core-host-stretch.test.cjs` (۵ تست)؛ مجموع چهار فایل تست ۳۴ پاس.
+
+## HN-N3B (2026-12-26)
+- بازبینی مستقل: نشت راز در بکاپ/Diff/status بیننده، بکاپ «رمزنگاری‌شده» plaintext، meta دروغین، race بین mutationها، rollback تأییدنشده، توکن خالی — همه اصلاح و تست رگرسیون اضافه شد. بکاپ بدون راز صریحاً shareable/configuration-only و fullRecovery:false است.
+- ماژول‌های جدید: overview, multiwan, bonding-contract, devices, qos, quota, firewall, dns-policy, vpn-adapter, wifi-cellular, monitoring, rbac, lab-start (+ تست هرکدام).
+- API جدید core-host: GET /api/overview|bonding|vpn/overview|monitoring/events|capabilities، POST /api/validate/{multiwan,devices,qos,quota,firewall,dns,wifi} (operator+، هرگز apply نمی‌کند)، نقش operator اضافه شد.
+- پنل: Transaction UX کامل (draft/validate/preview/confirm/apply/verify/rollback/LKG)، UNKNOWN/UNAVAILABLE صادقانه، RTL/aria.
+- تست: `node --test product/gateway/*.test.cjs product/gateway/core/*.test.cjs` → 132 pass / 0 fail. Browser E2E اجرا نشد (PARTIAL). مهمان QEMU در این درخت نیست؛ lab-start --check صادقانه exit 2 می‌دهد.
+- LAB_ONLY؛ merge فقط با تأیید انسانی.

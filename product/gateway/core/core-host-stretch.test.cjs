@@ -77,6 +77,9 @@ test('backup compatibility: good bundle compatible, tampered/old-schema incompat
   const bundle = createAuthoritativeBackup({ config: baseConfig(), revision: 9, createdAt: '2026-12-26T00:00:00.000Z', target: 'lab' });
   const ok = await h.call('POST', '/api/backup-compatibility', { body: { bundle } });
   assert.equal(ok.code, 200); assert.equal(ok.data.compatible, true);
+  assert.equal(ok.data.recoveryScope, 'configuration-only');
+  assert.equal(ok.data.fullRecovery, false);
+  assert.equal(ok.data.shareable, true);
   assert.ok(ok.data.checks.every((c) => c.ok));
   assert.ok(ok.data.warnings.includes('SECRETS_NOT_INCLUDED'));
   const tampered = structuredClone(bundle);
@@ -87,7 +90,13 @@ test('backup compatibility: good bundle compatible, tampered/old-schema incompat
   const viewer = await h.call('POST', '/api/backup-compatibility', { token: h.tokens.viewer, body: { bundle } });
   assert.equal(viewer.code, 403);
   // unit: unsupported config schema is incompatible even with valid digest
-  const old = createAuthoritativeBackup({ config: { schema: 1, wan: {}, devices: [] }, revision: 1, createdAt: '2026-12-26T00:00:00.000Z', target: 'lab' });
+  // (authoritative creation of an invalid config is now refused, so craft
+  // the plain bundle directly)
+  const { createBackup } = require('../backup.cjs');
+  const old = createBackup(
+    { 'config.json': { schema: 1, wan: {}, devices: [] } },
+    { createdAt: '2026-12-26T00:00:00.000Z', target: 'lab' },
+  );
   const rep = checkBackupCompatibility(old, { config: baseConfig(), revision: 9 });
   assert.equal(rep.compatible, false);
   assert.ok(rep.errors.includes('config-schema'));
@@ -113,6 +122,9 @@ test('diagnostics export: redacted, admin only, no fabricated live data', async 
   const d = await h.call('GET', '/api/diagnostics/export');
   assert.equal(d.code, 200);
   assert.equal(d.data.containsSecrets, false);
+  assert.equal(d.data.recoveryScope, 'diagnostics-only');
+  assert.equal(d.data.fullRecovery, false);
+  assert.equal(d.data.shareable, true);
   assert.equal(d.data.revision, 9);
   assert.ok(d.data.digest);
   const text = JSON.stringify(d.data);

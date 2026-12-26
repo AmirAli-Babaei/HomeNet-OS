@@ -13,7 +13,12 @@ const {
   extractBackupConfig,
   previewAuthoritativeBackup,
   mergePreservedSecrets,
+  redactSecrets,
+  checkBackupCompatibility,
+  summarizeConfigHistory,
+  devicePolicySummary,
 } = require('./config-backup.cjs');
+const { canonicalString, sha256Hex } = require('./backup.cjs');
 
 const FAKE_SECRET = 'FAKE_SECRET_MARKER';
 
@@ -116,7 +121,15 @@ test('createAuthoritativeBackup embeds revision and digest, leaks no secret', ()
     configSchema: 2,
     configDigest: configDigest(config),
     source: 'active-configuration',
+    confidentiality: 'shareable',
+    recoveryScope: 'configuration-only',
+    fullRecovery: false,
+    secretsIncluded: false,
   });
+  // A secret-free bundle must never be labelled full recovery.
+  assert.equal(bundle.recoveryScope, 'configuration-only');
+  assert.equal(bundle.confidentiality, 'shareable');
+  assert.equal(bundle.fullRecovery, false);
   assert.equal(bundle.containsSecrets, false);
   assert.ok(!JSON.stringify(bundle).includes(FAKE_SECRET), 'bundle leaked a secret marker');
   assert.deepEqual(extractBackupConfig(bundle), {
@@ -181,10 +194,13 @@ test('previewAuthoritativeBackup rejects a tampered bundle and never throws', ()
   const bundle = createAuthoritativeBackup({ config: validConfig(), revision: 3 });
   const tampered = structuredClone(bundle);
   tampered.files['config.json'].wan.mode = 'latency';
-  assert.deepEqual(
-    previewAuthoritativeBackup(tampered, { config: validConfig(), revision: 3 }),
-    { ok: false, error: 'SHA256_MISMATCH', errors: ['SHA256_MISMATCH'] },
+  const tamperedPreview = previewAuthoritativeBackup(
+    tampered, { config: validConfig(), revision: 3 },
   );
+  assert.equal(tamperedPreview.ok, false);
+  assert.equal(tamperedPreview.error, 'SHA256_MISMATCH');
+  assert.deepEqual(tamperedPreview.errors, ['SHA256_MISMATCH']);
+  assert.equal(tamperedPreview.fullRecovery, false);
   const tamperedMeta = structuredClone(bundle);
   tamperedMeta.meta.configRevision = 99;
   assert.equal(
@@ -200,17 +216,30 @@ test('previewAuthoritativeBackup rejects a tampered bundle and never throws', ()
 });
 
 test('previewAuthoritativeBackup flags unsupported schema and duplicate device ids', () => {
-  const badSchema = createAuthoritativeBackup({
-    config: validConfig({ schema: 3 }), revision: 1,
-  });
+  // Creating an authoritative backup of an invalid config is refused;
+  // preview must still reject such bundles arriving from elsewhere.
+  assert.throws(
+    () => createAuthoritativeBackup({ config: validConfig({ schema: 3 }), revision: 1 }),
+    /INVALID_ACTIVE_CONFIG:UNSUPPORTED_CONFIG_SCHEMA/,
+  );
+  const badSchema = createBackup(
+    { 'config.json': validConfig({ schema: 3 }) }, { target: 'lab' },
+  );
   const schemaPreview = previewAuthoritativeBackup(badSchema, { config: validConfig(), revision: 1 });
   assert.equal(schemaPreview.ok, false);
   assert.ok(schemaPreview.errors.includes('UNSUPPORTED_CONFIG_SCHEMA'));
   assert.equal(schemaPreview.configSchema, 3);
 
-  const dupes = createAuthoritativeBackup({
-    config: validConfig({ devices: [{ id: 'wan1' }, { id: 'wan1' }] }), revision: 1,
-  });
+  assert.throws(
+    () => createAuthoritativeBackup({
+      config: validConfig({ devices: [{ id: 'wan1' }, { id: 'wan1' }] }), revision: 1,
+    }),
+    /INVALID_ACTIVE_CONFIG:DUPLICATE_DEVICE_ID/,
+  );
+  const dupes = createBackup(
+    { 'config.json': validConfig({ devices: [{ id: 'wan1' }, { id: 'wan1' }] }) },
+    { target: 'lab' },
+  );
   const dupePreview = previewAuthoritativeBackup(dupes, { config: validConfig(), revision: 1 });
   assert.equal(dupePreview.ok, false);
   assert.ok(dupePreview.errors.includes('DUPLICATE_DEVICE_ID'));
@@ -281,7 +310,7 @@ test('validateGatewayConfig reports each error code', () => {
   assert.ok(validateGatewayConfig(validConfig({ wan: null })).errors.includes('INVALID_WAN'));
   assert.ok(validateGatewayConfig(validConfig({ wan: { mode: 'bonding' } })).errors
     .includes('INVALID_WAN_MODE'));
-  for (const mode of ['failover', 'weighted', 'latency']) {
+  for (const mode of ['failover', 'weighted', 'latency', 'strict']) {
     assert.equal(validateGatewayConfig(validConfig({ wan: { mode } })).ok, true, mode);
   }
   assert.ok(validateGatewayConfig(validConfig({ devices: {} })).errors
@@ -303,4 +332,193 @@ test('validateGatewayConfig reports each error code', () => {
     validateGatewayConfig(validConfig({ wan: { mode: 'weighted', weights: [0.5, 2] } })).ok,
     true,
   );
+});
+
+// --- HN-N3B regression tests ---
+
+function craftedBundle({ config, meta, files } = {}) {
+  const payload = {
+    schema: 1, target: 'lab', createdAt: '2026-01-01T00:00:00.000Z',
+    encrypted: false, containsSecrets: false, confidentiality: 'shareable',
+    recoveryScope: 'configuration-only', fullRecovery: false,
+    files: files ?? { 'config.json': config }, removedFieldsCount: 0,
+  };
+  if (meta !== undefined) payload.meta = meta;
+  return { ...payload, sha256: sha256Hex(canonicalString(payload)) };
+}
+
+test('preview rejects lying meta, extra files, planted secrets; warns on newer revision', () => {
+  const config = validConfig();
+  delete config.wifi.password;
+  // Valid digest over meta that lies about revision type and digest.
+  const lying = craftedBundle({
+    config,
+    meta: {
+      kind: 'authoritative-config', configRevision: '999',
+      configDigest: 'deadbeef', configSchema: 2,
+    },
+  });
+  const lyingPreview = previewAuthoritativeBackup(lying, { config: validConfig(), revision: 5 });
+  assert.equal(lyingPreview.ok, false);
+  assert.ok(lyingPreview.errors.includes('INVALID_BACKUP_REVISION'));
+  assert.ok(lyingPreview.errors.includes('META_DIGEST_MISMATCH'));
+  assert.equal(lyingPreview.backupRevision, null);
+  const lyingCompat = checkBackupCompatibility(lying, { config: validConfig(), revision: 5 });
+  assert.equal(lyingCompat.compatible, false);
+  assert.ok(lyingCompat.errors.includes('meta-digest'));
+
+  const extra = craftedBundle({
+    config, files: { 'config.json': config, 'evil.json': { x: 1 } },
+  });
+  const extraPreview = previewAuthoritativeBackup(extra, { config: validConfig(), revision: 5 });
+  assert.equal(extraPreview.ok, false);
+  assert.ok(extraPreview.errors.includes('UNEXPECTED_FILES'));
+  assert.equal(checkBackupCompatibility(extra, { revision: 5 }).compatible, false);
+
+  const planted = craftedBundle({
+    config: { ...config, wifi: { ssid: 'Home', password: 'FAKE_PLANTED' } },
+  });
+  const plantedPreview = previewAuthoritativeBackup(planted, { config: validConfig(), revision: 5 });
+  assert.equal(plantedPreview.ok, false);
+  assert.equal(plantedPreview.error, 'SECRETS_IN_PLAIN_BUNDLE');
+
+  const newer = createAuthoritativeBackup({ config: validConfig(), revision: 99 });
+  const newerPreview = previewAuthoritativeBackup(newer, { config: validConfig(), revision: 5 });
+  assert.equal(newerPreview.ok, true);
+  assert.ok(newerPreview.warnings.includes('BACKUP_REVISION_NEWER'));
+  // Scope semantics are explicit on every successful preview.
+  assert.equal(newerPreview.recoveryScope, 'configuration-only');
+  assert.equal(newerPreview.confidentiality, 'shareable');
+  assert.equal(newerPreview.shareable, true);
+  assert.equal(newerPreview.fullRecovery, false);
+  assert.equal(newerPreview.secretsIncluded, false);
+  const compat = checkBackupCompatibility(newer, { config: validConfig(), revision: 5 });
+  assert.equal(compat.compatible, true);
+  assert.equal(compat.fullRecovery, false);
+  assert.equal(compat.recoveryScope, 'configuration-only');
+});
+
+test('diff and redaction mask credential strings under innocent keys', () => {
+  const link = 'vless://11111111-2222-3333-4444-555555555555@h.example:443';
+  const diff = diffConfig(
+    { vpn: { note: link }, endpoint: 'https://user:FAKE_PASS@h.example/' },
+    { vpn: { note: 'changed' }, endpoint: 'https://h.example/' },
+  );
+  const dumped = JSON.stringify(diff);
+  assert.ok(!dumped.includes('11111111') && !dumped.includes('FAKE_PASS'));
+  const redacted = redactSecrets({ note: link, pair: 'token=FAKE_TOK' });
+  assert.ok(!JSON.stringify(redacted).includes('FAKE_TOK'));
+  assert.ok(!JSON.stringify(redacted).includes('vless://'));
+});
+
+test('mergePreservedSecrets matches array secrets by id, not index', () => {
+  const active = {
+    devices: [
+      { id: 1, token: 'FAKE_A' },
+      { id: 2, token: 'FAKE_B' },
+    ],
+    vpn: { note: 'vless://11111111-2222-3333-4444-555555555555@h:443', enabled: true },
+    wifi: { ssid: 'Old', password: FAKE_SECRET },
+  };
+  const restored = {
+    devices: [{ id: 2 }, { id: 1 }, { id: 3 }],
+    vpn: { note: '•••', enabled: false },
+    wifi: { ssid: 'New', password: '•••' },
+  };
+  const merged = mergePreservedSecrets(active, restored);
+  assert.deepEqual(merged.devices, [
+    { id: 2, token: 'FAKE_B' },
+    { id: 1, token: 'FAKE_A' },
+    { id: 3 }, // unknown id inherits nothing
+  ]);
+  assert.equal(merged.vpn.note, active.vpn.note);
+  assert.equal(merged.vpn.enabled, false);
+  assert.equal(merged.wifi.password, FAKE_SECRET);
+  // Missing credential-string key preserved; missing subsystem not resurrected.
+  const merged2 = mergePreservedSecrets(active, { vpn: { enabled: true } });
+  assert.equal(merged2.vpn.note, active.vpn.note);
+  assert.equal(merged2.wifi, undefined);
+});
+
+test('deep/corrupt inputs fail closed without stack overflow or leaked text', () => {
+  let deep = {};
+  let cur = deep;
+  for (let i = 0; i < 5000; i += 1) { cur.a = {}; cur = cur.a; }
+  // Built by hand: even canonicalising this for a digest must not be
+  // required before the bundle is rejected as too deep.
+  const bundle = {
+    schema: 1, target: 'lab', createdAt: '2026-01-01T00:00:00.000Z',
+    encrypted: false, containsSecrets: false, confidentiality: 'shareable',
+    recoveryScope: 'configuration-only', fullRecovery: false,
+    files: { 'config.json': { schema: 2, wan: {}, devices: [], deep } },
+    removedFieldsCount: 0, sha256: '0'.repeat(64),
+  };
+  const preview = previewAuthoritativeBackup(bundle, { config: validConfig(), revision: 1 });
+  assert.equal(preview.ok, false);
+  assert.match(preview.error, /^[A-Z][A-Z0-9_]*$/);
+  const compat = checkBackupCompatibility(bundle, { revision: 1 });
+  assert.equal(compat.compatible, false);
+  const diff = diffConfig({ deep }, { deep: { a: 1 } });
+  assert.ok(JSON.stringify(diff).length < 10000);
+  assert.equal({}.polluted, undefined);
+  const protoRestored = JSON.parse('{"__proto__":{"polluted":true},"schema":2}');
+  mergePreservedSecrets({ schema: 2 }, protoRestored);
+  assert.equal({}.polluted, undefined);
+});
+
+test('history LKG is never the pending current revision', () => {
+  const only = summarizeConfigHistory({
+    revision: 9, pending: true, history: [{ revision: 9, at: '2026-01-01T00:00:00.000Z' }],
+  });
+  assert.equal(only.lastKnownGood, null);
+  const dup = summarizeConfigHistory({
+    revision: 9,
+    history: [
+      { revision: 8, at: '2026-01-01T00:00:00.000Z' },
+      { revision: 8, at: '2026-01-02T00:00:00.000Z' },
+    ],
+  });
+  assert.equal(dup.entries.length, 1);
+  assert.equal(dup.entries[0].at, '2026-01-02T00:00:00.000Z');
+});
+
+test('perf sanity: 1000-device diff and 10000-profile redaction', () => {
+  const devices = Array.from({ length: 1000 }, (_, i) => ({
+    id: i + 1, name: `device-${i}`, group: i % 10, downKbit: 1000 + i, hours: [0, 24],
+  }));
+  const before = { schema: 2, wan: { mode: 'failover' }, devices };
+  const after = structuredClone(before);
+  after.devices[999].name = 'changed';
+  after.devices.push({ id: 1001, name: 'new', group: 1, downKbit: 0, hours: [0, 24] });
+  let start = performance.now();
+  const diff = diffConfig(before, after);
+  const diffMs = performance.now() - start;
+  assert.deepEqual(diff.modified.map((m) => m.path), ['devices[999].name']);
+  assert.equal(diff.added.length, 1);
+  assert.ok(diffMs < 2000, `1000-device diff took ${diffMs}ms`);
+
+  const profiles = Array.from({ length: 10000 }, (_, i) => ({
+    id: i,
+    name: `profile-${i}`,
+    note: `vless://11111111-2222-3333-4444-${String(i).padStart(12, '0')}@h.example:443`,
+    password: `FAKE_PW_${i}`,
+  }));
+  start = performance.now();
+  const redacted = redactSecrets({ profiles });
+  const redactMs = performance.now() - start;
+  const dumped = JSON.stringify(redacted);
+  assert.ok(!dumped.includes('FAKE_PW_') && !dumped.includes('vless://'));
+  assert.ok(redactMs < 2000, `10000-profile redaction took ${redactMs}ms`);
+
+  start = performance.now();
+  const summary = devicePolicySummary({
+    devices,
+    groups: Array.from({ length: 10 }, (_, i) => ({ id: i })),
+    rules: devices.map((d) => ({ device: d.id })),
+    firewall: { blocks: devices.map((d) => ({ device: d.id })), forwards: [] },
+  });
+  const summaryMs = performance.now() - start;
+  assert.equal(summary.devices[0].policy.rules, 1);
+  assert.equal(summary.groups[0].members, 100);
+  assert.ok(summaryMs < 2000, `device summary took ${summaryMs}ms`);
 });
