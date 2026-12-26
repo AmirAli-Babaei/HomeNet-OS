@@ -3,7 +3,9 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
-const {stripSecrets,containsSecretMaterial}=require('../backup.cjs');
+const {stripSecrets,containsSecretMaterial,canonicalString,sha256Hex}=require('../backup.cjs');
+const {createVpnRuntimeHost}=require('../vpn-runtime-host.cjs');
+const {createPersistentLedger,validateState:validateLedgerState}=require('../persistent-ledger.cjs');
 const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary,SCOPE_FIELDS}=require('../config-backup.cjs');
 const {buildOverview}=require('../overview.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
@@ -18,7 +20,7 @@ const {createEventRing,healthSummary}=require('../monitoring.cjs');
 const rbac=require('../rbac.cjs');
 const product=require('../product.cjs');
 const {formatError,isKnownError}=require('../errors-fa.cjs');
-const {createRateLimiter,withTimeout}=require('../reliability.cjs');
+const {createRateLimiter}=require('../reliability.cjs');
 const {createVpnIntegration}=require('../vpn-integration.cjs');
 const wanInt=require('../wan-integration.cjs');
 const pstate=require('../product-state.cjs');
@@ -32,9 +34,57 @@ const {IranGeoRouter}=require('../../subscription/iran-router.cjs');
 const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer'};
 const VPN_OPS={...OPERATION_RBAC,...BRIDGE_RBAC};
 // Real AGY managers, in-memory only: no tunnel process is registered or
-// spawned by default, so runtime ops honestly return UNKNOWN_TUNNEL and
-// the ledger resets on restart (never presented as persistent).
+// spawned by default, so runtime ops honestly return UNKNOWN_TUNNEL.
+// The bridge is hosted by vpn-runtime-host.cjs (DI seam): a process
+// runtime and a subscription fetcher exist ONLY when injected via
+// serve() options (vpnRuntime/vpnProcessRuntime/runtime,
+// vpnFetcher/subscriptionFetcher/fetcher); by default the process plane
+// is UNAVAILABLE and refreshSubscription is 501 FETCHER_REQUIRED. No URL
+// is ever fetched from env/config/client input. Setting
+// HOMENET_VPN_BRIDGE=unavailable (or options.vpnGateway:null) removes the
+// bridge entirely: dispatch 503 RUNTIME_UNAVAILABLE, overview UNAVAILABLE.
 function defaultVpnGateway(){return createUnifiedVpnGateway({manager:new VpnSubscriptionManager({selectionPolicy:{minDwellMs:0,cooldownMs:0}}),groupManager:new VpnGroupManager(),runtimeManager:new MultiTunnelManager(),geoRouter:new IranGeoRouter()});}
+// Persistent accounting (persistent-ledger.cjs) is opt-in via
+// options.ledgerPath (aliases persistentLedgerPath/ledgerFilePath), a
+// prebuilt options.ledger instance, or env HOMENET_LEDGER_PATH. Without
+// it accounting stays on the AGY in-memory ledger and is labelled
+// resetsOnRestart; with it, recordTraffic/getTrafficAccounting and
+// device quota evaluation are served from the atomic on-disk ledger and
+// survive restart (first sample per field is a baseline, delta 0,
+// unless options.ledgerCountInitial:true).
+const PERSISTENT_KIND='homenet-persistent-ledger';
+function persistentDigest(state){return sha256Hex(canonicalString({kind:PERSISTENT_KIND,schema:1,state}));}
+// Rebuild a ledger state from known fields only, so a crafted (but
+// digest-valid) persistentState cannot smuggle extra keys onto disk.
+function sanitizeLedgerState(state){
+  const devices={};
+  for(const [id,dev] of Object.entries(state.devices??{})){
+    const buckets=kind=>Object.fromEntries(Object.entries(dev[kind]??{}).map(([k,u])=>[k,{down4:u.down4,up4:u.up4,down6:u.down6,up6:u.up6}]));
+    devices[id]={lastCounters:{down4:dev.lastCounters.down4,up4:dev.lastCounters.up4,down6:dev.lastCounters.down6,up6:dev.lastCounters.up6},
+      lastSeenAtMs:dev.lastSeenAtMs,bootId:dev.bootId,resets:dev.resets,samples:dev.samples,
+      total:{down4:dev.total.down4,up4:dev.total.up4,down6:dev.total.down6,up6:dev.total.up6},
+      daily:buckets('daily'),monthly:buckets('monthly')};
+  }
+  return {schema:1,timezone:state.timezone,seq:state.seq,createdAtMs:state.createdAtMs,
+    updatedAtMs:state.updatedAtMs,seenSampleIds:[...state.seenSampleIds],devices};
+}
+// -> {ok,errors,state|null,seq,devices}. Integrity is a SHA-256 digest
+// (same trust model as the config bundle: tamper-evident, not signed).
+function validatePersistentState(ps){
+  const bad=errors=>({ok:false,errors,state:null,seq:null,devices:null});
+  if(!ps||typeof ps!=='object'||Array.isArray(ps))return bad(['INVALID_PERSISTENT_STATE']);
+  if(ps.kind!==PERSISTENT_KIND||ps.schema!==1)return bad(['INVALID_PERSISTENT_STATE']);
+  if(typeof ps.sha256!=='string'||!/^[0-9a-f]{64}$/.test(ps.sha256))return bad(['INVALID_PERSISTENT_DIGEST']);
+  const v=validateLedgerState(ps.state);
+  if(!v.ok)return bad(v.errors);
+  const state=sanitizeLedgerState(v.value);
+  let digest;try{digest=persistentDigest(state);}catch{return bad(['INVALID_PERSISTENT_STATE']);}
+  // Digest was taken over the exported state; sanitising must not change
+  // a genuine export, so compare against both forms.
+  let rawDigest=null;try{rawDigest=persistentDigest(ps.state);}catch{}
+  if(digest!==ps.sha256&&rawDigest!==ps.sha256)return bad(['PERSISTENT_DIGEST_MISMATCH']);
+  return {ok:true,errors:[],state,seq:state.seq,devices:Object.keys(state.devices).length};
+}
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
@@ -54,8 +104,8 @@ const routes={
   'POST /api/subscription-preview':['subscription-preview','admin',['text']],
   'POST /api/subscription-import':['subscription-import','admin',['text','index','id','dns']],
   'POST /api/backup-export':['backup-export','admin',['target','entries']],
-  'POST /api/backup-preview':['backup-preview','admin',['bundle','currentEntries']],
-  'POST /api/backup-restore':['backup-restore','admin',['bundle','expectedRevision','confirm','confirmSeconds']],
+  'POST /api/backup-preview':['backup-preview','admin',['bundle','currentEntries','persistentState']],
+  'POST /api/backup-restore':['backup-restore','admin',['bundle','expectedRevision','confirm','confirmSeconds','persistentState']],
   'POST /api/probe':['probe','viewer',['source']],
   'POST /api/lab-outage':['lab-outage','admin',['wan','on']],
   'POST /api/lab-profile':['lab-profile','admin',['id','type']],
@@ -84,7 +134,7 @@ const routes={
   'POST /api/multiwan/preview':['multiwan-preview','operator',['config']],
   'POST /api/validate/bonding':['validate-bonding','operator',['config','kernel']],
   'GET /api/accounting':['accounting','viewer',[]],
-  'POST /api/accounting/record':['accounting-record','admin',['deviceId','counters','reboot']],
+  'POST /api/accounting/record':['accounting-record','admin',['deviceId','counters','reboot','bootId','sampleId']],
   'POST /api/quota/evaluate':['quota-evaluate','operator',['quota']],
   'GET /api/events':['events','viewer',[]],
   'GET /api/health':['health','viewer',[]],
@@ -105,20 +155,125 @@ const MUTATING=new Set(['apply','confirm','revert','restore','profile-import','p
 async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Error('BODY_LIMIT');chunks.push(c);}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('INVALID_REQUEST');return v;}
 function serve(request,tokens,options={}){
   const failures=[];let mutationBusy=false;const audit=[];const events=createEventRing({capacity:500});
-  const vpnGateway=options.vpnGateway??defaultVpnGateway();
+  const env=options.env??process.env;
+  const nowMs=typeof options.now==='function'?options.now:()=>Date.now();
+  // --- persistent ledger (opt-in; see header note) ---
+  let ledger=null,ledgerInitError=null;
+  const ledgerPath=options.ledgerPath??options.persistentLedgerPath??options.ledgerFilePath
+    ??(options.ledger===false?null:(typeof env.HOMENET_LEDGER_PATH==='string'&&env.HOMENET_LEDGER_PATH.trim()?env.HOMENET_LEDGER_PATH.trim():null));
+  if(options.ledger&&typeof options.ledger==='object'){
+    if(typeof options.ledger.record==='function'&&typeof options.ledger.summarize==='function'
+      &&typeof options.ledger.quotaStatus==='function'&&typeof options.ledger.snapshot==='function')ledger=options.ledger;
+    else ledgerInitError='INVALID_LEDGER';
+  }else if(ledgerPath){
+    try{ledger=createPersistentLedger({filePath:ledgerPath,
+      timezone:options.ledgerTimezone??(typeof env.HOMENET_LEDGER_TIMEZONE==='string'&&env.HOMENET_LEDGER_TIMEZONE.trim()?env.HOMENET_LEDGER_TIMEZONE.trim():undefined),
+      countInitial:options.ledgerCountInitial===true,
+      retentionDays:options.ledgerRetentionDays,retentionMonths:options.ledgerRetentionMonths,
+      maxDevices:options.ledgerMaxDevices,now:nowMs});}
+    catch(e){ledgerInitError=/^[A-Z][A-Z0-9_]*$/.test(e.message)?e.message:'LEDGER_UNAVAILABLE';}
+  }
+  // Honest persistence label for every accounting/overview response.
+  // The on-disk path is admin-only; viewers get mode/degraded/seq only.
+  const ledgerInfo=who=>{
+    if(ledger)return {persistence:'persistent-file',resetsOnRestart:false,degraded:ledger.degraded===true,
+      loadSource:ledger.loadInfo?.source??null,seq:ledger.seq??null,timezone:ledger.timezone??null,
+      devices:typeof ledger.listDevices==='function'?ledger.listDevices().length:null,
+      ...(who==='admin'&&ledger.filePath?{filePath:ledger.filePath}:{}),
+      note:'دفتر حسابداری در فایل پایدار ذخیره می‌شود و با ری‌استارت باقی می‌ماند.'};
+    if(ledgerInitError||ledgerPath)return {persistence:'unavailable',resetsOnRestart:true,degraded:true,
+      error:ledgerInitError??'LEDGER_UNAVAILABLE',
+      note:'دفتر پایدار پیکربندی شده ولی در دسترس نیست؛ مصرفی به‌عنوان پایدار ثبت نمی‌شود.'};
+    return {persistence:'in-memory',resetsOnRestart:true,degraded:false,
+      note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'};
+  };
+  // --- VPN bridge hosted by vpn-runtime-host (DI fetcher/runtime) ---
+  const bridgeOpt=Object.hasOwn(options,'vpnGateway')?options.vpnGateway
+    :(Object.hasOwn(options,'vpnBridge')?options.vpnBridge:undefined);
+  const bridgeOff=bridgeOpt===null
+    ||(bridgeOpt===undefined&&/^(unavailable|off|none|disabled)$/i.test(String(env.HOMENET_VPN_BRIDGE??'').trim()));
+  const vpnGateway=bridgeOff?null:(bridgeOpt??(options.vpnHost?null:defaultVpnGateway()));
+  const vpnHost=options.vpnHost??createVpnRuntimeHost({
+    bridge:vpnGateway,
+    // Explicit injection only: the default in-memory MultiTunnelManager
+    // is NOT registered as a process runtime, so an empty tunnel list
+    // stays provenance UNAVAILABLE instead of LAB-with-zero-processes.
+    runtime:options.vpnProcessRuntime??options.runtime??options.vpnRuntime??null,
+    fetcher:options.vpnFetcher??options.subscriptionFetcher??options.fetcher??null,
+    timeoutMs:options.vpnTimeoutMs??10000,now:nowMs,
+    onEvent:({severity,op,code})=>pushEvent('vpn',severity,op+':'+code),
+  });
   const vpnAdapter=createVpnIntegration({runtime:options.vpnRuntime??null});
   const wanAdapter=wanInt.createWanIntegration({adapter:options.wanAdapter??null});
   const eventCenter=pstate.createEventCenter({capacity:500});
   const dispatchLimiter=createRateLimiter({capacity:60,refillPerSecond:10});
   const startedAt=Date.now();
   const pushEvent=(category,severity,message)=>{try{eventCenter.push({category,severity,source:'core-host',message,at:new Date().toISOString()});}catch{}};const logAudit=(op,who,detail)=>{audit.push({at:new Date().toISOString(),op,role:who,...detail});if(audit.length>200)audit.shift();try{events.push({category:op.startsWith('backup')||op.startsWith('config')?'config':'service',severity:'info',source:'real',message:op,details:{role:who}});}catch{}};
+  const contractVersion=()=>vpnGateway?.contractVersion??vpnHost.registration().bridge.contractVersion??null;
+  // Accounting ops served from the persistent ledger when configured.
+  // Same AGY envelope ({ok,code,op,contractVersion,data:{day,month,...}});
+  // RBAC identical to the bridge: recordTraffic admin, read viewer.
+  // Server time only: a client-supplied nowMs could rewrite buckets.
+  const ledgerDispatch=(op,input,who)=>{
+    const base={op,contractVersion:contractVersion(),ledger:ledgerInfo(who)};
+    if(op==='recordTraffic'&&who!=='admin')return {http:403,body:{ok:false,error:'ADMIN_REQUIRED',code:'ADMIN_REQUIRED',...base,
+      messageFa:'برای این عملیات دسترسی مدیر لازم است.',retryable:false}};
+    if(op==='getTrafficAccounting'){
+      const s=ledger.summarize(input?.deviceId??'default',{nowMs:nowMs()});
+      if(!s.ok)return {http:400,body:{ok:false,error:s.code,code:s.code,...base,retryable:false}};
+      return {http:200,body:{ok:true,code:'OK',...base,data:s}};
+    }
+    const r=ledger.record(input?.deviceId,input?.counters,{nowMs:nowMs(),
+      reboot:input?.reboot===true,
+      bootId:typeof input?.bootId==='string'?input.bootId:undefined,
+      sampleId:typeof input?.sampleId==='string'?input.sampleId:undefined});
+    if(!r.ok){
+      const http=r.code==='PERSIST_FAILED'?503:(r.code==='OUT_OF_ORDER_SAMPLE'||r.code==='DEVICE_LIMIT')?409:400;
+      pushEvent('accounting','error',op+':'+r.code);
+      return {http,body:{ok:false,error:r.code,code:r.code,...base,retryable:r.code==='PERSIST_FAILED',
+        messageFa:r.code==='PERSIST_FAILED'?'ذخیرهٔ دفتر حسابداری ناموفق بود؛ نمونه ثبت نشد.':'نمونهٔ مصرف معتبر نیست و ثبت نشد.'}};
+    }
+    return {http:200,body:{ok:true,code:'OK',...base,
+      data:{...r.summary,delta:r.delta,counted:r.counted,duplicate:r.duplicate===true,
+        events:r.events,resetDetected:r.resetDetected===true,seq:r.seq,persisted:r.persisted===true}}};
+  };
+  // Backup sibling (NOT inside the shareable bundle): the bundle stays
+  // configuration-only/shareable; persistent accounting carries device
+  // ids/boot ids, so it is local-only and never labelled shareable.
+  const exportPersistentState=()=>{
+    if(!ledger)return null;
+    const state=sanitizeLedgerState(ledger.snapshot());
+    return {kind:PERSISTENT_KIND,schema:1,exportedAt:new Date(nowMs()).toISOString(),
+      seq:state.seq,timezone:state.timezone,devices:Object.keys(state.devices).length,
+      confidentiality:'local-only',shareable:false,secretsIncluded:false,fullRecovery:false,degraded:ledger.degraded===true,loadSource:ledger.loadInfo?.source??null,
+      recoveryScope:'persistent-accounting-only',state,sha256:persistentDigest(state)};
+  };
+  // Atomic ledger-file replacement (tmp+fsync+rename, previous file kept
+  // as .bak), then reload the live ledger and verify seq/devices landed.
+  const restorePersistentState=validated=>{
+    const filePath=ledger.filePath;
+    if(typeof filePath!=='string'||!filePath)return {ok:false,code:'PERSISTENT_LEDGER_UNAVAILABLE'};
+    const dir=path.dirname(path.resolve(filePath));
+    const tmp=`${filePath}.tmp-${process.pid}-restore-${crypto.randomBytes(4).toString('hex')}`;
+    try{
+      fs.mkdirSync(dir,{recursive:true});
+      const fd=fs.openSync(tmp,'w',0o600);
+      try{fs.writeFileSync(fd,JSON.stringify(validated.state,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      if(fs.existsSync(filePath))fs.renameSync(filePath,`${filePath}.bak`);
+      fs.renameSync(tmp,filePath);
+      try{const dfd=fs.openSync(dir,'r');try{fs.fsyncSync(dfd);}finally{fs.closeSync(dfd);}}catch{}
+    }catch{try{fs.unlinkSync(tmp);}catch{}return {ok:false,code:'PERSISTENT_RESTORE_FAILED'};}
+    const loaded=ledger.load();
+    const ok=loaded.seq===validated.seq&&loaded.devices===validated.devices&&!ledger.degraded;
+    return ok?{ok:true,seq:loaded.seq,devices:loaded.devices}:{ok:false,code:'PERSISTENT_RESTORE_UNVERIFIED',seq:loaded.seq,devices:loaded.devices};
+  };
   return http.createServer(async(req,res)=>{
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"};
     let replied=false,lockHeld=false;
     const reply=(code,value)=>{if(replied||res.writableEnded)return;replied=true;
       // Every error carries the Persian registry message; unknown codes
       // keep their code (panel has its own FA map) but never leak details.
-      if(value&&typeof value==='object'&&typeof value.error==='string'&&code>=400){const f=formatError(value.error);value={...value,code:value.code??value.error,messageFa:isKnownError(value.error)?f.messageFa:(value.messageFa??null),retryable:f.retryable};}
+      if(value&&typeof value==='object'&&typeof value.error==='string'&&code>=400){const f=formatError(value.error);value={...value,code:value.code??value.error,messageFa:isKnownError(value.error)?f.messageFa:(value.messageFa??null),retryable:typeof value.retryable==='boolean'?value.retryable:f.retryable};}
       try{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(value));}catch{}};
     try{
       // Host and Origin checks stop DNS rebinding and other local pages.
@@ -201,9 +356,14 @@ function serve(request,tokens,options={}){
           // authoritative backup would capture a state that may vanish.
           if(isPending(a))return reply(409,{error:'CONFIRM_PENDING',currentRevision:a.revision});
           const bundle=createAuthoritativeBackup({config:a.config,revision:a.revision,createdAt:new Date().toISOString(),target:typeof input.target==='string'&&input.target.trim()?input.target.trim():'lab'});
-          logAudit('backup-export',who,{revision:a.revision,recoveryScope:bundle.recoveryScope});
+          // Persistent accounting rides as a local-only sibling, never
+          // inside the shareable bundle (see exportPersistentState).
+          const persistentState=exportPersistentState();
+          logAudit('backup-export',who,{revision:a.revision,recoveryScope:bundle.recoveryScope,persistentStateIncluded:Boolean(persistentState),persistentSeq:persistentState?.seq??null});
           // Shareable, configuration-only: NOT a full recovery.
-          return reply(200,{bundle,revision:a.revision,...SCOPE_FIELDS,warnings:['SECRETS_NOT_INCLUDED'],role:who});}
+          return reply(200,{bundle,revision:a.revision,...SCOPE_FIELDS,persistentState,
+            persistentStateIncluded:Boolean(persistentState),ledger:ledgerInfo(who),
+            warnings:['SECRETS_NOT_INCLUDED',persistentState?'PERSISTENT_STATE_LOCAL_ONLY':'PERSISTENT_STATE_UNAVAILABLE'],role:who});}
         catch(e){
           if(e.message==='ACTIVE_CONFIG_UNAVAILABLE')return reply(503,{error:e.message});
           if(e.message.startsWith('INVALID_ACTIVE_CONFIG:'))return reply(409,{error:'INVALID_ACTIVE_CONFIG',errors:e.message.slice('INVALID_ACTIVE_CONFIG:'.length).split(',')});
@@ -213,7 +373,14 @@ function serve(request,tokens,options={}){
       if(op==='backup-preview'){
         if(Object.hasOwn(input,'currentEntries'))return reply(400,{error:'CLIENT_ENTRIES_NOT_ACCEPTED'});
         if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
-        try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(isPending(a)&&Array.isArray(prev.warnings))prev.warnings.push('CONFIRM_PENDING_ACTIVE');logAudit('backup-preview',who,{revision:a.revision,backupRevision:prev.backupRevision,ok:prev.ok,recoveryScope:prev.recoveryScope});if(!prev.ok)return reply(422,{...prev,role:who});return reply(200,{...prev,role:who});}
+        try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(isPending(a)&&Array.isArray(prev.warnings))prev.warnings.push('CONFIRM_PENDING_ACTIVE');
+          const ps=Object.hasOwn(input,'persistentState')&&input.persistentState!==null?validatePersistentState(input.persistentState):null;
+          const persistentState=ps?{included:true,valid:ps.ok,seq:ps.seq,devices:ps.devices,errors:ps.errors,
+            ledgerAvailable:Boolean(ledger),confidentiality:'local-only',shareable:false}:{included:false};
+          if(ps&&!ps.ok){prev.ok=false;prev.errors=[...(prev.errors??[]),...ps.errors];}
+          if(ps&&ps.ok&&!ledger&&Array.isArray(prev.warnings))prev.warnings.push('PERSISTENT_LEDGER_UNAVAILABLE');
+          logAudit('backup-preview',who,{revision:a.revision,backupRevision:prev.backupRevision,ok:prev.ok,recoveryScope:prev.recoveryScope,persistentStateIncluded:Boolean(ps),persistentStateValid:ps?ps.ok:null});
+          if(!prev.ok)return reply(422,{...prev,persistentState,role:who});return reply(200,{...prev,persistentState,role:who});}
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='backup-restore'){
@@ -222,6 +389,12 @@ function serve(request,tokens,options={}){
         if(!Number.isInteger(input.expectedRevision)||input.expectedRevision<0)return reply(400,{error:'EXPECTED_REVISION_REQUIRED'});
         if(Object.hasOwn(input,'confirmSeconds')&&(!Number.isInteger(input.confirmSeconds)||input.confirmSeconds<0||input.confirmSeconds>3600))return reply(400,{error:'INVALID_CONFIRM_SECONDS'});
         const confirmSeconds=Number.isInteger(input.confirmSeconds)?input.confirmSeconds:60;
+        // Validate persistent state BEFORE applying anything, so a bad
+        // ledger snapshot can never half-restore (config new, ledger old
+        // claimed as restored).
+        const ps=Object.hasOwn(input,'persistentState')&&input.persistentState!==null?validatePersistentState(input.persistentState):null;
+        if(ps&&!ps.ok)return reply(422,{error:'INVALID_PERSISTENT_STATE',errors:ps.errors,...SCOPE_FIELDS});
+        if(ps&&!ledger)return reply(409,{error:'PERSISTENT_LEDGER_UNAVAILABLE',applied:false,persistentRestored:false,...SCOPE_FIELDS});
         let a;
         try{a=await activeConfig();}catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
         if(isPending(a))return reply(409,{error:'CONFIRM_PENDING',currentRevision:a.revision});
@@ -242,7 +415,7 @@ function serve(request,tokens,options={}){
           try{verified=await activeConfig();}catch{}
           const rolledBack=Boolean(verified&&verified.revision===a.revision&&configDigest(verified.config)===beforeDigest);
           logAudit('backup-restore-failed',who,{revision:verified?.revision??null,rolledBack});
-          return reply(409,{error:r.error,currentRevision:verified?.revision??a.revision,rolledBack,stateUnknown:!verified,...SCOPE_FIELDS});
+          return reply(409,{error:r.error,currentRevision:verified?.revision??a.revision,rolledBack,stateUnknown:!verified,persistentRestored:false,...SCOPE_FIELDS});
         }
         // Verify the transaction landed: revision moved and the active
         // (possibly pending-confirmation) config matches what we sent.
@@ -252,10 +425,22 @@ function serve(request,tokens,options={}){
         const verified=Boolean(after&&configDigest(after.config)===restoredDigest&&(after.revision!==a.revision||restoredDigest===beforeDigest));
         if(!verified){
           logAudit('backup-restore-unverified',who,{revision:after?.revision??null});
-          return reply(409,{error:'RESTORE_UNVERIFIED',applied:true,rolledBack:false,stateUnknown:!after,currentRevision:after?.revision??null,restoredFromRevision:prev.backupRevision,...SCOPE_FIELDS});
+          return reply(409,{error:'RESTORE_UNVERIFIED',applied:true,rolledBack:false,stateUnknown:!after,persistentRestored:false,currentRevision:after?.revision??null,restoredFromRevision:prev.backupRevision,...SCOPE_FIELDS});
         }
-        logAudit('backup-restore',who,{revision:after.revision,restoredFromRevision:prev.backupRevision,recoveryScope:prev.recoveryScope,secretsPreservedFromActive});
-        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,...SCOPE_FIELDS,role:who});
+        // Config verified; now the persistent ledger. A failure here is
+        // a partial restore and is reported as such, never as success.
+        let persistentRestored=false,persistentSeq=null;
+        if(ps){
+          const pr=restorePersistentState(ps);
+          if(!pr.ok){
+            logAudit('backup-restore-persistent-failed',who,{revision:after.revision,persistentSeq:ps.seq});
+            return reply(409,{error:pr.code,applied:true,rolledBack:false,persistentRestored:false,
+              currentRevision:after.revision,restoredFromRevision:prev.backupRevision,...SCOPE_FIELDS});
+          }
+          persistentRestored=true;persistentSeq=pr.seq;
+        }
+        logAudit('backup-restore',who,{revision:after.revision,restoredFromRevision:prev.backupRevision,recoveryScope:prev.recoveryScope,secretsPreservedFromActive,persistentRestored,persistentSeq});
+        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
       }
 
       if(op==='overview'){
@@ -272,26 +457,21 @@ function serve(request,tokens,options={}){
         return reply(200,{...ov,role:who});
       }
 
-      // --- HN-N3 VPN integration: real AGY bridge, contract unchanged ---
-      // Role coordination: AGY contract knows viewer/admin only. Our
-      // operator maps to viewer for read ops and is denied write ops here
-      // (ADMIN_REQUIRED) before dispatch, so AGY never sees an unknown role.
+      // --- HN-N3 VPN integration: AGY bridge via vpn-runtime-host ---
+      // Contract unchanged: same op table/RBAC/codes/envelope. The host
+      // owns DI fetcher/runtime, refresh state preservation, timeout and
+      // secret scrubbing; operator maps to viewer inside the host, write
+      // ops are denied ADMIN_REQUIRED before reaching AGY. Accounting
+      // ops go to the persistent ledger when one is configured (same
+      // envelope/RBAC), otherwise to the AGY in-memory ledger.
       const dispatchVpn=async(op,input)=>{
-        const needed=VPN_OPS[op];
-        if(!needed)return{http:404,body:{ok:false,error:'UNKNOWN_OPERATION',code:'UNKNOWN_OPERATION',op}};
-        if(needed==='admin'&&who!=='admin')return{http:403,body:{ok:false,error:'ADMIN_REQUIRED',code:'ADMIN_REQUIRED',op,contractVersion:vpnGateway.contractVersion}};
-        if(op==='refreshSubscription')return{http:501,body:{ok:false,error:'FETCHER_REQUIRED',code:'FETCHER_REQUIRED',op,contractVersion:vpnGateway.contractVersion,messageFa:'به‌روزرسانی خودکار از سرور انجام نمی‌شود؛ متن اشتراک را دستی وارد کنید.'}};
-        const clean={...(input??{})};delete clean.fetchFn;delete clean.headers;
-        let r;
-        try{r=await withTimeout(vpnGateway.dispatch(op,clean,{role:who==='admin'?'admin':'viewer',nowMs:Date.now()}),options.vpnTimeoutMs??10000);}
-        catch(e){const code=e.code==='OPERATION_TIMEOUT'?'OPERATION_TIMEOUT':'RUNTIME_UNAVAILABLE';pushEvent('vpn','error',op+':'+code);return{http:503,body:{ok:false,error:code,code,op,contractVersion:vpnGateway.contractVersion}};}
-        // Envelope normalisation only (bridge 1.1.0 ops omit op/version);
-        // AGY payload/code/data are passed through untouched, secrets redacted.
-        const body={contractVersion:vpnGateway.contractVersion,op,...r};
-        if(body.data!==undefined)body.data=redactSecrets(body.data);
-        if(!body.ok)pushEvent('vpn','warning',op+':'+(body.code??'FAILED'));
-        const http=body.ok?200:body.code==='ADMIN_REQUIRED'?403:body.code==='UNKNOWN_TUNNEL'||body.code==='UNKNOWN_SOURCE'?404:409;
-        return{http,body};
+        if(ledger&&(op==='recordTraffic'||op==='getTrafficAccounting'))return ledgerDispatch(op,input??{},who);
+        if((ledgerInitError||ledgerPath)&&!ledger&&(op==='recordTraffic'||op==='getTrafficAccounting')
+          &&VPN_OPS[op]&&(VPN_OPS[op]!=='admin'||who==='admin'))
+          return {http:503,body:{ok:false,error:'LEDGER_UNAVAILABLE',code:'LEDGER_UNAVAILABLE',op,
+            contractVersion:contractVersion(),ledger:ledgerInfo(who),retryable:true,
+            messageFa:'دفتر حسابداری پایدار در دسترس نیست؛ نمونه ثبت نشد.'}};
+        return vpnHost.dispatch(op,input??{},{role:who});
       };
       if(op==='vpn-dispatch'){
         if(typeof input.op!=='string'||!input.op)return reply(400,{error:'UNKNOWN_OPERATION'});
@@ -301,22 +481,30 @@ function serve(request,tokens,options={}){
         return reply(r.http,{...r.body,role:who});
       }
       if(op==='vpn-overview'||op==='vpn-profiles'){
-        const [subs,profiles,groups,health,selection,reason,runtime,diag]=await Promise.all(
-          ['listSubscriptions','listProfiles','listVpnGroups','getProfileHealth','getActiveSelection','getSelectionReason','getRuntimeStatus','getDiagnostics']
-          .map(o=>dispatchVpn(o,{}).then(r=>r.body)));
-        const tunnels=Array.isArray(runtime.data)?runtime.data:[];
-        return reply(200,{ok:true,status:tunnels.length?'OK':'PARTIAL',contractVersion:vpnGateway.contractVersion,resourceProfile:vpnGateway.resourceProfile,
-          supportedOps:Object.entries(VPN_OPS).map(([name,role])=>({op:name,role,supported:name!=='refreshSubscription'})),
-          subscriptions:subs.data??[],profiles:profiles.data??[],groups:groups.data??[],
+        const ov=await vpnHost.overview({role:who});const b=ov.body;
+        const tunnels=b.process?.tunnels??[];
+        const bridgeRegistered=b.registration?.bridge?.registered===true;
+        const traffic={...b.traffic,ledger:ledgerInfo(who),
+          provenance:ledger?'LAB':b.traffic.provenance,
+          accounting:ledger?{devices:ledger.listDevices(),seq:ledger.seq,degraded:ledger.degraded===true}:null,
+          note:ledger?'دفتر حسابداری پایدار است؛ عبور واقعی ترافیک از این داده ثابت نمی‌شود.':b.traffic.note};
+        return reply(200,{ok:b.ok,
+          // Legacy status semantics kept: OK only with a tunnel process,
+          // PARTIAL with bridge-but-no-process, UNAVAILABLE with no bridge.
+          status:!bridgeRegistered?'UNAVAILABLE':(tunnels.length?'OK':'PARTIAL'),
+          provenance:b.provenance,contractVersion:b.contractVersion,resourceProfile:b.resourceProfile,
+          supportedOps:b.supportedOps,registration:b.registration,
+          subscriptions:b.config.subscriptions??[],profiles:b.config.profiles??[],groups:b.config.groups??[],
           // Process health (runtime process state) is NOT tunnel health
           // (profile probe/selection); keep them separate and honest.
-          processHealth:{tunnels:tunnels.map(t=>({id:t.id,engine:t.engine,state:t.state,pid:t.pid??null,lastError:t.lastError??null})),
-            provenance:tunnels.length?'LAB':'UNAVAILABLE'},
-          tunnelHealth:{profiles:health.data??null,activeSelection:selection.data??null,selectionReason:reason.data??null,
-            trafficVerified:false,note:'سلامت پروفایل از پروب است؛ عبور واقعی ترافیک تأیید نشده است.'},
-          diagnostics:diag.data??null,
-          ledger:{persistence:'in-memory',note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'},
-          role:who});
+          processHealth:{tunnels,provenance:b.process.provenance,registered:b.process.registered,
+            anyRunning:b.process.anyRunning,tunnelHealthy:null,trafficVerified:false},
+          tunnelHealth:{profiles:b.tunnel.health,activeSelection:b.tunnel.activeSelection,
+            selectionReason:b.tunnel.selectionReason,trafficVerified:b.tunnel.trafficVerified===true,
+            note:b.tunnel.note??'سلامت پروفایل از پروب است؛ عبور واقعی ترافیک تأیید نشده است.'},
+          // Four planes, never conflated (process/config/tunnel/traffic).
+          planes:{process:b.process,config:b.config,tunnel:b.tunnel,traffic},
+          diagnostics:b.diagnostics,ledger:ledgerInfo(who),role:who});
       }
       if(op==='wan'){
         const r=await wanAdapter.getWanStates();
@@ -344,13 +532,38 @@ function serve(request,tokens,options={}){
       }
       if(op==='accounting'){
         const r=await dispatchVpn('getTrafficAccounting',{deviceId:query.deviceId??'default'});
-        return reply(r.http,{...r.body,ledger:{persistence:'in-memory',resetsOnRestart:true},role:who});
+        const body={...r.body,ledger:r.body.ledger??ledgerInfo(who),role:who};
+        // Optional quota read against the persistent ledger:
+        // ?deviceId=&limitBytes=&period=daily|monthly&direction=
+        if(ledger&&r.http===200&&query.limitBytes!==undefined){
+          const limitBytes=Number(query.limitBytes);
+          body.quota=ledger.quotaStatus(query.deviceId??'default',{period:query.period??'monthly',
+            direction:query.direction??'combined',limitBytes:Number.isSafeInteger(limitBytes)?limitBytes:null,nowMs:nowMs()});
+        }
+        return reply(r.http,body);
       }
       if(op==='accounting-record'){
-        const r=await dispatchVpn('recordTraffic',{deviceId:input.deviceId,counters:input.counters,reboot:input.reboot===true});
-        return reply(r.http,{...r.body,ledger:{persistence:'in-memory',resetsOnRestart:true},role:who});
+        const r=await dispatchVpn('recordTraffic',{deviceId:input.deviceId,counters:input.counters,
+          reboot:input.reboot===true,bootId:input.bootId,sampleId:input.sampleId});
+        return reply(r.http,{...r.body,ledger:r.body.ledger??ledgerInfo(who),role:who});
       }
-      if(op==='quota-evaluate')return reply(200,{...wanInt.evaluateQuota(input.quota),applied:false,role:who});
+      if(op==='quota-evaluate'){
+        const quota=(input.quota&&typeof input.quota==='object'&&!Array.isArray(input.quota))?input.quota:{};
+        // Device quota from the persistent ledger when usedBytes is not
+        // supplied: unknown device stays UNAVAILABLE, never zero usage.
+        if(ledger&&typeof quota.deviceId==='string'&&quota.usedBytes===undefined){
+          const qs=ledger.quotaStatus(quota.deviceId,{period:quota.period??'monthly',
+            direction:quota.direction??'combined',limitBytes:quota.limitBytes??null,
+            warningPercent:quota.warningPercent,nowMs:nowMs()});
+          if(!qs.ok)return reply(200,{...wanInt.evaluateQuota({limitBytes:quota.limitBytes,usedBytes:null}),
+            applied:false,persistentQuota:qs,ledger:ledgerInfo(who),role:who});
+          return reply(200,{...wanInt.evaluateQuota({...quota,usedBytes:qs.usedBytes,
+              warningThresholds:quota.warningThresholds??(Number.isFinite(quota.warningPercent)?[quota.warningPercent]:undefined),
+              provenance:'STALE'}),
+            applied:false,persistentQuota:qs,ledger:ledgerInfo(who),role:who});
+        }
+        return reply(200,{...wanInt.evaluateQuota(input.quota),applied:false,ledger:ledgerInfo(who),role:who});
+      }
       if(op==='events'){
         const page=product.paginate(eventCenter.list({limit:500,severity:query.severity,category:query.category}),query);
         return reply(200,{events:page.items,summary:eventCenter.summary(),
@@ -371,7 +584,7 @@ function serve(request,tokens,options={}){
       }
       if(op==='errors'){const {listErrors}=require('../errors-fa.cjs');return reply(200,{errors:listErrors(),role:who});}
       if(op==='monitoring-events'){const page=product.paginate(events.list({limit:500}),query);return reply(200,{events:page.items,pagination:{total:page.total,page:page.page,pageSize:page.pageSize,totalPages:page.totalPages,hasNext:page.hasNext,hasPrev:page.hasPrev},health:healthSummary({ring:events}),role:who});}
-      if(op==='capabilities')return reply(200,{role:who,permissions:rbac.listPermissions(who),hardware:{d5h:'UNKNOWN',x28:'UNKNOWN'},labOnly:true});
+      if(op==='capabilities')return reply(200,{role:who,permissions:rbac.listPermissions(who),hardware:{d5h:'UNKNOWN',x28:'UNKNOWN'},labOnly:true,vpn:vpnHost.registration(),ledger:ledgerInfo(who)});
       if(op==='search'){
         try{const a=await activeConfig();const found=product.searchConfig(a.config,query.q??'');
           if(!found.ok)return reply(400,{error:found.error,role:who});
@@ -436,18 +649,18 @@ function rpc(serial){
     }));queue=task.catch(()=>{});return task;
   };
 }
-async function start({port=0}={}){
+async function start({port=0,options={}}={}){
   const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
   const vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
   const request=rpc(vm.serial);
   await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
   const tokens={admin:crypto.randomBytes(24).toString('hex'),operator:crypto.randomBytes(24).toString('hex'),viewer:crypto.randomBytes(24).toString('hex')};
-  const server=serve(request,tokens);await new Promise(r=>server.listen(port,'127.0.0.1',r));
+  const server=serve(request,tokens,options);await new Promise(r=>server.listen(port,'127.0.0.1',r));
   const close=async()=>{server.closeAllConnections();server.close();try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
   return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log};
 }
 if(require.main===module)start({port:Number(process.env.HN_PORT??0)}).then(s=>{
-  console.log('Panel:',s.url);console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
+  console.log('Panel:',s.url);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
   let closing=false;const end=()=>{if(!closing){closing=true;s.close().then(()=>process.exit(0));}};process.on('SIGINT',end);process.on('SIGTERM',end);
   if(process.env.HN_STDIN_QUIT){process.stdin.on('data',end);}
   s.exit.then(()=>{if(!closing)process.exit(1);});
