@@ -68,6 +68,12 @@ def hairpins(forwards, addresses, platform):
             yield f, home, platform.wans[f['wan'] - 1].addr4
 
 
+def proven6(platform):
+    """[(device, address)]: masquerade takes any address of the device, an old prefix too while it is still there. The
+    probes prove one address, so clients leave with that one. What is link-local (DHCPv6 of the router) stays so."""
+    return [(w.dev, w.addr6) for w in platform.wans if w.addr6]
+
+
 def reachable(alive, platform, fam):
     """alive: healthy uplinks, one list for both families or {4: [...], 6: [...]}. An uplink without an
     address in a family cannot carry it, and must not keep it from another uplink that can."""
@@ -243,7 +249,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     rows += [f'iifname "{z.dev}" ip daddr {a} {f["protocol"]} dport {f["port"]} dnat ip to {devices[f["device"]]["ipv4"]}:{f["toPort"]}' for f, z, a in pins]
     chain('nat_in', 'type nat hook prerouting priority dstnat; policy accept;', rows)
     outside = quoted([w.dev for w in platform.wans] + [f'hnwg{t}' for t in wg])
-    chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [f'oifname {outside} masquerade',
+    chain('nat_out', 'type nat hook postrouting priority srcnat; policy accept;', [*(f'oifname "{d}" ip6 saddr != fe80::/10 snat ip6 to {a}' for d, a in proven6(platform)), f'oifname {outside} masquerade',
           # The device must answer through the router, which alone knows the translation. So it sees the router's address.
           *(f'iifname "{z.dev}" oifname "{z.dev}" ct status dnat ip daddr {devices[f["device"]]["ipv4"]} {f["protocol"]} dport {f["toPort"]} masquerade' for f, z, _ in pins)])
 

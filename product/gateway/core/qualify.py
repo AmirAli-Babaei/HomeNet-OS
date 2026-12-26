@@ -151,6 +151,61 @@ def _(b):
     return seen
 
 
+LISTEN = '''import json,socket,sys,time
+s=socket.create_connection((sys.argv[2],46520),5,(sys.argv[1],0));s.settimeout(1);n=0
+while True:
+ try:d=s.recv(65536)
+ except TimeoutError:continue
+ except OSError:break
+ if not d:break
+ n+=len(d);print(n,flush=True)
+print('CLOSED',flush=True)
+'''
+
+
+@check('download_survives_an_outage_of_its_only_path')
+def _(b):
+    """A download that only listens never sends what would open its way again. With one uplink, or one tunnel, the
+    connection must still be there when the path returns. The substitute case is established_connection_leaves_dead_wan."""
+    c, l, out = b.core, b.lab, {}
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    server = l.spawn(NET, 'python3', '-c', BLOCKS, ECHO4, 250_000)
+    time.sleep(1)
+
+    def through(name, src, stop, resume, gone, back):
+        file = Path(f'/run/listen-{name}')
+        run = l.spawn(LAN, 'python3', '-u', '-c', LISTEN, src, ECHO4, stdout=file.open('w'))
+        got = lambda: int(([x for x in file.read_text().split() if x.isdigit()] or ['0'])[-1])
+        try:
+            assert b.until(lambda: got() > 200_000), got()
+            stop()
+            try:
+                assert b.until(gone, 40), (name, c.alive, c.up)
+                b.until(lambda: False, 5)
+                at = got()
+                b.until(lambda: False, 2)
+                assert got() == at, 'control: the path is really gone'
+            finally:
+                resume()
+            assert b.until(back, 40), (name, c.alive, c.up)
+            start = time.monotonic()
+            # TCP itself waits longer after each lost packet, at most about as long as the outage was.
+            assert b.until(lambda: got() > at + 100_000, 60), (name, 'silent for ever', at, got(), run.poll())
+            assert 'CLOSED' not in file.read_text() and run.poll() is None
+            out[name] = {'secondsAfterThePathReturned': round(time.monotonic() - start, 1), 'bytesBefore': at, 'bytesAfter': got()}
+        finally:
+            hn_core.stop(run)
+    b.set(wan={'enabled': [True, False, False]})
+    through('onlyUplink', A, lambda: l.outage(1, True), lambda: l.outage(1, False), lambda: c.alive == [], lambda: c.alive == [1])
+    b.set(devices=[device(1, 10)], vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+    assert b.until(lambda: c.up == [1] and c.alive == [1, 2, 3], 40), c.rtt
+    through('onlyTunnel', A, lambda: cmd('ip', 'link', 'set', 'hnsw1', 'down', ns=NET), lambda: cmd('ip', 'link', 'set', 'hnsw1', 'up', ns=NET), lambda: c.up == [], lambda: c.up == [1])
+    hn_core.stop(server)  # another check wants the port
+    b.set()
+    return out
+
+
 @check('uplink_returns_with_its_old_address')
 def _(b):
     """A link that goes down takes its routes out of every table. The same address coming back must be enough."""
@@ -279,8 +334,8 @@ def _(b):
         cmd('ip', '-6', 'address', 'del', 'fd42:6:71::1/64', 'dev', w[0].dev, ns=GW, check=False)
         cmd('ip', '-6', 'address', 'del', 'fd42:6:71::9/64', 'dev', 'hnu1', ns=ISP[0], check=False)
         b.set()
+        l.speed_servers()  # one of them was busy with the held connection
     assert b.until(lambda: c.alive6 == [1, 2, 3]) and l.ask(C6) == 'fd42:6:1::1'
-    l.speed_servers()
     return out
 
 

@@ -145,7 +145,8 @@ def main():
         out |= {'ranMinutes': round((time.monotonic() - start) / 60, 1), 'operations': done, 'first': first, 'last': now, 'peak': peak, 'tunnelDownload': last(files[A]), 'directDownload': last(files[B]),
                 'namesAsked': asked, 'namesAnswered': answered, 'dataplaneErrors': errors, 'coreCpuPercent': round(100 * (spent() - cpu0) / (time.monotonic() - start), 1),
                 'countedDirectBytes': core.usage('d2', 'day'), 'restarts': sum(e['event'] in ('DNS_RESTARTED', 'TUNNEL_RESTARTED') for e in core.events)}
-        assert out['tunnelDownload']['dials'] == 1, ('the tunnel lost the connection', out)
+        # Open is not enough: a connection that nobody hears any more stays open as well.
+        assert out['tunnelDownload']['dials'] == 1 and all(out[x]['quietSeconds'] < 30 and out[x]['longestGapSeconds'] < 90 for x in ('tunnelDownload', 'directDownload')), ('a download fell silent', out)
         assert answered >= .95 * asked, out
         assert out['directDownload']['bytes'] < core.usage('d2', 'day') < 1.2 * out['directDownload']['bytes'] + 10 ** 6, out
         assert kernel_state(core) == state, differ(state, kernel_state(core))
