@@ -39,6 +39,7 @@ function probeCapabilitiesFromVersions({ xrayText = '', singboxText = '' } = {})
       transports: xrayVer ? ['tcp', 'raw', 'ws', 'grpc', 'httpupgrade', ...(xrayXhttp ? ['xhttp'] : [])] : [],
       reality: xrayReality,
       realityPq: xrayVer ? xrayVer.major >= 25 : false,
+      flatSettings: Boolean(xrayVer && (xrayVer.major > 26 || (xrayVer.major === 26 && xrayVer.minor >= 10))),
     },
     singbox: {
       present: Boolean(sbVer),
