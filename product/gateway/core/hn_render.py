@@ -3,6 +3,7 @@
 Connection marks: 1..3 select a WAN, 17..24 select a VPN tunnel (16 + id)."""
 from hn_config import in_hours
 from hn_platform import LAB
+import hn_shape
 from hn_vpn import DNS_OUT, TPROXY
 
 VPN = 16
@@ -54,6 +55,12 @@ def forward_allowed(config, forward, alive, up):
     device = next(d for d in config['devices'] if d['id'] == forward['device'])
     return (not device['blocked'] and config['wan']['enabled'][forward['wan'] - 1]
             and forward['wan'] in alive and dns_tunnel(config, device['id'], up) is False)
+
+
+def reachable(alive, platform, fam):
+    """Health is measured over IPv4. An uplink without an address in a family cannot carry it,
+    and must not keep it from another uplink that can."""
+    return [i for i in alive if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
 
 
 def remaining(row, used_day, used_month):
@@ -137,28 +144,35 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
              'ip6 saddr fe80::/10 counter drop comment "link_local_egress"',
              'ip6 saddr :: counter drop comment "link_local_egress"',
              'ct mark != 0 goto steer']
+    paths4, paths6 = (reachable(alive, platform, fam) for fam in (4, 6))
+    families = [('', alive)] if paths4 == paths6 == list(alive) else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
     for r in ordered_rules(c):
-        for m in matches(devices[r['device']], 'saddr') if r['device'] else ['']:
-            head = f'{m} {svc(r)}'.strip()
+        if r['device']:
+            heads = [(m, paths6 if m.startswith('ip6') else paths4) for m in matches(devices[r['device']], 'saddr')]
+        else:
+            heads = families
+        for m, usable in heads:
+            head = f'{m.strip()} {svc(r)}'.strip()
             if r['action'] == 'vpn':
                 t = next((t for t in r['tunnels'] if t in up), None)
                 rows.append(f'{head} ct mark set {VPN + t} goto steer' if t else f'{head} counter drop comment "kill_switch"')
-            elif r['wan'] in alive:
+            elif r['wan'] in usable:
                 rows.append(f'{head} ct mark set {r["wan"]} goto steer')
             elif r['action'] == 'forced':
                 rows.append(f'{head} counter drop comment "forced_wan_down"')
-    pool = alive if c['wan']['mode'] != 'strict' else [i for i in alive if i == c['wan']['order'][0]]
-    if not pool:
-        rows.append('counter drop comment "no_wan"')
-    elif c['wan']['mode'] == 'weighted' and len(pool) > 1:
-        parts, at = [], 0
-        for i in pool:
-            w = c['wan']['weights'][i - 1]
-            parts.append(f'{at}-{at + w - 1} : {i}' if w > 1 else f'{at} : {i}')
-            at += w
-        rows.append(f'ct mark set numgen random mod {at} map {braces(parts)} goto steer')
-    else:
-        rows.append(f'ct mark set {pool[0]} goto steer')
+    for family, usable in families:
+        pool = usable if c['wan']['mode'] != 'strict' else [i for i in usable if i == c['wan']['order'][0]]
+        if not pool:
+            rows.append(f'{family}counter drop comment "no_wan"')
+        elif c['wan']['mode'] == 'weighted' and len(pool) > 1:
+            parts, at = [], 0
+            for i in pool:
+                w = c['wan']['weights'][i - 1]
+                parts.append(f'{at}-{at + w - 1} : {i}' if w > 1 else f'{at} : {i}')
+                at += w
+            rows.append(f'{family}ct mark set numgen random mod {at} map {braces(parts)} goto steer')
+        else:
+            rows.append(f'{family}ct mark set {pool[0]} goto steer')
     steer = ['meta mark set ct mark']
     for t in xr:
         steer += [f'ct mark {VPN + t} meta nfproto ipv4 meta l4proto {{ tcp, udp }} tproxy ip to 127.0.0.1:{TPROXY + t} accept',
@@ -182,9 +196,12 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
     down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
                  f'ip6 saddr {braces([g for z in platform.zones for g in z.gws6] + ["fe80::/10"])} return']
-    for d in c['devices']:
-        up_rows += [f'{m} jump d{d["id"]}_up_chain' for m in matches(d, 'saddr')]
-        down_rows += [f'{m} jump d{d["id"]}_down_chain' for m in matches(d, 'daddr')]
+    # One lookup per packet, however many devices there are.
+    for family, key in (('ip', 'ipv4'), ('ip6', 'ipv6')):
+        for rows, side, way in ((up_rows, 'saddr', 'up'), (down_rows, 'daddr', 'down')):
+            jumps = [f'{d[key]} : jump d{d["id"]}_{way}_chain' for d in c['devices'] if d[key]]
+            if jumps:
+                rows.append(f'{family} {side} vmap {braces(jumps)}')
     chain('account_up', 'type filter hook prerouting priority -145; policy accept;', up_rows)
     chain('account_down', 'type filter hook postrouting priority -145; policy accept;', down_rows)
 
@@ -257,9 +274,7 @@ def tc(config, platform=LAB):
             floor = rate if not leaf else max(64, rate // 10)
             out.append(f'class add dev {ifb} parent {parent} classid {ident} htb rate {floor}kbit ceil {rate}kbit quantum {quantum}')
             if leaf:
-                # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
-                target = max(5000, 1514 * 8 * 1500 // rate)
-                out.append(f'qdisc add dev {ifb} parent {ident} fq_codel target {target}us interval {95000 + target}us')
+                out.append(f'qdisc add dev {ifb} parent {ident} {hn_shape.leaf(rate)}')
         klass('1:', '1:1', ceiling, False)
         klass('1:1', '1:fff', ceiling, True)
         caps = {g['id']: g[key] or ceiling for g in config['groups']}

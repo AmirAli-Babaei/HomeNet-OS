@@ -22,12 +22,12 @@ def bare_core():
     core.profiles = {1: {'type': 'vless'}}
     core.active, core.unfinished, core.shaped = None, False, None
     core.events = []
-    core.ns = None
+    core.ns, core.p, core.shapers = None, hn_core.LAB, {}
     core.event = lambda name, **kw: core.events.append((name, kw))
     return core
 
 
-CONFIG = {'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
+CONFIG = {'wan': {}, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
           'dns': {'upstreams': ['9.9.9.9'], 'blocked': [], 'enforce': True}}
 
 

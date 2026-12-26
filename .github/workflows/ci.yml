@@ -48,6 +48,9 @@ jobs:
           else
             echo "product/gateway/core/openwrt/tests/test_openwrt.py not present on this branch; skipping."
           fi
+          if [ -f product/gateway/core/openwrt/tests/test_plan.py ]; then
+            python -B -m unittest product/gateway/core/openwrt/tests/test_plan.py
+          fi
 
       - name: Run device evidence unit tests when present
         run: |

@@ -85,7 +85,7 @@ class Links:
         return {'downKbit': round(down), 'upKbit': round(up), 'share': [round(x / sum(used), 2) for x in used]}
 
     def stream(self, seconds, events):
-        """One download while links are cut and restored. events: {second: (link, cut?)}."""
+        """One download while links are cut and restored. events: {second: (link, cut?)}, or None to only read the counters."""
         b, marks, seen, probes = self.b, {}, [e for e in self.b.core.events], []
         with Pauses() as p:
             run = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'python3', '-c', CLIENT, A, ECHO4, str(seconds)], stdout=subprocess.PIPE, text=True)
@@ -93,9 +93,10 @@ class Links:
             while run.poll() is None and time.monotonic() - start < seconds + 60:
                 now = time.monotonic() - start
                 while todo and now >= todo[0][0]:
-                    at, (link, cut) = todo.pop(0)
+                    at, event = todo.pop(0)
                     marks[at] = self.carried()
-                    b.lab.outage(link, cut)
+                    if event:
+                        b.lab.outage(*event)
                 b.core.tick()
                 probes.append(b.core.rtt.get('t3'))
                 time.sleep(.3)
@@ -159,7 +160,7 @@ def _(b):
     n.use((1, 2, 3))
     out = {'linksKbit': n.shape(extra=[('delay', '10ms')] * 3, load=.5)}
     # Link 3 is cut at 6 s and back at 14 s, inside one connection.
-    s, marks = n.stream(30, {6: (3, True), 8: (3, True), 14: (3, False), 22: (3, False)})
+    s, marks = n.stream(30, {6: (3, True), 8: None, 14: (3, False), 22: None})
     out['link3'] = s
     out['link3MegabytesAfterItsReturn'] = round((marks['end'][2] - marks[22][2]) / 1e6, 2)
     assert s['intact'] and len(s['kbitPerSecond']) >= 29 and s['longestGapSeconds'] < 6, out
@@ -174,7 +175,7 @@ def _(b):
     n.use((1, 2, 3))
     out = {'linksKbit': n.shape(extra=[('delay', '10ms')] * 3, load=.5), 'uplinkBefore': b.core.uplink}
     # The first cut hits the link on which the connection was opened.
-    s, marks = n.stream(30, {5: (1, True), 7: (1, True), 13: (2, True), 15: (2, True), 21: (1, False), 21.1: (2, False)})
+    s, marks = n.stream(30, {5: (1, True), 7: None, 13: (2, True), 15: None, 21: (1, False), 21.1: (2, False)})
     out['stream'] = s
     assert marks[21][0] - marks[7][0] < 50000 and marks[21][1] - marks[15][1] < 50000, 'control: links 1 and 2 were really cut'
     assert s['tunnelJudgedDead'] == 0, out

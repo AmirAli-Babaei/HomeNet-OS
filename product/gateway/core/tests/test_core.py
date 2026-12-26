@@ -25,6 +25,13 @@ def base(**kw):
     return c
 
 
+def only_own(case):
+    """A test case that borrows the setup of another one does not repeat its tests."""
+    for name in dir(case):
+        if name.startswith('test_') and name not in vars(case):
+            setattr(case, name, None)
+
+
 def nft(c, alive=(1, 2, 3), up=(), used=0, hour=12, kind='wireguard'):
     return render.nft(cfg.validate(c), list(alive), list(up), {1: {'type': kind}}, lambda *_: used, hour)
 

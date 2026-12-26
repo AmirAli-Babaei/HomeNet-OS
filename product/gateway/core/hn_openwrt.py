@@ -41,9 +41,11 @@ def _gateway(row, version):
     return None
 
 
-def platform(name, dump, wans, lans=('lan',)):
+def platform(name, dump, wans, lans=('lan',), resolvers=()):
     """dump: "ubus call network.interface dump". wans, lans: netifd interface names in
-    order; a WAN may be a pair such as ('wan', 'wan6')."""
+    order; a WAN may be a pair such as ('wan', 'wan6'). An uplink that is down keeps its
+    number: it gets a device name that does not exist, so nothing matches it. One must be up.
+    resolvers: used when no uplink offers any."""
     if not lans:
         raise ValueError('NO_LAN_INTERFACE')
     if not wans:
@@ -66,8 +68,11 @@ def platform(name, dump, wans, lans=('lan',)):
         six = [(str(a.ip), str(a.network)) for a in v6] or [(None, None)]
         zones.append(Zone(n, r['l3_device'], str(v4[0].ip), str(v4[0].network), *six[0],
                           MANAGEMENT if n == lans[0] else (('udp', 67), ('udp', 547)), tuple(six[1:])))
-    for pair in wans:
+    for number, pair in enumerate(wans, 1):
         names = (pair,) if isinstance(pair, str) else tuple(pair)
+        if not (rows.get(names[0], {}).get('up') and rows[names[0]].get('l3_device')):
+            links.append(Wan(f'hn-down{number}', None, None, None, None))
+            continue
         parts = [live(names[0])] + [rows[n] for n in names[1:] if rows.get(n, {}).get('up')]
         # Wan has a single device for both address families and all policy routes.
         if any(r.get('l3_device') != parts[0]['l3_device'] for r in parts[1:]):
@@ -82,8 +87,11 @@ def platform(name, dump, wans, lans=('lan',)):
         if 4 not in found and 6 not in found:
             raise ValueError('WAN_WITHOUT_ADDRESS')
         links.append(Wan(parts[0]['l3_device'], *found.get(4, (None, None)), *found.get(6, (None, None)), CLIENT))
+    if not any(w.present for w in links):
+        raise ValueError('INTERFACE_NOT_READY')
     if len({x.dev for x in (*zones, *links)}) != len(zones) + len(links):
         raise ValueError('INTERFACE_SHARED')
+    dns = dns or list(resolvers)
     if not dns:
         raise ValueError('NO_DNS_SERVER')
     return Platform(None, tuple(zones), tuple(links), profile['dataplane'], profile['mptcp'], tuple(dns[:4]), profile['offload'])
