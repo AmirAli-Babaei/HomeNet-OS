@@ -137,7 +137,7 @@ function main() {
           core: row.core,
           ok,
           exitCode: res.status,
-          error: ok ? null : (res.stderr || res.stdout).slice(0, 400),
+          error: ok ? null : (res.stderr || res.stdout).slice(-500),
         });
       } catch (err) {
         failed++;
