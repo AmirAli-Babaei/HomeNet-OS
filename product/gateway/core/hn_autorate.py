@@ -62,11 +62,13 @@ class CakeAutorate:
         if self.baseline_rtt_ms is None and not lost:
             self.baseline_rtt_ms = rtt
         delta = rtt - (self.baseline_rtt_ms or 0.0)
+        # On a slow line the packets ahead of the question take long by themselves; two of them are no queue.
+        threshold = self.delay_threshold_ms + 2 * 1514 * 8 / self.rate_kbit
         high_load = load_kbit >= self.rate_kbit * self.high_load_ratio
 
         # Delay is judged against the least rate, not the present one: when a mobile link drops to a
         # third, the traffic that still gets through is far below the present rate.
-        if delta > self.delay_threshold_ms and load_kbit >= self.min_kbit * self.high_load_ratio:
+        if delta > threshold and load_kbit >= self.min_kbit * self.high_load_ratio:
             next_rate = max(self.min_kbit, int(self.rate_kbit * self.down_factor))
             action = 'shrink' if next_rate < self.rate_kbit else 'at_min'
             self.knee, self.held = self.rate_kbit, self.hold_rounds
@@ -74,7 +76,7 @@ class CakeAutorate:
             # Move baseline slightly up on sustained congestion so it never locks low forever.
             if not lost:
                 self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
-        elif high_load and delta <= self.delay_threshold_ms * 0.5:
+        elif high_load and delta <= threshold * 0.5:
             next_rate = min(self.max_kbit, int(max(self.rate_kbit + 64, self.rate_kbit * self.up_factor)))
             if self.held:
                 self.held -= 1

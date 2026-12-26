@@ -419,9 +419,9 @@ def _(b):
             time.sleep(.5)
         ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate(timeout=30)[0])
         assert 'sum_received' in r.get('end', {}), r.get('error')
-        lost = sum(x >= 3000 for x in ms)
+        lost, stuck = sum(x >= 3000 for x in ms), sum(x for x in ms if x > 300) / (sum(ms) + 50 * len(ms))
         ms = [x for x in ms if x < 3000] or [3000]
-        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000)}
+        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000), 'stuck': round(stuck, 2)}
     real = c.cake
     try:
         line(6)
@@ -456,9 +456,10 @@ def _(b):
         assert all(r['medianMs'] < bad['medianMs'] / 3 and r['p95Ms'] < bad['p95Ms'] / 2 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
     a = out['afterTheLineShrank']
-    # With the fixed rate the queue may grow until the line counts as down and its flows are cut: p95 sees both.
-    assert a['fixed']['p95Ms'] > 300, ('control: a fixed rate leaves a long queue', out)
-    assert a['adaptive']['medianMs'] < 100 and a['adaptive']['p95Ms'] < a['fixed']['p95Ms'] / 2 and a['adaptive']['lost'] < 2 and a['adaptive']['kbit'] > 1000, out
+    # With the fixed rate the queue grows until pings are lost, the line counts as down and its flows are cut. What
+    # stays the same is the share of the time in which somebody waits more than 300 ms, lost pings included.
+    assert a['fixed']['stuck'] > .3, ('control: a fixed rate leaves a long queue', out)
+    assert a['adaptive']['medianMs'] < 100 and a['adaptive']['stuck'] < .1 and a['adaptive']['lost'] == 0 and a['adaptive']['kbit'] > 1000, out
     return out
 
 

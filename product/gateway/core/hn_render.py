@@ -3,6 +3,7 @@
 Connection marks: 1..3 select a WAN, 17..24 select a VPN tunnel (16 + id)."""
 from hn_config import in_hours
 from hn_platform import LAB
+import hn_shape
 from hn_vpn import DNS_OUT, TPROXY
 
 VPN = 16
@@ -273,9 +274,7 @@ def tc(config, platform=LAB):
             floor = rate if not leaf else max(64, rate // 10)
             out.append(f'class add dev {ifb} parent {parent} classid {ident} htb rate {floor}kbit ceil {rate}kbit quantum {quantum}')
             if leaf:
-                # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
-                target = max(5000, 1514 * 8 * 1500 // rate)
-                out.append(f'qdisc add dev {ifb} parent {ident} fq_codel target {target}us interval {95000 + target}us')
+                out.append(f'qdisc add dev {ifb} parent {ident} {hn_shape.leaf(rate)}')
         klass('1:', '1:1', ceiling, False)
         klass('1:1', '1:fff', ceiling, True)
         caps = {g['id']: g[key] or ceiling for g in config['groups']}

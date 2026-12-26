@@ -20,8 +20,9 @@ def wanted(config, i):
 
 
 def leaf(rate):
-    # Below about 4 Mbit one packet takes longer than CoDel's 5 ms target.
-    target = max(5000, 1514 * 8 * 1500 // rate)
+    # A lone packet waits for the one on the wire and the next, each of up to two frames. Below about 10 Mbit that
+    # is longer than CoDel's 5 ms, and pings and DNS answers of a quiet device would be dropped as a standing queue.
+    target = max(5000, 4 * 1514 * 8 * 1000 // rate)
     return f'fq_codel target {target}us interval {95000 + target}us'
 
 
@@ -59,11 +60,14 @@ class Rates:
     def now(self):
         return {k: self.auto[k].rate_kbit if k in self.auto else self.row[k] for k in KEYS}
 
-    def step(self, rtt_ms, load):
-        """load: {'downKbit': measured, 'upKbit': measured}. Returns the keys whose rate changed.
+    def step(self, rtt_ms, load, least=None):
+        """load: {'downKbit': measured, 'upKbit': measured}; least: the delay of the line when it was empty, if known.
+        Returns the keys whose rate changed.
         A question that got no answer on a busy line means a queue so long that it was dropped."""
         old = self.now()
         for k, a in self.auto.items():
+            if a.baseline_rtt_ms is None:
+                a.baseline_rtt_ms = least  # the line may be full already when the queue is made
             busy = load[k] >= a.min_kbit * a.high_load_ratio
             if rtt_ms is not None or busy:
                 a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k], lost=rtt_ms is None)

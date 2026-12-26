@@ -99,6 +99,36 @@ class Settling(unittest.TestCase):
         s.step(130, {'downKbit': 2000, 'upKbit': 0})
         self.assertEqual(a.rate_kbit, 2000, 'a long queue is still a long queue')
 
+    def test_a_line_that_was_full_at_the_start_is_not_taken_for_a_slow_one(self):
+        # Without a memory of the empty line, 560 ms would be its normal delay and the rate would even grow.
+        s = hn_shape.Rates({**ROW, 'downMinKbit': 1000})
+        first = s.now()['downKbit']
+        s.step(560, {'downKbit': 20000, 'upKbit': 0}, 24)
+        self.assertLess(s.now()['downKbit'], first)
+        self.assertLess(s.auto['downKbit'].baseline_rtt_ms, 40)
+
+    def test_a_slow_line_is_not_taken_for_a_full_one(self):
+        # At 1.5 Mbit two packets that wait before the question take 16 ms. That is no queue.
+        s = hn_shape.Rates({**ROW, 'downKbit': 2000, 'downMinKbit': 1000})
+        s.step(24, {'downKbit': 0, 'upKbit': 0})
+        for _ in range(40):
+            s.step(54, {'downKbit': 1900, 'upKbit': 0})
+        self.assertGreater(s.now()['downKbit'], 1400)
+        s.step(110, {'downKbit': 1900, 'upKbit': 0})
+        self.assertLess(s.now()['downKbit'], 1400, 'a real queue still counts')
+        fast = hn_shape.Rates({**ROW, 'downKbit': 100000, 'downMinKbit': 50000})
+        fast.step(24, {'downKbit': 0, 'upKbit': 0})
+        fast.step(50, {'downKbit': 90000, 'upKbit': 0})
+        self.assertLess(fast.now()['downKbit'], 75000, 'on a fast line 26 ms is a queue')
+
+    def test_single_packets_are_not_dropped_as_a_standing_queue(self):
+        # CoDel looks at the wait of a packet and at the backlog of all flows together. A lone ping or DNS answer waits
+        # for the packet on the wire and the next one, often two frames each; that alone must stay below the target.
+        for rate in (500, 1000, 5100, 20000, 100000):
+            target = int(hn_shape.leaf(rate).split('target ')[1].split('us')[0])
+            self.assertGreaterEqual(target, max(5000, 4 * 1514 * 8 * 1000 // rate), rate)
+        self.assertEqual(hn_shape.leaf(100000), 'fq_codel target 5000us interval 100000us')
+
     def test_fixed_rate_never_moves(self):
         s = hn_shape.Rates(ROW)
         self.assertEqual(s.step(900, {'downKbit': 20000, 'upKbit': 5000}), [])
@@ -125,6 +155,25 @@ class Core(Controller):
         self.assertNotIn('hnifbw1', self.k.links)
         self.shape(None, None, None)
         self.assertEqual((self.core.shapers, [x for x in self.k.links if 'hnifbw' in x]), ({}, []))
+
+    def test_new_queue_knows_the_delay_of_the_empty_line(self):
+        self.shape(None, None, None)
+        self.core.measure = lambda: {'w1': 9, 'w2': 24, 'w3': 9}
+        self.core.tick()
+        self.core.measure = lambda: {'w1': 9, 'w2': 560, 'w3': 9}
+        for _ in range(100):
+            self.core.tick()
+        self.assertLess(self.core.least[2], 30, 'a long download does not wipe it out')
+        self.shape(None, {**ROW, 'downMinKbit': 1000}, None)
+        seen = []
+        with mock.patch.object(hn_shape.Rates, 'step', lambda _s, *a: seen.append(a) or []):
+            self.core.tick()
+            self.core.tick()
+        self.assertLess(seen[-1][2], 30)
+        wans = list(self.core.p.wans)
+        wans[1] = dataclasses.replace(wans[1], addr4='10.102.1.9')
+        self.core.move_wans(dataclasses.replace(self.core.p, wans=tuple(wans)))
+        self.assertNotIn(2, self.core.least, 'another line, another delay')
 
     def test_moved_uplink_gets_its_queue_on_the_new_device(self):
         self.shape(None, ROW, None)

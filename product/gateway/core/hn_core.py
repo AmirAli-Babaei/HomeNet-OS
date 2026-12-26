@@ -135,6 +135,7 @@ class Core:
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
         self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
         self.shapers, self.loads, self.reshape, self.cake = {}, {}, set(), False
+        self.least = {}  # the least delay of each uplink; it rises by half within some 15 minutes, if nothing confirms it
         self.wan_seen = {}  # uplinks that owe an answer: (bytes received, excuses used)
         self.unrouted = set()  # routes of uplinks that stopped answering
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
@@ -412,6 +413,7 @@ class Core:
         for i in moved:
             self.wan_health[i - 1] = hn_health.Hysteresis()
             self.latency.rtt.pop(i, None)
+            self.least.pop(i, None)
         # First with the old names: nothing new is sent there, and what was pinned to it starts over.
         self.install(self.config)
         for i in moved:
@@ -666,7 +668,7 @@ class Core:
             if before is None or now <= before[0]:
                 continue
             load = {k: max(0, v - before[1][k]) * 8 / 1000 / (now - before[0]) for k, v in seen.items()}
-            for k in s.step(self.rtt[f'w{i}'], load):
+            for k in s.step(self.rtt[f'w{i}'], load, self.least.get(i)):
                 dev = w.dev if k == 'upKbit' else hn_shape.ifb(i)
                 if cmd('tc', *hn_shape.change(dev, s.now()[k], self.cake)[0].split(), ns=self.ns, check=False).returncode:
                     self.reshape.add(i)  # the queue is gone, for example with the device
@@ -861,6 +863,8 @@ class Core:
             if i not in busy and h.update(rtt is not None) and not ok:
                 self.reshape.add(i)  # its device may have been made anew, without our queue
             self.latency.observe(i, rtt)
+            if rtt is not None:
+                self.least[i] = min(rtt, self.least.get(i, rtt) * 1.0004)
         self.reroute()
         for i in list(self.reshape):
             self.reshape.discard(i)
