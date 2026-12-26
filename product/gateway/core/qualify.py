@@ -406,7 +406,9 @@ def _(b):
             time.sleep(.5)
         ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate(timeout=30)[0])
         assert 'sum_received' in r.get('end', {}), r.get('error')
-        return {'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000)}
+        lost = sum(x >= 3000 for x in ms)
+        ms = [x for x in ms if x < 3000] or [3000]
+        return {'lost': lost, 'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000)}
     real = c.cake
     try:
         line(6)
@@ -436,10 +438,41 @@ def _(b):
     for row in (out['download'], out['upload']):
         bad = row.pop('withoutQueue')
         assert bad['medianMs'] > 150, ('control: the line has a long queue', out, bad)
-        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['kbit'] > .6 * 5100 for r in row.values()), (out, bad)
+        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
     a = out['afterTheLineShrank']
     assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['kbit'] > 1000, out
+    return out
+
+
+@check('accounting_matches_the_wire')
+def _(b):
+    """What the core counts for a device against what its own network card counted, less 14 bytes of Ethernet each."""
+    c, l, out = b.core, b.lab, {}
+    b.set(devices=[device(1, 10)])
+    day = c.periods()[0]
+
+    def wire():
+        s = next(r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', 'show', 'dev', 'hncli', ns=LAN)))
+        return [s[d]['bytes'] - 14 * s[d]['packets'] for d in ('tx', 'rx')]
+
+    def counted():
+        c.account()
+        return list(c.days.get(day, {}).get('d1', [0, 0]))
+    l.spawn(NET, 'iperf3', '-s', '-B', ECHO6, '-p', '5204')
+    time.sleep(.5)
+    for name, args in {'tcpDown': ('-c', ECHO4, '-B', A, '-p', 5201, '-R', '-n', '3M'), 'tcpUp': ('-c', ECHO4, '-B', A, '-p', 5201, '-n', '3M'),
+                       'udpUp': ('-c', ECHO4, '-B', A, '-p', 5201, '-u', '-b', '8M', '-n', '1M', '-l', 1200), 'tcpDownV6': ('-c', ECHO6, '-B', C6, '-p', 5204, '-R', '-n', '3M')}.items():
+        w0, c0 = wire(), counted()
+        cmd('iperf3', *args, ns=LAN, timeout=40)
+        time.sleep(.5)
+        c1, w1 = counted(), wire()
+        out[name] = {'wire': [x - y for x, y in zip(w1, w0)], 'counted': [x - y for x, y in zip(c1, c0)]}
+    for name, r in out.items():
+        main = 0 if 'Up' in name else 1
+        assert r['wire'][main] > 900000, ('control', out)
+        # Neighbour discovery and the like cross the wire but are nobody's traffic.
+        assert all(-.01 * w - 3000 <= n - w <= .001 * w + 200 for n, w in zip(r['counted'], r['wire'])), out
     return out
 
 

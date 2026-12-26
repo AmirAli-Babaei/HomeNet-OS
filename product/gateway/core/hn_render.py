@@ -195,9 +195,12 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     up_rows = [f'iifname != {lans} return', 'fib daddr type { local, broadcast, multicast } return']
     down_rows = [f'oifname != {lans} return', f'ip saddr {braces(z.gw4 for z in platform.zones)} return',
                  f'ip6 saddr {braces([g for z in platform.zones for g in z.gws6] + ["fe80::/10"])} return']
-    for d in c['devices']:
-        up_rows += [f'{m} jump d{d["id"]}_up_chain' for m in matches(d, 'saddr')]
-        down_rows += [f'{m} jump d{d["id"]}_down_chain' for m in matches(d, 'daddr')]
+    # One lookup per packet, however many devices there are.
+    for family, key in (('ip', 'ipv4'), ('ip6', 'ipv6')):
+        for rows, side, way in ((up_rows, 'saddr', 'up'), (down_rows, 'daddr', 'down')):
+            jumps = [f'{d[key]} : jump d{d["id"]}_{way}_chain' for d in c['devices'] if d[key]]
+            if jumps:
+                rows.append(f'{family} {side} vmap {braces(jumps)}')
     chain('account_up', 'type filter hook prerouting priority -145; policy accept;', up_rows)
     chain('account_down', 'type filter hook postrouting priority -145; policy accept;', down_rows)
 
