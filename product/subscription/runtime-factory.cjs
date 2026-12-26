@@ -6,6 +6,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawnSync } = require('node:child_process');
 const { VpnSubscriptionManager } = require('./manager.cjs');
 const { VpnGroupManager } = require('./groups-policies.cjs');
 const { MultiTunnelManager } = require('./runtime-manager.cjs');
@@ -15,6 +17,7 @@ const { createUnifiedVpnGateway } = require('./gateway-runtime-bridge.cjs');
 const { createSafeSubscriptionFetcher } = require('./safe-fetcher.cjs');
 
 const SUPPORTED_ENGINES = Object.freeze(['xray', 'singbox']);
+const ENGINE_VERSION_ARGS = Object.freeze({ xray: ['version'], singbox: ['version'] });
 
 function isExecutableFile(filePath) {
   try {
@@ -27,20 +30,71 @@ function isExecutableFile(filePath) {
   }
 }
 
-function binaryAvailable(bin) {
-  if (typeof bin !== 'string' || !bin.trim()) return false;
+function resolveBinaryPath(bin) {
+  if (typeof bin !== 'string' || !bin.trim()) return null;
   const trimmed = bin.trim();
-  if (trimmed.includes('/') || trimmed.includes('\\')) return isExecutableFile(trimmed);
+  if (trimmed.includes('/') || trimmed.includes('\\')) return isExecutableFile(trimmed) ? trimmed : null;
   const dirs = String(process.env.PATH || '').split(path.delimiter).filter(Boolean);
   for (const d of dirs) {
-    if (isExecutableFile(path.join(d, trimmed))) return true;
+    const candidate = path.join(d, trimmed);
+    if (isExecutableFile(candidate)) return candidate;
   }
-  return false;
+  return null;
+}
+
+function binaryAvailable(bin) {
+  return resolveBinaryPath(bin) !== null;
+}
+
+function sha256EqualHex(actualHex, expectedHex) {
+  if (typeof actualHex !== 'string' || typeof expectedHex !== 'string') return false;
+  const a = actualHex.trim().toLowerCase();
+  const b = expectedHex.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(a) || !/^[0-9a-f]{64}$/.test(b)) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+
+// Verify binary presence, SHA-256 integrity, and optional version string.
+// Never executes a binary whose expected SHA-256 failed or is malformed.
+function verifyBinaryIntegrity(bin, engine, { expectedSha256 = null, expectedVersion = null } = {}) {
+  const resolved = resolveBinaryPath(bin);
+  if (!resolved) {
+    return { available: false, trusted: false, sha256Verified: false, versionOk: null, reason: 'BINARY_MISSING' };
+  }
+  if (!expectedSha256) {
+    return { available: true, trusted: false, sha256Verified: false, versionOk: null, reason: 'BINARY_HASH_UNCONFIGURED' };
+  }
+  let actualHash;
+  try {
+    actualHash = crypto.createHash('sha256').update(fs.readFileSync(resolved)).digest('hex');
+  } catch {
+    return { available: true, trusted: false, sha256Verified: false, versionOk: null, reason: 'BINARY_READ_FAILED' };
+  }
+  if (!sha256EqualHex(actualHash, expectedSha256)) {
+    return { available: true, trusted: false, sha256Verified: false, versionOk: null, reason: 'BINARY_HASH_MISMATCH' };
+  }
+  let versionOk = true;
+  if (expectedVersion) {
+    try {
+      const res = spawnSync(resolved, ENGINE_VERSION_ARGS[engine] || ['version'], { encoding: 'utf8', timeout: 3000 });
+      const out = `${res.stdout || ''}\n${res.stderr || ''}`;
+      versionOk = res.status === 0 && out.includes(String(expectedVersion));
+      if (!versionOk) {
+        return { available: true, trusted: false, sha256Verified: true, versionOk: false, reason: 'BINARY_VERSION_MISMATCH' };
+      }
+    } catch {
+      return { available: true, trusted: false, sha256Verified: true, versionOk: false, reason: 'BINARY_VERSION_CHECK_FAILED' };
+    }
+  }
+  return { available: true, trusted: true, sha256Verified: true, versionOk: expectedVersion ? versionOk : null, reason: 'OK' };
 }
 
 function createRealVpnStack({
   xrayBin = process.env.XRAY_BIN || 'xray',
   singboxBin = process.env.SINGBOX_BIN || 'sing-box',
+  expectedHashes = {},
+  expectedVersions = {},
+  requireTrustedBinaries = true,
   confirmedRamMb = null,
   deviceRules = [],
   serviceRules = [],
@@ -66,6 +120,17 @@ function createRealVpnStack({
   const spawner = spawnProcess || createRealProcessSpawner({ xrayBin, singboxBin, stopGraceMs });
   const customHooksInjected = Boolean(validateConfig && spawnProcess);
   const tunnelChecks = new Map();
+
+  function inspectEngineTrust(engine) {
+    if (customHooksInjected) {
+      return { available: true, trusted: true, sha256Verified: false, versionOk: null, reason: 'INJECTED_HOOKS' };
+    }
+    const bin = engine === 'xray' ? xrayBin : singboxBin;
+    return verifyBinaryIntegrity(bin, engine, {
+      expectedSha256: expectedHashes && expectedHashes[engine] || null,
+      expectedVersion: expectedVersions && expectedVersions[engine] || null,
+    });
+  }
 
   function registerTunnel({
     id,
@@ -120,23 +185,29 @@ function createRealVpnStack({
     || (Object.keys(sources || {}).length > 0 ? createSafeSubscriptionFetcher({ sources, ...fetcherOptions }) : null);
 
   function checkPrerequisites() {
-    const xrayOk = customHooksInjected || binaryAvailable(xrayBin);
-    const singboxOk = customHooksInjected || binaryAvailable(singboxBin);
+    const xrayInfo = inspectEngineTrust('xray');
+    const singboxInfo = inspectEngineTrust('singbox');
     const issues = [];
-    if (!xrayOk && !singboxOk) issues.push('NO_VPN_BINARY_AVAILABLE');
+    if (!xrayInfo.available && !singboxInfo.available) issues.push('NO_VPN_BINARY_AVAILABLE');
     else {
-      if (!xrayOk) issues.push('XRAY_BINARY_MISSING');
-      if (!singboxOk) issues.push('SINGBOX_BINARY_MISSING');
+      if (!xrayInfo.available) issues.push('XRAY_BINARY_MISSING');
+      else if (!xrayInfo.trusted) issues.push(`XRAY_${xrayInfo.reason}`);
+      if (!singboxInfo.available) issues.push('SINGBOX_BINARY_MISSING');
+      else if (!singboxInfo.trusted) issues.push(`SINGBOX_${singboxInfo.reason}`);
     }
     if (!resolvedFetcher) issues.push('FETCHER_UNCONFIGURED');
     if (runtimeManager.tunnels.size === 0) issues.push('NO_TUNNEL_REGISTERED');
-    const ready = (xrayOk || singboxOk) && runtimeManager.tunnels.size > 0;
+    const anyUsable = requireTrustedBinaries
+      ? (xrayInfo.trusted || singboxInfo.trusted)
+      : (xrayInfo.available || singboxInfo.available);
+    const ready = anyUsable && runtimeManager.tunnels.size > 0;
     return {
       status: ready ? 'READY' : 'UNAVAILABLE',
       binaries: {
-        xray: { available: xrayOk },
-        singbox: { available: singboxOk },
+        xray: xrayInfo,
+        singbox: singboxInfo,
       },
+      requireTrustedBinaries: Boolean(requireTrustedBinaries),
       fetcherConfigured: Boolean(resolvedFetcher),
       registeredTunnels: runtimeManager.tunnels.size,
       issues,
@@ -149,8 +220,11 @@ function createRealVpnStack({
     get: (id) => runtimeManager.get(id),
     validate: async (config) => {
       if (!customHooksInjected && config && SUPPORTED_ENGINES.includes(config.engine)) {
-        const avail = config.engine === 'xray' ? binaryAvailable(xrayBin) : binaryAvailable(singboxBin);
-        if (!avail) return { ok: false, configValid: false, errors: ['binary-missing'] };
+        const info = inspectEngineTrust(config.engine);
+        if (!info.available) return { ok: false, configValid: false, errors: ['binary-missing'] };
+        if (requireTrustedBinaries && !info.trusted) {
+          return { ok: false, configValid: false, errors: [info.reason.toLowerCase()] };
+        }
       }
       const res = await Promise.resolve().then(() => validator(config));
       const ok = Boolean(res && res.ok === true);
@@ -190,6 +264,8 @@ function createRealVpnStack({
 
 module.exports = {
   SUPPORTED_ENGINES,
+  resolveBinaryPath,
   binaryAvailable,
+  verifyBinaryIntegrity,
   createRealVpnStack,
 };

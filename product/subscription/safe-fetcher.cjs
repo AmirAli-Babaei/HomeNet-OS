@@ -47,14 +47,23 @@ function createSafeSubscriptionFetcher({
     return err;
   }
 
-  async function resolveAndCheckHost(hostname) {
+  async function resolveAndCheckHost(hostname, remainingMs) {
     if (allowPrivate) return null;
     if (isInternalOrUnsafeIp(hostname)) throw makeErr('SSRF_BLOCKED');
+    if (remainingMs <= 0) throw makeErr('FETCH_TIMEOUT');
     let addrs;
+    let timer = null;
     try {
-      addrs = await dnsLookup(hostname);
-    } catch {
-      throw makeErr('FETCH_FAILED');
+      addrs = await Promise.race([
+        Promise.resolve().then(() => dnsLookup(hostname)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(makeErr('FETCH_TIMEOUT')), Math.max(10, remainingMs));
+        }),
+      ]);
+    } catch (err) {
+      throw makeErr(err && err.code === 'FETCH_TIMEOUT' ? 'FETCH_TIMEOUT' : 'FETCH_FAILED');
+    } finally {
+      if (timer !== null) clearTimeout(timer);
     }
     if (!Array.isArray(addrs) || !addrs.length) throw makeErr('FETCH_FAILED');
     for (const entry of addrs) {
@@ -89,8 +98,14 @@ function createSafeSubscriptionFetcher({
       };
       if (u.protocol === 'https:') reqOpts.servername = u.hostname;
       if (pinnedIp) {
-        // Pin socket to the validated IP to defeat DNS rebinding (TOCTOU).
-        reqOpts.lookup = (_host, _opts, cb) => cb(null, pinnedIp.address, pinnedIp.family);
+        // Pin socket to the validated IP (Node 20/22/24 compatible for opts.all=true and single-address calls).
+        reqOpts.lookup = (_host, opts, cb) => {
+          const callback = typeof opts === 'function' ? opts : cb;
+          if (opts && typeof opts === 'object' && opts.all) {
+            return callback(null, [{ address: pinnedIp.address, family: pinnedIp.family }]);
+          }
+          return callback(null, pinnedIp.address, pinnedIp.family);
+        };
       }
 
       const req = mod.request(reqOpts, (res) => {
@@ -106,6 +121,12 @@ function createSafeSubscriptionFetcher({
         }
         const chunks = [];
         let received = 0;
+        const clHeader = res.headers && res.headers['content-length'];
+        const expectedLen = typeof clHeader === 'string' && /^\d+$/.test(clHeader.trim()) ? Number(clHeader.trim()) : null;
+        if (expectedLen !== null && expectedLen > maxBytes) {
+          req.destroy();
+          return done(reject, makeErr('RESPONSE_TOO_LARGE'));
+        }
         res.on('data', (chunk) => {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           received += buf.length;
@@ -115,7 +136,13 @@ function createSafeSubscriptionFetcher({
           }
           chunks.push(buf);
         });
+        res.on('aborted', () => done(reject, makeErr('FETCH_FAILED')));
+        res.on('close', () => {
+          if (!settled && res.complete === false) done(reject, makeErr('FETCH_FAILED'));
+        });
         res.on('end', () => {
+          if (res.complete === false) return done(reject, makeErr('FETCH_FAILED'));
+          if (expectedLen !== null && received !== expectedLen) return done(reject, makeErr('FETCH_FAILED'));
           const text = Buffer.concat(chunks).toString('utf8');
           const sized = guardInputSize(text, maxBytes);
           if (!sized.ok) return done(reject, makeErr('RESPONSE_TOO_LARGE'));
@@ -127,8 +154,7 @@ function createSafeSubscriptionFetcher({
       const timer = setTimeout(() => {
         req.destroy();
         done(reject, makeErr('FETCH_TIMEOUT'));
-      }, Math.max(50, remainingMs));
-      if (timer.unref) timer.unref();
+      }, Math.max(10, remainingMs));
 
       req.on('error', () => done(reject, makeErr('FETCH_FAILED')));
       req.end();
@@ -152,7 +178,7 @@ function createSafeSubscriptionFetcher({
       visited.add(currentUrl);
 
       const u = new URL(currentUrl);
-      const pinnedIp = await resolveAndCheckHost(u.hostname);
+      const pinnedIp = await resolveAndCheckHost(u.hostname, deadline - Date.now());
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) throw makeErr('FETCH_TIMEOUT');
 

@@ -174,3 +174,181 @@ test('fail-closed prerequisites, registerTunnel validation, stopAll isolation, a
   assert.equal(stack.runtimeManager.get('a').state, 'STOPPED');
   assert.equal(stack.runtimeManager.get('b').state, 'STOPPED');
 });
+
+test('security & reliability gate: binary integrity/version, stopFirst LKG recovery, safe-fetcher DNS/pinning/truncation, and mutation timeout lock', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const crypto = require('node:crypto');
+  const net = require('node:net');
+  const { verifyBinaryIntegrity } = require('./runtime-factory.cjs');
+
+  // 1. Binary trust requires matching SHA-256 (existence alone is NOT trusted)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hn-gate-'));
+  const fakeBin = path.join(dir, 'xray');
+  try {
+    fs.writeFileSync(fakeBin, 'not-a-real-binary', { mode: 0o755 });
+    const goodHash = crypto.createHash('sha256').update('not-a-real-binary').digest('hex');
+    const badHash = '0'.repeat(64);
+    assert.equal(verifyBinaryIntegrity(fakeBin, 'xray').trusted, false);
+    assert.equal(verifyBinaryIntegrity(fakeBin, 'xray').reason, 'BINARY_HASH_UNCONFIGURED');
+    assert.equal(verifyBinaryIntegrity(fakeBin, 'xray', { expectedSha256: badHash }).trusted, false);
+    assert.equal(verifyBinaryIntegrity(fakeBin, 'xray', { expectedSha256: badHash }).reason, 'BINARY_HASH_MISMATCH');
+    assert.equal(verifyBinaryIntegrity(fakeBin, 'xray', { expectedSha256: goodHash }).trusted, true);
+
+    const untrustedStack = createRealVpnStack({ xrayBin: fakeBin, singboxBin: '/missing' });
+    assert.equal(untrustedStack.checkPrerequisites().status, 'UNAVAILABLE');
+    const valUntrusted = await untrustedStack.processRuntime.validate({ engine: 'xray', config: {} });
+    assert.equal(valUntrusted.ok, false);
+    assert.deepEqual(valUntrusted.errors, ['binary_hash_unconfigured']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+
+  // 2. restart({ stopFirst: true }) recovers LKG on candidate failure and never falsely reports CONNECTED when LKG also fails
+  let failCandidate = true;
+  let failLkg = false;
+  let nextPid = 100;
+  const rtStack = createRealVpnStack({
+    validateConfig: () => ({ ok: true }),
+    spawnProcess: async (cfg) => {
+      if (cfg.tag === 'bad' && failCandidate) throw new Error('spawn-boom');
+      if (cfg.tag === 'lkg' && failLkg) throw new Error('lkg-boom');
+      return { pid: ++nextPid, async stop() {} };
+    },
+    checkConnectivityFactory: () => async () => ({ ok: true }),
+    tunnels: [{ id: 'rt1', engine: 'xray', localPort: 10895 }],
+  });
+  const rt = rtStack.runtimeManager.get('rt1');
+  assert.equal((await rt.start({ tag: 'lkg' })).ok, true);
+  const recOk = await rt.restart({ tag: 'bad' }, { stopFirst: true });
+  assert.equal(recOk.ok, false);
+  assert.equal(recOk.recoveredLkg, true);
+  assert.equal(rt.state, 'CONNECTED');
+
+  failLkg = true;
+  const recFail = await rt.restart({ tag: 'bad' }, { stopFirst: true });
+  assert.equal(recFail.ok, false);
+  assert.equal(recFail.recoveredLkg, false);
+  assert.equal(rt.state, 'FAILED');
+  assert.equal(rt.pid, null);
+
+  // 2b. Rollback from DEGRADED state never falsely promotes to CONNECTED
+  failLkg = false;
+  assert.equal((await rt.start({ tag: 'lkg' })).ok, true);
+  rt.state = 'DEGRADED';
+  let candAttempt = false;
+  rt.checkConnectivity = async (_h, cfg) => {
+    if (cfg.tag === 'cand2') { candAttempt = true; return { ok: false }; }
+    return { ok: true };
+  };
+  const degRollback = await rt.start({ tag: 'cand2' });
+  assert.equal(candAttempt, true);
+  assert.equal(degRollback.rolledBack, true);
+  assert.equal(rt.state, 'DEGRADED');
+
+  // 3. safe-fetcher: DNS timeout, Node opts.all=true lookup pinning, redirect downgrade & private IP block, truncated response
+  const slowDns = createSafeSubscriptionFetcher({
+    sources: { s: 'https://slow.example.com/sub' },
+    timeoutMs: 60,
+    dnsLookup: () => new Promise(() => {}),
+  });
+  await assert.rejects(() => slowDns.fetchText('s'), /FETCH_TIMEOUT/);
+
+  // Verify custom lookup handles Node 20/22/24 { all: true } callback format
+  let lookupAllResult = null;
+  const mockHttp = {
+    request: (opts, cb) => {
+      if (typeof opts.lookup === 'function') {
+        opts.lookup('edge.example.com', { all: true }, (_e, addrs) => { lookupAllResult = addrs; });
+      }
+      const { EventEmitter } = require('node:events');
+      const req = new EventEmitter();
+      req.end = () => {
+        const res = new EventEmitter();
+        res.statusCode = 302;
+        res.headers = { location: opts.protocol === 'https:' ? 'http://edge.example.com/down' : 'https://127.0.0.1/priv' };
+        res.resume = () => {};
+        cb(res);
+      };
+      req.destroy = () => {};
+      return req;
+    },
+  };
+  const downFetcher = createSafeSubscriptionFetcher({
+    sources: { d: 'https://edge.example.com/sub' },
+    dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    httpsModule: mockHttp,
+    httpModule: mockHttp,
+  });
+  await assert.rejects(() => downFetcher.fetchText('d'), /INSECURE_REDIRECT_DOWNGRADE/);
+  assert.deepEqual(lookupAllResult, [{ address: '93.184.216.34', family: 4 }]);
+
+  // Redirect to private IP blocked
+  const privHttp = {
+    request: (_opts, cb) => {
+      const { EventEmitter } = require('node:events');
+      const req = new EventEmitter();
+      req.end = () => {
+        const res = new EventEmitter();
+        res.statusCode = 302;
+        res.headers = { location: 'https://127.0.0.1/internal' };
+        res.resume = () => {};
+        cb(res);
+      };
+      req.destroy = () => {};
+      return req;
+    },
+  };
+  const privFetcher = createSafeSubscriptionFetcher({
+    sources: { p: 'https://edge.example.com/sub' },
+    dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    httpsModule: privHttp,
+  });
+  await assert.rejects(() => privFetcher.fetchText('p'), /SSRF_BLOCKED/);
+
+  // Truncated raw HTTP response (Content-Length mismatch / early socket close) rejected
+  const rawSrv = net.createServer((sock) => {
+    sock.once('data', () => {
+      sock.write('HTTP/1.1 200 OK\r\nContent-Length: 100\r\nContent-Type: text/plain\r\n\r\npartial');
+      sock.end();
+    });
+  });
+  await new Promise((r) => rawSrv.listen(0, '127.0.0.1', r));
+  try {
+    const truncFetcher = createSafeSubscriptionFetcher({
+      sources: { t: `http://127.0.0.1:${rawSrv.address().port}/sub` },
+      allowHttp: true,
+      allowPrivate: true,
+      timeoutMs: 1000,
+    });
+    await assert.rejects(() => truncFetcher.fetchText('t'), /FETCH_FAILED/);
+  } finally {
+    await new Promise((r) => rawSrv.close(r));
+  }
+
+  // 4. Timed-out mutation holds lock until underlying promise settles (no hidden overlapping mutation)
+  let releaseMutation;
+  const slowBridge = {
+    contractVersion: '1.1.0',
+    dispatch: async (op) => {
+      if (op === 'startTunnel') {
+        await new Promise((r) => { releaseMutation = r; });
+        return { ok: true, contractVersion: '1.1.0', op, code: 'OK', data: {} };
+      }
+      return { ok: true, contractVersion: '1.1.0', op, code: 'OK', data: null };
+    },
+  };
+  const host = createVpnRuntimeHost({ bridge: slowBridge, timeoutMs: 30 });
+  const t1 = await host.dispatch('startTunnel', { tunnelId: 't1', config: {} }, { role: 'admin' });
+  assert.equal(t1.http, 503);
+  assert.equal(t1.body.code, 'OPERATION_TIMEOUT');
+  assert.equal(host.isBusy(), true);
+  const overlap = await host.dispatch('stopTunnel', { tunnelId: 't1' }, { role: 'admin' });
+  assert.equal(overlap.http, 409);
+  assert.equal(overlap.body.code, 'OPERATION_IN_PROGRESS');
+  releaseMutation();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(host.isBusy(), false);
+  assert.equal((await host.dispatch('stopTunnel', { tunnelId: 't1' }, { role: 'admin' })).http, 200);
+});
