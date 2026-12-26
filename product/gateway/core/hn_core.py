@@ -515,8 +515,9 @@ class Core:
     def dns_start(self, tid=0):
         stop(self.dns.get(tid))
         listen = [z.gw4 for z in self.p.zones] + [g for z in self.p.zones for g in z.gws6] + (['127.0.0.1'] if not tid else [])
+        # bind-dynamic: a LAN prefix that the operator took back must not keep DNS from starting; it waits for the address.
         # A public name never points into the home: that is DNS rebinding, or a filter's block page.
-        lines = ['no-resolv', 'no-hosts', 'stop-dns-rebind', 'bogus-priv', 'bind-interfaces', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
+        lines = ['no-resolv', 'no-hosts', 'stop-dns-rebind', 'bogus-priv', 'bind-dynamic', 'cache-size=1000', f'port={hn_vpn.DNS_OUT + tid if tid else 53}', 'user=dnsmasq',
                  f'pid-file={RUN}/dns{tid}.pid', *(f'listen-address={a}' for a in listen), *(f'address=/{d}/' for d in self.active['dns']['blocked'])]
         if not tid:
             lines += [f'server={u}' for u in self.active['dns']['upstreams']]

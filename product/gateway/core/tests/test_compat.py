@@ -75,7 +75,7 @@ class Compat(unittest.TestCase):
         words = set(re.findall(r'[A-Za-z0-9_-]+', script))
         self.assertEqual([x for x in (*OPTIONS, *PROGRAMS) if x not in words], [])
         needed = re.search(r'split\("([A-Z0-9_ ]+)", k', (CORE / 'openwrt' / 'homenet-setup').read_text(encoding='utf-8'))[1].split()
-        wanted = {o for c in compat.CAPABILITIES.values() if c.core for o in c.options} | {'NET_CLS_U32'}
+        wanted = {o for c in compat.CAPABILITIES.values() if c.core for o in c.options}
         self.assertEqual(set(needed), wanted, 'the gate on the router and this matrix must agree, in both directions')
 
     def test_switched_on_in_an_old_kernel_is_not_the_whole_feature(self):

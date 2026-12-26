@@ -298,6 +298,9 @@ class Nftables(unittest.TestCase):
         self.assertTrue(x.intact and x.ready)
 
 
+REAL_SYNCED = hn_core.clock_synced  # setUp replaces it
+
+
 class Controller(unittest.TestCase):
     def setUp(self):
         self.k, self.rtt = FakeKernel(), {'w1': 10, 'w2': 20, 'w3': 30}
@@ -417,11 +420,39 @@ class Controller(unittest.TestCase):
                 kept = [h['config']['dns']['upstreams'] for h in self.core.history]
                 self.assertTrue(kept and all(u in (list(new), chosen) for u in kept), 'going back must not bring the old ones')
                 self.assertFalse([a for a, _t in self.k.log if a[0] == 'conntrack'], 'no connection is cut')
+                served = [x[7:] for x in (hn_core.RUN / 'dns0.conf').read_text().splitlines() if x.startswith('server=')]
+                self.assertEqual(served, chosen or list(new), 'the running DNS server uses them')
                 self.core.close()
                 newer = dataclasses.replace(self.core.p, dns=('192.0.2.99',))  # changed while the power was off
                 self.core = self.start(newer)
                 self.assertEqual(self.core.config['dns']['upstreams'], chosen or ['192.0.2.99'])
                 self.assertTrue(all(h['config']['dns']['upstreams'] in (['192.0.2.99'], chosen) for h in self.core.history))
+
+    def test_resolvers_that_change_while_a_change_waits(self):
+        self.apply(confirm=60)
+        new = ('192.0.2.53',)
+        self.core.move_wans(dataclasses.replace(self.core.p, dns=new))
+        self.core.revert()
+        self.assertEqual(self.core.config['dns']['upstreams'], list(new), 'the previous configuration follows too')
+
+    def test_kernel_says_whether_the_clock_was_set(self):
+        class Libc:
+            def __init__(self, status, result=0):
+                self.status, self.result = status, result
+
+            def adjtimex(self, buf):
+                size = hn_core.ctypes.sizeof(hn_core.ctypes.c_long)
+                assert buf.raw[:4] == bytes(4), 'only read'
+                other = bytes([255]) * size  # every field around it says something else
+                buf[size:5 * size] = other * 4
+                buf[5 * size:5 * size + 4] = self.status.to_bytes(4, sys.byteorder)
+                buf[6 * size:7 * size] = other
+                return self.result
+        for status, result, want in ((0x40, 5, False), (0x41, 5, False), (0x2001, 0, True), (0, 0, True), (0, -1, False)):
+            with self.subTest(status=status, result=result), mock.patch.object(hn_core.ctypes, 'CDLL', lambda *_a, **_k: Libc(status, result)):
+                self.assertIs(REAL_SYNCED(), want)
+        with mock.patch.object(hn_core.ctypes, 'CDLL', side_effect=OSError):
+            self.assertIs(REAL_SYNCED(), False)
 
     def test_saved_time_in_the_future_does_not_lock_forever(self):
         self.apply()

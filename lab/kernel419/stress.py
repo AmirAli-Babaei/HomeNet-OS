@@ -16,7 +16,7 @@ if os.uname().release.startswith('4.'):
 import qualify
 from hn_core import cmd
 from hn_lab import ECHO4, GW, LAN, NET, Lab
-from qualify import A, B, W1, W2, W3, Bench, capture, captured, device, differ, group, kernel_state, rule
+from qualify import A, B, W1, W2, W3, Bench, capture, heard, device, differ, group, kernel_state, rule
 
 SAFE = '10.200.0.50'  # the device that must never leave the tunnel
 CHATTER = ("import socket,time\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('{0}',45001))\n"
@@ -54,7 +54,7 @@ def main():
         b.set(**first)
         calm = lambda: core.alive == [1, 2, 3] and core.up == [1, 2]
         assert b.until(calm, 40), core.rtt
-        lab.spawn(LAN, 'python3', '-c', CHATTER.format(SAFE, ECHO4))
+        chatter = lab.spawn(LAN, 'python3', '-c', CHATTER.format(SAFE, ECHO4))
         ears = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and udp port 46001') for i, w in ((1, W1), (2, W2), (3, W3))]
         b.until(lambda: False, 6)
         start, used = kernel_state(core), usage(core)
@@ -98,7 +98,8 @@ def main():
         assert b.until(calm, 60), ('did not settle', core.rtt, core.alive, core.up)
         b.until(lambda: False, 6)
         after, now = kernel_state(core), usage(core)
-        leaked = [x for p in ears for x in captured(p)]
+        assert chatter.poll() is None, 'control: the device went on sending'
+        leaked = heard(ears, 46001)
         out = {'minutes': minutes, 'seed': seed, 'operations': done, 'before': used, 'after': now, 'packetsOutsideTunnel': len(leaked)}
         print('HN_STRESS', json.dumps(out), flush=True)
         assert not leaked, leaked[:3]

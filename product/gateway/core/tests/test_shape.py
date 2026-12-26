@@ -1,5 +1,6 @@
 """Queues of the uplinks: configuration, commands, and a rate that settles on a line of changing capacity."""
 import copy
+import dataclasses
 from pathlib import Path
 import sys
 import unittest
@@ -124,6 +125,17 @@ class Core(Controller):
         self.assertNotIn('hnifbw1', self.k.links)
         self.shape(None, None, None)
         self.assertEqual((self.core.shapers, [x for x in self.k.links if 'hnifbw' in x]), ({}, []))
+
+    def test_moved_uplink_gets_its_queue_on_the_new_device(self):
+        self.shape(None, ROW, None)
+        wans = list(self.core.p.wans)
+        wans[1] = dataclasses.replace(wans[1], dev='eth9', addr4='10.102.1.9')
+        self.k.log.clear()
+        self.core.move_wans(dataclasses.replace(self.core.p, wans=tuple(wans)))
+        for _ in range(3):
+            self.core.tick()
+        batches = [t for a, t in self.tc() if t and 'hnifbw2' in t]
+        self.assertEqual((len(batches), 'dev eth9' in batches[-1], 'hnw2' in batches[-1]), (1, True, False))
 
     def test_device_made_anew_gets_its_queue_again(self):
         self.shape(None, ROW, None)

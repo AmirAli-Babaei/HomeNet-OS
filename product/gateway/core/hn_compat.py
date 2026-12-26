@@ -49,7 +49,7 @@ CAPABILITIES = {
     'wireguard': Capability(('WIREGUARD',), ('wg',), (5, 6), module='wireguard', how='out-of-tree module (wireguard-linux-compat, 3.10 to 5.5); without it only VLESS'),
     'tc': Capability(('NET_SCH_INGRESS', 'NET_ACT_MIRRED', 'NET_CLS_MATCHALL'), ('tc',), core=True),
     'cls_flower': Capability(('NET_CLS_FLOWER',), fallback='cls_u32', how='hn_xtables.tc() writes u32 filters'),
-    'cls_u32': Capability(('NET_CLS_U32',)),
+    'cls_u32': Capability(('NET_CLS_U32',), core=True),
     'htb': Capability(('NET_SCH_HTB',), core=True),
     'fq_codel': Capability(('NET_SCH_FQ_CODEL',), core=True),
     'cake': Capability(('NET_SCH_CAKE',), (), (4, 19), module='sch_cake', fallback='htb', how='HTB with fq_codel leaves, the same rate'),

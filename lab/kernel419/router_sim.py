@@ -318,6 +318,11 @@ def event_without_a_change_keeps_connections(s):
     assert PID.read_text() == old and (S / 'service.log').read_text().count('HN_LAYOUT_CHANGED') == log
 
 
+def queues():
+    """Our queue on the first uplink, the redirect of what arrives there, and the device behind it."""
+    return ('4e1:' in cmd('tc', 'qdisc', 'show', 'dev', 'hnw1', 'root'), 'hnifbw1' in cmd('tc', 'filter', 'show', 'dev', 'hnw1', 'ingress', check=False).stdout, Path('/sys/class/net/hnifbw1').exists())
+
+
 @test
 def restart_never_opens_the_lan(s):
     old = PID.read_text()
@@ -326,9 +331,15 @@ def restart_never_opens_the_lan(s):
     assert until(lambda: not PID.exists())
     s.held()
     write_dump('10.101.1.7', 'fd42:6:1::7', DELEGATED)
+    # From here on with a queue on the first uplink, so that "disable" has one to remove.
+    file = Path('/etc/homenet/state/core.json')
+    state = json.loads(file.read_text())
+    state['config']['wan']['shape'] = [{'downKbit': 90000, 'upKbit': 40000, 'downMinKbit': 0, 'upMinKbit': 0}, None]
+    file.write_text(json.dumps(state))
     time.sleep(2)
     run('/etc/init.d/homenet-core', 'start')
     assert until(lambda: READY.exists() and PID.read_text() != old and s.l.ask() is not None)
+    assert queues() == (True, True, True), queues()
 
 
 @test
@@ -339,6 +350,7 @@ def disable_brings_everything_back(s):
     p = run(SETUP, 'disable')
     assert cmd('ip', 'rule', 'show', 'pref', 70).split()[3:5] == ['fwmark', '0x100/0xf00'], p.stdout
     cmd('ip', 'rule', 'del', *foreign)
+    assert queues() == (False, False, False), queues()
     now, want = saved(), s.before
     differ = {k: (want[k], now[k]) for k in now if now[k] != want[k] and k != 'routing'}
     assert not differ, differ

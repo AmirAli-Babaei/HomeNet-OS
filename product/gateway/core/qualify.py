@@ -299,6 +299,17 @@ def _(b):
     c.tick()
     time.sleep(.4)
     assert l.lookup('fresh2.gateway.lab') == ECHO4
+    # The operator took the prefix of the LAN back, and DNS starts anew without that address.
+    gone = ('fd42:6:200::1/64', 'dev', 'hnlan')
+    cmd('ip', '-6', 'address', 'del', *gone, ns=GW)
+    try:
+        c.dns_start(0)
+        time.sleep(1)
+        out['withoutPrefix'] = l.lookup('fresh3.gateway.lab')
+    finally:
+        cmd('ip', '-6', 'address', 'add', *gone, 'nodad', ns=GW)
+    assert out['withoutPrefix'] == ECHO4, out
+    assert b.until(lambda: l.lookup('fresh4.gateway.lab', C6, 'fd42:6:200::1') == ECHO4, 10), 'the address that came back'
     return out
 
 
@@ -449,8 +460,19 @@ def _(b):
 def _(b):
     """What the core counts for a device against what its own network card counted, less 14 bytes of Ethernet each."""
     c, l, out = b.core, b.lab, {}
-    b.set(devices=[device(1, 10)])
+    # Enough devices for the split lists of hn_xtables.per_device; the second one counted is in another part.
+    b.set(devices=[device(1, 10), device(2, 50), *(device(i, 97 + i) for i in range(3, 36))])
+    if c.p.dataplane == 'xtables':
+        chains = lambda: re.findall(r'^-N (HN_(?:UP|DOWN)_\d+)', cmd('iptables-legacy', '-t', 'mangle', '-S', ns=GW), re.M)
+        assert len(chains()) >= 8, chains()
+    c.account()
+    second = lambda: list(c.days.get(day, {}).get('d2', [0, 0]))
     day = c.periods()[0]
+    before = second()
+    l.iperf(src='10.200.0.50', seconds=1)
+    c.account()
+    out['otherPart'] = [x - y for x, y in zip(second(), before)]
+    assert out['otherPart'][1] > 100000, out
 
     def wire():
         s = next(r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', 'show', 'dev', 'hncli', ns=LAN)))
@@ -468,12 +490,16 @@ def _(b):
         time.sleep(.5)
         c1, w1 = counted(), wire()
         out[name] = {'wire': [x - y for x, y in zip(w1, w0)], 'counted': [x - y for x, y in zip(c1, c0)]}
+    b.set(devices=[device(1, 10)])
+    if c.p.dataplane == 'xtables':
+        assert not chains(), 'lists of the larger policy stayed'
+    other = out.pop('otherPart')
     for name, r in out.items():
         main = 0 if 'Up' in name else 1
         assert r['wire'][main] > 900000, ('control', out)
         # Neighbour discovery and the like cross the wire but are nobody's traffic.
         assert all(-.01 * w - 3000 <= n - w <= .001 * w + 200 for n, w in zip(r['counted'], r['wire'])), out
-    return out
+    return {**out, 'otherPart': other}
 
 
 @check('quota_accounting_schedule')
@@ -547,6 +573,16 @@ def captured(p):
     time.sleep(.4)
     p.terminate()
     return [x for x in p.communicate(timeout=5)[0].splitlines() if x]
+
+
+def heard(ears, port):
+    """What the ears on uplinks 1 to 3 heard for this port of ECHO4, after proof that each of them does hear."""
+    code = "import socket,sys\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind((sys.argv[1],45999));s.sendto(b'x',(sys.argv[2],int(sys.argv[3])))"
+    for w in (W1, W2, W3):
+        cmd('python3', '-c', code, w, ECHO4, port, ns=GW)
+    rows = [captured(p) for p in ears]
+    assert len(rows) == 3 and all(any('.45999 > ' in x for x in r) for r in rows), ('control: an ear is deaf', [len(r) for r in rows])
+    return [x for r in rows for x in r if '.45999 > ' not in x]
 
 
 @check('vpn_wireguard')
@@ -1066,7 +1102,7 @@ def _(b):
     # A client that keeps asking, and an ear on every uplink for its question outside the tunnel.
     chatter = l.spawn(LAN, 'python3', '-c', f"import socket,time\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('{A}',45001))\nwhile True:s.sendto(b'x',('{ECHO4}',46000));time.sleep(.02)")
     sniff = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and udp port 46000') for i, w in ((1, W1), (2, W2), (3, W3))]
-    steps, bad, slow = [], [], 0
+    steps, bad, slow, leaked = [], [], 0, None
     try:
         total = attempt(None, False)
         names = list(calls)
@@ -1099,9 +1135,12 @@ def _(b):
             while not heal():
                 assert time.monotonic() < end, ('did not heal', n, [x for x in before if x not in kernel_state(c)][:6], [x for x in kernel_state(c) if x not in before][:6])
                 time.sleep(.5)
+        assert chatter.poll() is None, 'control: the client went on asking'
+        leaked = heard(sniff, 46000)
     finally:
         hn_core.stop(chatter)
-        leaked = sum((captured(p) for p in sniff), [])
+        for p in sniff:
+            hn_core.stop(p)
     assert not bad and not leaked, (bad[:6], len(bad), leaked[:3])
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1
     return {'stepsFailedOneByOne': total, 'slowestRollbackSeconds': round(slow, 1), 'packetsOutsideTunnel': 0}
