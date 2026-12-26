@@ -17,6 +17,7 @@ NAMES = [GW, *ISP, NET, LAN, GUEST]
 OWNED = Path('/run/homenet-gateway-owned')
 WORK = Path('/run/hn-lab')
 ECHO4, ECHO6, DNS, VPN_IP, XRAY_EXIT = '198.18.9.10', 'fd42:6:9::10', '198.18.9.53', '198.18.8.1', '198.18.8.3'
+DNS6 = 'fd42:6:9::53'
 HERE = Path(__file__).resolve().parent
 
 ECHO = '''import socket,sys,threading
@@ -119,7 +120,8 @@ class Lab:
             cmd('ip', '-6', 'route', 'add', 'default', 'via', z.gw6, ns=ns)
         for a in (ECHO4, DNS, VPN_IP, XRAY_EXIT):
             cmd('ip', 'address', 'add', a + '/32', 'dev', 'lo', ns=NET)
-        cmd('ip', 'address', 'add', ECHO6 + '/128', 'dev', 'lo', 'nodad', ns=NET)
+        for a in (ECHO6, DNS6):
+            cmd('ip', 'address', 'add', a + '/128', 'dev', 'lo', 'nodad', ns=NET)
         for i, (ns, w) in enumerate(zip(ISP, LAB.wans), 1):
             self.pair(GW, w.dev, ns, f'hnu{i}', [w.addr4 + '/24', w.addr6 + '/64'], [w.via4 + '/24', w.via6 + '/64'])
             self.pair(ns, f'hni{i}', NET, f'hnx{i}', [f'198.18.{i}.1/30', f'fd42:6:f{i}::1/64'], [f'198.18.{i}.2/30', f'fd42:6:f{i}::2/64'])
@@ -141,7 +143,7 @@ class Lab:
         only NOERROR; without root this server answers that question with an error."""
         stop(getattr(self, 'dns', None))
         self.dns = self.spawn(NET, 'dnsmasq', '--keep-in-foreground', '--conf-file=/dev/null', '--no-resolv', '--no-hosts', '--bind-interfaces', '--user=root',
-                   f'--listen-address={DNS}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66', '--address=/rebind.lab/10.200.0.10',
+                   f'--listen-address={DNS}', f'--listen-address={DNS6}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66', '--address=/rebind.lab/10.200.0.10',
                    '--txt-record=big.lab,' + ','.join([str(i) * 200 for i in range(8)]),
                    # Like a real server: an absent AAAA is "no data", neither REFUSED nor NXDOMAIN.
                    '--local=/vpn.lab.test/',
@@ -206,12 +208,13 @@ class Lab:
         return f'vless://{ident}@vpn.lab.test:{8443 + i}?{query}#lab{i}'
 
     # -- faults and shaping ----------------------------------------------
-    def outage(self, i, on):
-        """Break the ISP beyond its first hop: links stay up, nothing crosses."""
+    def outage(self, i, on, fam=None):
+        """Break the ISP beyond its first hop: links stay up, nothing crosses. fam: only IPv4 or only IPv6."""
+        rule = '' if fam is None else f'meta nfproto ipv{fam} drop; '
         ns = ISP[i - 1]
         cmd('nft', 'delete', 'table', 'inet', 'hn_fault', ns=ns, check=False)
         if on:
-            cmd('nft', '-f', '-', ns=ns, input='table inet hn_fault { chain f { type filter hook forward priority 0; policy drop; }\n}\n')
+            cmd('nft', '-f', '-', ns=ns, input='table inet hn_fault { chain f { type filter hook forward priority 0; policy ' + ('accept; ' + rule if rule else 'drop; ') + '}\n}\n')
 
     def netem(self, i, *args):
         for dev in (f'hnu{i}', f'hni{i}'):

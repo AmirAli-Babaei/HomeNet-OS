@@ -201,6 +201,89 @@ def _(b):
     return out
 
 
+@check('ipv4_and_ipv6_fail_and_return_alone')
+def _(b):
+    """Each family of an uplink has its own health: what still works is used, and nothing else is cut."""
+    c, l, six = b.core, b.lab, lambda i: f'fd42:6:{i}::1'
+    b.set()
+    want = lambda four, v6: b.until(lambda: (c.alive, c.alive6) == (four, v6))
+    assert want([1, 2, 3], [1, 2, 3]), (c.alive, c.alive6, c.rtt)
+    code = ("import socket,sys\nsrc,dst=sys.argv[1:]\ns=socket.socket(socket.AF_INET6 if ':' in src else socket.AF_INET,socket.SOCK_DGRAM);s.bind((src,45100));s.connect((dst,46000));s.settimeout(1.5)\n"
+            "for line in sys.stdin:\n s.send(b'x')\n try:print(s.recv(99).decode(),flush=True)\n except TimeoutError:print('TIMEOUT',flush=True)\n")
+    held = [l.spawn(LAN, 'python3', '-u', '-c', code, *x, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for x in ((A, ECHO4), (C6, ECHO6))]
+
+    def ask():
+        for p in held:
+            p.stdin.write('\n')
+            p.stdin.flush()
+        return [p.stdout.readline().strip() for p in held]
+    out = {'start': ask()}
+    try:
+        l.outage(1, True, 6)
+        assert want([1, 2, 3], [2, 3]), (c.alive, c.alive6, c.rtt)
+        out['ipv6Failed'] = [l.ask(), l.ask(C6), *ask()]
+        state = c.status()['wans'][0]
+        assert state['healthy'] and state['ipv4']['healthy'] and state['ipv6'] == {'present': True, 'measured': True, 'healthy': False, 'rttMs': None}, state
+        l.outage(1, False)
+        assert want([1, 2, 3], [1, 2, 3])
+        out['ipv6Back'] = [l.ask(), l.ask(C6), ask()[0]]
+        l.outage(1, True, 4)
+        assert want([2, 3], [1, 2, 3]), (c.alive, c.alive6, c.rtt)
+        out['ipv4Failed'] = [l.ask(), l.ask(C6), l.lookup('fresh4.gateway.lab')]
+        for i in (2, 3):
+            l.outage(i, True, 4)
+        assert want([], [1, 2, 3])
+        out['onlyIpv6Left'] = [l.ask(), l.ask(C6), l.lookup('fresh6.gateway.lab')]
+        for i in (1, 2, 3):
+            l.outage(i, True)
+        assert want([], [])
+        out['bothFailed'] = [l.ask(), l.ask(C6)]
+    finally:
+        for p in held:
+            hn_core.stop(p)
+        for i in (1, 2, 3):
+            l.outage(i, False)
+    assert want([1, 2, 3], [1, 2, 3])
+    out['back'] = [l.ask(), l.ask(C6)]
+    assert out == {'start': [W1, six(1)], 'ipv6Failed': [W1, six(2), W1, six(2)], 'ipv6Back': [W1, six(1), W1],
+                   'ipv4Failed': [W2, six(1), ECHO4], 'onlyIpv6Left': [None, six(1), ECHO4], 'bothFailed': [None, None], 'back': [W1, six(1)]}, out
+    return out
+
+
+@check('new_ipv6_prefix_or_gateway_leaves_ipv4_alone')
+def _(b):
+    c, l, w = b.core, b.lab, b.core.p.wans
+    b.set()
+    assert b.until(lambda: c.alive6 == [1, 2, 3]), c.rtt
+    whole = c.p
+    # The operator hands out another prefix and another gateway address on the same link.
+    cmd('ip', '-6', 'address', 'add', 'fd42:6:71::1/64', 'dev', w[0].dev, 'nodad', ns=GW)
+    cmd('ip', '-6', 'address', 'add', 'fd42:6:71::9/64', 'dev', 'hnu1', 'nodad', ns=ISP[0])
+    cmd('ip', '-6', 'route', 'add', 'fd42:6:71::/64', 'via', 'fd42:6:f1::1', ns=NET)
+    code = ("import socket,time\ns=socket.create_connection(('" + ECHO4 + "',5201),source_address=('" + A + "',45200));print('up',flush=True);input()\n"
+            "s.settimeout(3);s.send(b'x'*37);print('alive' if s.recv(1) else 'closed',flush=True)\n")
+    held = l.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert held.stdout.readline().strip() == 'up'
+        entry = lambda: [x for x in cmd('conntrack', '-L', '-p', 'tcp', '--orig-port-src', 45200, ns=GW, check=False).splitlines() if 'ESTABLISHED' in x]
+        before = len(entry())
+        c.move_wans(dataclasses.replace(whole, wans=(dataclasses.replace(w[0], addr6='fd42:6:71::1', via6='fd42:6:71::9'), *w[1:])))
+        during = {'v4': l.ask(), 'v6': l.ask(C6)}
+        assert b.until(lambda: c.alive6 == [1, 2, 3]), c.rtt
+        out = {'before': before, 'kept': len(entry()), 'during': during, 'after': {'v4': l.ask(), 'v6': l.ask(C6)}}
+        assert out == {'before': 1, 'kept': 1, 'during': {'v4': W1, 'v6': 'fd42:6:2::1'}, 'after': {'v4': W1, 'v6': 'fd42:6:71::1'}}, out
+    finally:
+        hn_core.stop(held)
+        c.move_wans(whole)
+        cmd('ip', '-6', 'route', 'del', 'fd42:6:71::/64', ns=NET, check=False)
+        cmd('ip', '-6', 'address', 'del', 'fd42:6:71::1/64', 'dev', w[0].dev, ns=GW, check=False)
+        cmd('ip', '-6', 'address', 'del', 'fd42:6:71::9/64', 'dev', 'hnu1', ns=ISP[0], check=False)
+        b.set()
+    assert b.until(lambda: c.alive6 == [1, 2, 3]) and l.ask(C6) == 'fd42:6:1::1'
+    l.speed_servers()
+    return out
+
+
 @check('weighted_and_latency')
 def _(b):
     b.set(wan={'mode': 'weighted', 'weights': [2, 1, 1]})
@@ -217,7 +300,7 @@ def _(b):
     finally:
         for i in (1, 2):
             b.lab.netem(i)
-    return {'distribution': counts, 'rtt': b.core.latency.rtt}
+    return {'distribution': counts, 'rtt': b.core.latency[4].rtt}
 
 
 @check('transaction_rollback')

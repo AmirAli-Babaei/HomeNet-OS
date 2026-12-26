@@ -45,6 +45,7 @@ class Platform:
     dataplane: str = 'nftables'  # or 'xtables', see hn_backend
     mptcp: bool = True
     dns: tuple = ('198.18.9.53',)
+    dns6: tuple = ()  # IPv6 resolvers of the operators. Without one IPv6 cannot be measured and follows IPv4.
     offload: tuple = ()  # kernel modules that forward traffic past netfilter and tc
 
 
@@ -52,4 +53,5 @@ LAB = Platform(
     ns='hn_gateway',
     zones=(Zone('lan', 'hnlan', '10.200.0.1', '10.200.0.0/24', 'fd42:6:200::1', 'fd42:6:200::/64'),
            Zone('guest', 'hnguest', '10.200.1.1', '10.200.1.0/24', 'fd42:6:201::1', 'fd42:6:201::/64')),
-    wans=tuple(Wan(f'hnw{i}', f'10.10{i}.1.1', f'10.10{i}.1.2', f'fd42:6:{i}::1', f'fd42:6:{i}::2') for i in (1, 2, 3)))
+    wans=tuple(Wan(f'hnw{i}', f'10.10{i}.1.1', f'10.10{i}.1.2', f'fd42:6:{i}::1', f'fd42:6:{i}::2') for i in (1, 2, 3)),
+    dns6=('fd42:6:9::53',))

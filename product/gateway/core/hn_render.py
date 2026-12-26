@@ -54,13 +54,13 @@ def forward_allowed(config, forward, alive, up):
     the tunnel), and none on a disabled or unhealthy WAN."""
     device = next(d for d in config['devices'] if d['id'] == forward['device'])
     return (not device['blocked'] and config['wan']['enabled'][forward['wan'] - 1]
-            and forward['wan'] in alive and dns_tunnel(config, device['id'], up) is False)
+            and forward['wan'] in (alive[4] if isinstance(alive, dict) else alive) and dns_tunnel(config, device['id'], up) is False)
 
 
 def reachable(alive, platform, fam):
-    """Health is measured over IPv4. An uplink without an address in a family cannot carry it,
-    and must not keep it from another uplink that can."""
-    return [i for i in alive if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
+    """alive: healthy uplinks, one list for both families or {4: [...], 6: [...]}. An uplink without an
+    address in a family cannot carry it, and must not keep it from another uplink that can."""
+    return [i for i in (alive[fam] if isinstance(alive, dict) else alive) if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
 
 
 def remaining(row, used_day, used_month):
@@ -73,7 +73,7 @@ def remaining(row, used_day, used_month):
 
 
 def nft(config, alive, up, profiles, usage, hour, platform=LAB):
-    """alive: healthy WANs in preference order. up: healthy tunnel ids.
+    """alive: healthy WANs in preference order, see reachable(). up: healthy tunnel ids.
     usage(key, period) returns the bytes already used, e.g. usage('d1', 'day')."""
     c, L = config, []
     lans = quoted(z.dev for z in platform.zones)
@@ -145,7 +145,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
              'ip6 saddr :: counter drop comment "link_local_egress"',
              'ct mark != 0 goto steer']
     paths4, paths6 = (reachable(alive, platform, fam) for fam in (4, 6))
-    families = [('', alive)] if paths4 == paths6 == list(alive) else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
+    families = [('', paths4)] if paths4 == paths6 else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
     for r in ordered_rules(c):
         if r['device']:
             heads = [(m, paths6 if m.startswith('ip6') else paths4) for m in matches(devices[r['device']], 'saddr')]

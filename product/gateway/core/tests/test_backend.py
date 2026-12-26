@@ -504,7 +504,7 @@ class Controller(unittest.TestCase):
                 self.assertTrue(kept and all(u in (list(new), chosen) for u in kept), 'going back must not bring the old ones')
                 self.assertFalse([a for a, _t in self.k.log if a[0] == 'conntrack'], 'no connection is cut')
                 served = [x[7:] for x in (hn_core.RUN / 'dns0.conf').read_text().splitlines() if x.startswith('server=')]
-                self.assertEqual(served, chosen or list(new), 'the running DNS server uses them')
+                self.assertEqual(served, (chosen or list(new)) + list(self.core.p.dns6), 'the running DNS server uses them')
                 self.core.close()
                 newer = dataclasses.replace(self.core.p, dns=('192.0.2.99',))  # changed while the power was off
                 self.core = self.start(newer)
@@ -900,7 +900,7 @@ class Controller(unittest.TestCase):
     def test_uplink_rule_moves_and_leaves_others(self):
         other = ('-4', {'pref': '80', 'to': '192.0.2.1', 'lookup': '250'})
         self.k.rules.append(other)
-        self.core.follow(2)
+        self.core.follow(2, 2)
         self.assertEqual([r[1]['lookup'] for r in self.k.rules if r[1]['pref'] == '80'], ['250', '102', '102', '102', '102'])
 
     def test_zone_without_ipv6_gets_no_ipv6_route(self):
