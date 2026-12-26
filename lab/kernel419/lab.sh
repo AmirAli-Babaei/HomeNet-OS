@@ -4,7 +4,8 @@
 # lab.sh caps-k419|caps-knew: try each kernel capability and print the matrix (capabilities.py).
 # lab.sh cost-k419|cost-knew: memory, rules, time of the core; with "speed": throughput with many devices (resources.py).
 # lab.sh stress-k419|stress-knew [minutes] [seed]: random changes and faults (stress.py).
-# lab.sh latency-k419|latency-knew [rounds] [seconds]: where slow answers on a full line lose their time (latency_trace.py).
+# lab.sh long-k419|long-knew [minutes] [seed]: downloads that never stop while everything around them changes (longrun.py).
+# lab.sh latency-k419|latency-knew [rounds] [seconds] [htb]: where slow answers on a full line lose their time (latency_trace.py).
 # lab.sh multipath: one connection over three uplinks without MPTCP (lab/multipath).
 k=$1; shift
 root=$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))
@@ -14,6 +15,7 @@ case $k in
   multipath) k=k419 f=qualify_multipath.py ;;
   caps-*) k=${k#caps-} f=capabilities.py ;;
   cost-*) k=${k#cost-} f=resources.py ;;
+  long-*) k=${k#long-} f=longrun.py ;;
   stress-*) k=${k#stress-} f=stress.py ;;
   latency-*) k=${k#latency-} f=latency_trace.py ;;
   *) f=qualify.py ;;

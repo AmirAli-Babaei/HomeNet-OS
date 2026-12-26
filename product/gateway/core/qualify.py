@@ -650,12 +650,12 @@ def _(b):
     # A power cut: the counters are gone, the file is from the last time it was written, and it may be half written.
     c.save()
     used = c.usage('d1', 'day')
-    (c.state / 'core.json.tmp').write_text('{"schema": 2, "conf')
+    (c.state / '.core.json.0123').write_text('{"schema": 2, "conf')
     c.close()
     reset(l)
     b.core = c = Core(state=c.state)
     c.start()
-    assert used <= c.usage('d1', 'day') < used + 5000, (used, c.usage('d1', 'day'))
+    assert not list(c.state.glob('.core.json.*')) and used <= c.usage('d1', 'day') < used + 5000, (used, c.usage('d1', 'day'))
     assert b.until(lambda: c.up == [1, 2], 40), c.rtt
     measure('afterPowerCut')
     return out

@@ -153,6 +153,8 @@ class Core:
         # continuous: that this counting never stopped since a believed time. saved_time: what the disk said, until it is passed.
         self.clock_state, self.known, self.continuous, self.saved_time, self.last_period = 'unknown', None, False, None, None
         self.resolvers = [list(platform.dns), list(platform.dns6)]
+        for half in state.glob('.*.json.*'):  # a power cut in the middle of atomic(); one of them may hold keys
+            half.unlink(missing_ok=True)
         self.load()
         self.trust_clock()
 
