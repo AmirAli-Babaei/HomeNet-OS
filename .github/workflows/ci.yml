@@ -57,6 +57,9 @@ jobs:
             echo "tests/test_device_evidence.py not present on this branch; skipping."
           fi
 
+      - name: Run the userspace multipath proof of concept on loopback
+        run: python -B lab/multipath/test_multipath.py
+
       - name: Run gateway core Python tests when present
         run: |
           if [ -d product/gateway/core/tests ]; then
