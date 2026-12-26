@@ -204,6 +204,7 @@ function createVpnRuntimeHost(options = {}) {
   let runtime = null;
   let fetcher = null;
   let mutationBusy = false;
+  let timedOutMutationPending = false;
   // Last-known-good, secret-scrubbed. Updated ONLY by successful reads /
   // successful refresh; a failed refresh must leave this byte-identical.
   let lastKnownGood = null;
@@ -262,11 +263,30 @@ function createVpnRuntimeHost(options = {}) {
   }
 
   // Raw bridge call (already authorised). Throws on timeout/bridge throw.
-  async function callBridge(op, input, role) {
-    return withTimeout(
-      () => bridge.dispatch(op, input, { role, nowMs: now() }),
-      timeoutMs,
-    );
+  async function callBridge(op, input, role, { onTimeoutHold = false } = {}) {
+    const bridgePromise = Promise.resolve().then(() => bridge.dispatch(op, input, { role, nowMs: now() }));
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const e = new Error('OPERATION_TIMEOUT'); e.code = 'OPERATION_TIMEOUT'; reject(e);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([bridgePromise, timeout]);
+    } catch (err) {
+      if (onTimeoutHold && err && err.code === 'OPERATION_TIMEOUT') {
+        timedOutMutationPending = true;
+        // Keep the mutation lock held until the underlying bridge promise settles
+        // so a second mutation cannot overlap a hidden timed-out operation.
+        bridgePromise.then(() => {}, () => {}).finally(() => {
+          timedOutMutationPending = false;
+          mutationBusy = false;
+        });
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   // Snapshot of config/tunnel plane for refresh preservation. Best-effort:
@@ -333,7 +353,7 @@ function createVpnRuntimeHost(options = {}) {
       }
       let r;
       try {
-        r = await callBridge(op, clean, role);
+        r = await callBridge(op, clean, role, { onTimeoutHold: mutating });
       } catch (e) {
         const code = e && e.code === 'OPERATION_TIMEOUT' ? 'OPERATION_TIMEOUT' : 'RUNTIME_UNAVAILABLE';
         if (op === 'refreshSubscription') return await refreshFailure(op, code, prior, role);
@@ -365,7 +385,7 @@ function createVpnRuntimeHost(options = {}) {
       }
       return { http: body.ok ? 200 : mapError(body.code).http, body };
     } finally {
-      if (mutating) mutationBusy = false;
+      if (mutating && !timedOutMutationPending) mutationBusy = false;
     }
   }
 
