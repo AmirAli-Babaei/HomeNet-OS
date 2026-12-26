@@ -165,6 +165,12 @@ class VpnSubscriptionManager {
       .map(({ profile, health }) => toPublicProfile(profile, health));
   }
 
+  // Public, secret-free evaluated candidate view for group/policy engines (no rawNode).
+  getEvaluatedCandidates({ nowMs = Date.now(), scoringProfile = 'default' } = {}) {
+    return this._candidates(nowMs, scoringProfile)
+      .map(({ profile, health }) => ({ profile: toPublicProfile(profile, health), health }));
+  }
+
   getRefreshStatus() {
     return { sources: this.lifecycle.status(), lastRefreshResult: this.lastRefreshResult };
   }

@@ -37,8 +37,8 @@ function createVpnIntegrationAdapter({ manager, groupManager = null, runtimeMana
   function authorize(op, role) {
     const needed = OPERATION_RBAC[op];
     if (!needed) return fail(op, 'UNKNOWN_OPERATION');
-    if (needed === 'admin' && role !== 'admin') return fail(op, 'ADMIN_REQUIRED');
     if (role !== 'admin' && role !== 'viewer') return fail(op, 'AUTH_REQUIRED');
+    if (needed === 'admin' && role !== 'admin') return fail(op, 'ADMIN_REQUIRED');
     return null;
   }
 
@@ -46,7 +46,10 @@ function createVpnIntegrationAdapter({ manager, groupManager = null, runtimeMana
     contractVersion: CONTRACT_VERSION,
     rbac: OPERATION_RBAC,
 
-    async dispatch(op, input = {}, { role = 'viewer', nowMs = Date.now() } = {}) {
+    async dispatch(op, input = {}, ctx = {}) {
+      const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+      const role = Object.prototype.hasOwnProperty.call(safeCtx, 'role') ? safeCtx.role : 'viewer';
+      const nowMs = Number.isFinite(safeCtx.nowMs) ? safeCtx.nowMs : Date.now();
       const denied = authorize(op, role);
       if (denied) return denied;
 
