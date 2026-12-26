@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "scope": "isolated-qemu-core-vpn",
+  "timestamp": "2026-12-26T13:35:15.341Z",
+  "expected": [
+    "single_path_direct_vs_tunnel"
+  ],
+  "exit": 0,
+  "guestExit": 0,
+  "powerOff": true,
+  "timeout": false,
+  "result": {
+    "passed": 1,
+    "failed": []
+  },
+  "clean": "EMPTY",
+  "parseError": null,
+  "tests": [
+    {
+      "name": "single_path_direct_vs_tunnel",
+      "status": "PASS",
+      "evidence": {
+        "1": {
+          "shapedKbit": 4000,
+          "directIdentityVerified": true,
+          "tunnelIdentityVerified": true,
+          "direct": {
+            "downKbit": 3792.4276351870544,
+            "upKbit": 3822.374256179197
+          },
+          "tunnel": {
+            "downKbit": 3710.4778683461745,
+            "upKbit": 3738.0281259010194
+          }
+        },
+        "3": {
+          "shapedKbit": 8000,
+          "directIdentityVerified": true,
+          "tunnelIdentityVerified": true,
+          "direct": {
+            "downKbit": 7625.70918426905,
+            "upKbit": 7645.37169133474
+          },
+          "tunnel": {
+            "downKbit": 7461.816045768278,
+            "upKbit": 7475.65498894303
+          }
+        }
+      },
+      "seconds": 118.2
+    }
+  ],
+  "probes": [],
+  "rawLog": "D:\\HomeNet OS\\worktrees\\hn-n1\\lab\\gateway-qemu\\core\\logs\\bonding-1798291981802-cfcb.log"
+}

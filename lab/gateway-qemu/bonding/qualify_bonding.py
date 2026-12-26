@@ -79,9 +79,17 @@ class Links:
     def speeds(self, low, seconds=5, high=None):
         """Both directions of one connection, and the share of the download on each link."""
         l, before = self.b.lab, self.carried()
-        down = rate(lambda: l.iperf(seconds=seconds), lambda x: x <= low, lambda x: high and x > high)
+        def measure(down):
+            start = time.monotonic()
+            value = l.iperf(seconds=seconds, down=down)
+            print('HN_BOND_PROBE', json.dumps({'direction': 'down' if down else 'up', 'kbit': value,
+                  'floorKbit': low, 'ceilingKbit': high, 'seconds': seconds,
+                  'elapsedSeconds': round(time.monotonic() - start, 3), 'scale': self.scale,
+                  'wans': sorted(self.b.core.alive)}), flush=True)
+            return value
+        down = rate(lambda: measure(True), lambda x: x <= low, lambda x: high and x > high)
         used = [y - x for x, y in zip(before, self.carried())]
-        up = rate(lambda: l.iperf(seconds=seconds, down=False), lambda x: x <= low, lambda x: high and x > high)
+        up = rate(lambda: measure(False), lambda x: x <= low, lambda x: high and x > high)
         return {'downKbit': round(down), 'upKbit': round(up), 'share': [round(x / sum(used), 2) for x in used]}
 
     def stream(self, seconds, events):
@@ -111,6 +119,27 @@ class Links:
 def links(b):
     b.links = getattr(b, 'links', None) or Links(b)
     return b.links
+
+
+@check('single_path_direct_vs_tunnel')
+def _(b):
+    """Measure both directions on the same shaped path with and without Xray."""
+    n, out = links(b), {}
+    shaped = n.shape()
+    for i in (1, 3):
+        n.use((i,))
+        b.set(devices=[device(1, 10)], wan={'enabled': [j == i for j in (1, 2, 3)]},
+              rules=[rule(1, 'forced', i)])
+        assert b.until(lambda: b.core.alive == [i], 40), b.core.alive
+        assert b.lab.ask(kind='tcp') == f'10.10{i}.1.1', 'direct path identity not proven'
+        direct = {'downKbit': b.lab.iperf(seconds=8), 'upKbit': b.lab.iperf(seconds=8, down=False)}
+        n.use((i,))
+        assert b.lab.ask(kind='tcp') == XRAY_EXIT, 'tunnel path identity not proven'
+        tunnel = {'downKbit': b.lab.iperf(seconds=8), 'upKbit': b.lab.iperf(seconds=8, down=False)}
+        assert all(v > 0 for v in (*direct.values(), *tunnel.values())), 'payload transfer required'
+        out[str(i)] = {'shapedKbit': shaped[i - 1], 'directIdentityVerified': True,
+                       'tunnelIdentityVerified': True, 'direct': direct, 'tunnel': tunnel}
+    return out
 
 
 @check('every_combination_of_links_adds_up')

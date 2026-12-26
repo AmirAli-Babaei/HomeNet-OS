@@ -1,0 +1,22 @@
+{
+  "scope": "isolated-qemu",
+  "test": "vpn_wireguard",
+  "tests": [
+    {
+      "name": "vpn_wireguard",
+      "status": "PASS",
+      "evidence": {
+        "v4": "10.250.1.2",
+        "v6": "fd42:6:251::2",
+        "tcp": "10.250.1.2",
+        "other": "10.101.1.1",
+        "secondsToRecoverAfterWanLoss": 3.7,
+        "cleartextPacketsDuringOutage": 0
+      },
+      "seconds": 38.1
+    }
+  ],
+  "guestExit0": true,
+  "cleanupEmpty": true,
+  "powerOff": true
+}
