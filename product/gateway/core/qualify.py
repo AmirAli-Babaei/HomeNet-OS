@@ -433,7 +433,8 @@ def _(b):
                 c.cake = kind
                 b.set(wan=shape())
                 assert c.shapers[1].now()['downKbit'] == 5100
-                row['cake' if kind else 'htbFqCodel'] = load(down)
+                # Only a throughput below the floor is taken again, and only if the guest was paused (see rate).
+                row['cake' if kind else 'htbFqCodel'] = rate(lambda: load(down), lambda x: x['kbit'] <= .6 * 5100, lambda x: x['kbit'] > 5100 * 1.05)
         # A mobile link: the capacity falls to a third while the rate was set for all of it.
         b.set(wan=only)
         c.cake = real
@@ -455,7 +456,9 @@ def _(b):
         assert all(r['medianMs'] < bad['medianMs'] / 3 and r['p95Ms'] < bad['p95Ms'] / 2 and r['kbit'] > .6 * 5100 and r['lost'] < 2 for r in row.values()), (out, bad)
         row['withoutQueue'] = bad
     a = out['afterTheLineShrank']
-    assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['lost'] < 2 and a['adaptive']['kbit'] > 1000, out
+    # With the fixed rate the queue may grow until the line counts as down and its flows are cut: p95 sees both.
+    assert a['fixed']['p95Ms'] > 300, ('control: a fixed rate leaves a long queue', out)
+    assert a['adaptive']['medianMs'] < 100 and a['adaptive']['p95Ms'] < a['fixed']['p95Ms'] / 2 and a['adaptive']['lost'] < 2 and a['adaptive']['kbit'] > 1000, out
     return out
 
 
