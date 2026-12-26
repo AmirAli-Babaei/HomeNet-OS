@@ -14,7 +14,7 @@ import re
 import hn_render
 from hn_config import in_hours, need
 from hn_platform import LAB
-from hn_render import VPN, dns_tunnel, forward_allowed, hairpins, ordered_rules, reachable, remaining, restricted
+from hn_render import VPN, dns_tunnel, forward_allowed, hairpins, ordered_rules, proven6, reachable, remaining, restricted
 from hn_vpn import DNS_OUT, TPROXY
 
 HOOKS = {'mangle': (('PREROUTING', 'HN_PRE'), ('POSTROUTING', 'HN_POST')),
@@ -207,7 +207,7 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     # After the DNS rows: a forward of port 53 gives nobody at home another resolver.
     pins = list(hairpins(forwards, ip, platform))
     rows += [f'-i {z.dev} -d {a} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}' for f, z, a in pins]
-    N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]
+    N = {'HN_DNAT': rows, 'HN_SNAT': [f'-o {d} ! -s fe80::/10 -j SNAT --to-source {a}' for d, a in proven6(platform) if not v4] + [f'-o {x} -j MASQUERADE' for x in [w.dev for w in wans] + [f'hnwg{t}' for t in wg]]
          # The device must answer through the router, which alone knows the translation. So it sees the router's address.
          + [f'-o {z.dev} -s {z.net4} -d {ip[f["device"]]} -p {f["protocol"]} --dport {f["toPort"]} -m conntrack --ctstate DNAT -j MASQUERADE' for f, z, _ in pins]}
     if pins:

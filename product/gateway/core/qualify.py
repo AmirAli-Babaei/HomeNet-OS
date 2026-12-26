@@ -279,8 +279,8 @@ def _(b):
         cmd('ip', '-6', 'address', 'del', 'fd42:6:71::1/64', 'dev', w[0].dev, ns=GW, check=False)
         cmd('ip', '-6', 'address', 'del', 'fd42:6:71::9/64', 'dev', 'hnu1', ns=ISP[0], check=False)
         b.set()
+        l.speed_servers()  # one of them was busy with the held connection
     assert b.until(lambda: c.alive6 == [1, 2, 3]) and l.ask(C6) == 'fd42:6:1::1'
-    l.speed_servers()
     return out
 
 
