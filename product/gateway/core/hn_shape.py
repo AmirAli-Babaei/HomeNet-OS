@@ -4,6 +4,8 @@ Pure: it only writes tc lines. CAKE where the kernel has it, otherwise HTB with 
 config['wan']['shape'] is optional: one entry per uplink, None or
 {'downKbit', 'upKbit', 'downMinKbit', 'upMinKbit'}; 0 means no limit. With a minimum the rate follows the line
 between the two values (hn_autorate), for mobile links whose capacity changes."""
+import re
+
 from hn_autorate import LIMITED, CakeAutorate, packets_time
 
 KEYS = {'downKbit': 'downMinKbit', 'upKbit': 'upMinKbit'}
@@ -51,6 +53,13 @@ def lines(i, dev, rates, cake):
     if rates.get('downKbit'):
         out += [f'qdisc add dev {dev} clsact', f'filter add dev {dev} ingress matchall action mirred egress redirect dev {ifb(i)}', *queue(ifb(i), rates['downKbit'], cake, True)]
     return out
+
+
+def statistics(text, cake):
+    """{waiting packets, dropped packets} of our queue, from "tc -s qdisc show dev X"; None when it is not there."""
+    own = re.search(rf'^qdisc \w+ {HANDLE if cake else LEAF}: (.*?)(?=^qdisc |\Z)', text, re.S | re.M)
+    got = own and re.search(r'dropped (\d+).*?backlog \w+ (\d+)p', own[1], re.S)
+    return {'waitingPackets': int(got[2]), 'droppedPackets': int(got[1])} if got else None
 
 
 class Rates:

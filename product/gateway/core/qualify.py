@@ -600,6 +600,67 @@ def _(b):
     return {**out, 'otherPart': other}
 
 
+@check('accounting_through_tunnels_counts_once')
+def _(b):
+    """In a tunnel each byte crosses the router twice, and once more on the uplink with its wrapping. A device is charged
+    once, for what crossed its own cable; through two tunnels, with losses, while the rules are made anew, after the
+    counters were deleted, and across a restart that kept nothing but the file."""
+    c, l, out = b.core, b.lab, {}
+    for i in (1, 2):
+        if i not in c.profiles:
+            c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+    cfg = dict(devices=[device(1, 10), device(2, 11)], vpn={'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in (1, 2)]}, rules=[rule(1, 'vpn', tunnels=[1, 2])])
+    b.set(**cfg)
+    assert b.until(lambda: c.up == [1, 2] and c.alive == [1, 2, 3]) and l.ask() == '10.250.1.2', c.rtt
+    l.spawn(NET, 'iperf3', '-s', '-B', ECHO6, '-p', '5206')
+    time.sleep(.5)
+
+    def bytes_of(ns, *devices):
+        rows = {r['ifname']: r['stats64'] for r in json.loads(cmd('ip', '-j', '-s', 'link', ns=ns)) if 'stats64' in r}
+        return sum(rows[d][x]['bytes'] - 14 * rows[d][x]['packets'] for d in devices for x in ('rx', 'tx'))
+
+    def counted():
+        b.core.account()
+        return b.core.usage('d1', 'day')
+
+    def measure(name, during=lambda: None, args=('-c', ECHO4, '-B', A, '-p', 5201, '-R', '-n', '3M')):
+        before = counted(), bytes_of(LAN, 'hncli'), bytes_of(GW, 'hnw1', 'hnw2', 'hnw3')
+        run = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', *map(str, args), '-J'], stdout=subprocess.PIPE, text=True)
+        time.sleep(.4)
+        during()
+        r = json.loads(run.communicate(timeout=60)[0])
+        assert 'sum_received' in r.get('end', {}), (name, r.get('error'))
+        time.sleep(.5)
+        got, lan, wan = (y - x for x, y in zip(before, (counted(), bytes_of(LAN, 'hncli'), bytes_of(GW, 'hnw1', 'hnw2', 'hnw3'))))
+        payload = r['end']['sum_received']['bytes']
+        # What a tunnel adds to the uplink is the operator's bill and nobody's quota here: shown, not charged.
+        out[name] = {'payload': payload, 'lan': lan, 'counted': got, 'uplinks': wan, 'wrappingPercent': round(100 * (wan / lan - 1), 1), 'senderRetransmits': r['end'].get('sum_sent', {}).get('retransmits')}
+        assert payload > 2_900_000 and -.01 * lan - 3000 <= got - lan <= .001 * lan + 200, (name, out)
+        assert wan > lan, ('control: the wrapping is on the uplink', out)
+    measure('tunnel')
+    measure('tunnelIPv6', args=('-c', ECHO6, '-B', C6, '-p', 5206, '-R', '-n', '3M'))
+    measure('twoTunnels', args=('-c', ECHO4, '-B', A, '-p', 5201, '-R', '-n', '3M', '-P', 6))
+    measure('rulesMadeAnew', during=lambda: [c.install(c.config) for _i in range(4)])
+    l.netem(1, 'netem', 'delay', '5ms', 'loss', '2%')
+    try:
+        measure('withLosses')
+    finally:
+        l.netem(1)
+    assert out['withLosses']['senderRetransmits'], ('control: something was sent twice', out)
+    # A power cut: the counters are gone, the file is from the last time it was written, and it may be half written.
+    c.save()
+    used = c.usage('d1', 'day')
+    (c.state / 'core.json.tmp').write_text('{"schema": 2, "conf')
+    c.close()
+    reset(l)
+    b.core = c = Core(state=c.state)
+    c.start()
+    assert used <= c.usage('d1', 'day') < used + 5000, (used, c.usage('d1', 'day'))
+    assert b.until(lambda: c.up == [1, 2], 40), c.rtt
+    measure('afterPowerCut')
+    return out
+
+
 @check('quota_accounting_schedule')
 def _(b):
     c, l = b.core, b.lab

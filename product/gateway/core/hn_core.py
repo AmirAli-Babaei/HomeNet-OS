@@ -1059,6 +1059,17 @@ class Core:
         return {'present': present, 'measured': present and own, 'healthy': present and self.healthy(i, fam),
                 'rttMs': self.rtt.get(f'w{i}' if fam == 4 else f'w{i}v6')}
 
+    def shaping(self, i):
+        """What the panel may show of the queue of one uplink; None without one."""
+        s, w = self.shapers.get(i), self.p.wans[i - 1]
+        if s is None:
+            return None
+        out = {'engine': 'cake' if self.cake else 'htb-fq_codel'}
+        for name, k, dev in (('down', 'downKbit', hn_shape.ifb(i)), ('up', 'upKbit', w.dev)):
+            text = cmd('tc', '-s', 'qdisc', 'show', 'dev', dev, ns=self.ns, check=False).stdout if s.row[k] else ''
+            out[name] = {'adaptive': k in s.auto, 'nowKbit': s.now()[k], 'maxKbit': s.row[k], 'minKbit': s.row[hn_shape.KEYS[k]], 'queue': hn_shape.statistics(text, self.cake)} if s.row[k] else None
+        return out
+
     def status(self):
         self.account()
         day, month, hour = self.periods()
@@ -1066,10 +1077,11 @@ class Core:
         return {'schema': 2, 'source': 'isolated-linux-namespaces', 'status': 'SIMULATED', 'applied': False,
                 'revision': self.revision, 'config': copy.deepcopy(self.config),
                 'pendingSeconds': max(0, round(self.pending['deadline'] - time.monotonic())) if self.pending else None,
-                'wans': [{'id': i, 'healthy': self.healthy(i, 4) or self.healthy(i, 6), 'ipv4': self.family(i, 4), 'ipv6': self.family(i, 6), 'rttMs': self.rtt.get(f'w{i}'), 'shapedKbit': self.shapers[i].now() if i in self.shapers else None, 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
+                'wans': [{'id': i, 'healthy': self.healthy(i, 4) or self.healthy(i, 6), 'ipv4': self.family(i, 4), 'ipv6': self.family(i, 6), 'rttMs': self.rtt.get(f'w{i}'), 'shapedKbit': self.shapers[i].now() if i in self.shapers else None, 'shaping': self.shaping(i), 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
                          for i, w in enumerate(self.p.wans, 1)],
                 'selected': self.alive, 'selected6': self.alive6, 'uplink': self.uplink, 'uplink6': self.uplink6,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
+                'dataplane': self.p.dataplane, 'bonding': {'available': self.p.mptcp, 'activePaths': sorted(self.endpoints)},
                 'clockTrusted': self.clock_ok, 'clock': self.clock_state, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
                 'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
                 'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
