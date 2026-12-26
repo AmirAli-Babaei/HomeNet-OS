@@ -46,5 +46,19 @@
 - `getExplainability()` → ترکیب تصمیم، سیاست، FSM و خلاصهٔ سلامت
 - `serializeState()` / `restoreState(json)` → ذخیره و بازیابی اتمی تنظیمات غیرمحرمانه (رد schema نامعتبر بدون تخریب وضعیت فعلی)
 
-## ۴. روش بازگشت (Rollback)
-تمام تغییرات HN-N2 صرفاً روی شاخهٔ ایزولهٔ `feat/hn-n2-subscription-selection` قرار دارند. برای Rollback کامل بدون تأثیر روی `main`: بستن Draft PR یا `git revert` کمیت‌های این شاخه. هیچ تغییر پایداری روی دیتابیس، مودم یا سرویس عملیاتی ایجاد نشده است.
+## ۴. یافته‌های واقعی مأموریت HN-N2B (تأیید باینری رسمی `Xray-core v26.12.22` و `sing-box v1.14.11`)
+
+- **کشف Breaking Change واقعی در `Xray-core v26.12.22`:** ساختارهای `settings.vnext` (VLESS/VMess) و `settings.servers` (Trojan/Shadowsocks) حذف و به **`settings` تخت (`address`, `port`, ...)** منتقل شده‌اند و `realitySettings` از **`password`** استفاده می‌کند. پشتیبانی دوحالتهٔ `xrayFormat: 'legacy' | 'flat'` در `config-render.cjs` و پرچم `capabilities.xray.flatSettings` در `engine-router.cjs` اضافه شد.
+- **ماتریس اعتبارسنجی باینری واقعی (`core-lab-validate.cjs`):** **`25/25 PASS`** با باینری‌های رسمی پین‌شده و تأییدشده با `SHA-256`:
+  - `Xray-core v26.12.22` (`70d9c5ea...`): هر ۱۰ پروتکل/Transport (`vless-tcp-tls`, `vless-tcp-reality`, `vless-xhttp-tls`, `vless-xhttp-reality`, `vless-ws-tls`, `vless-grpc-tls`, `vless-httpupgrade-tls`, `vmess-ws-tls`, `trojan-tcp-tls`, `shadowsocks-aead`) **PASS**
+  - `sing-box v1.14.11` (`4ee31200...`): هر ۱۰ پروتکل/Transport (`vless-tcp-tls`, `vless-tcp-reality`, `vless-ws-tls`, `vless-grpc-tls`, `vless-httpupgrade-tls`, `vmess-ws-tls`, `trojan-tcp-tls`, `shadowsocks-aead`, `hysteria2-obfs`, `tuic-v5`) **PASS**
+  - ۴ رد صریح Fail-Closed + آداپتور WARP/WireGuard: **PASS**
+- **ماژول‌های جدید HN-N2B (`product/subscription/`):**
+  - `runtime-manager.cjs`: ماشین حالت ۹وضعیتی (`TunnelRuntime`) + `MultiTunnelManager` ضد برخورد پورت/شناسه
+  - `groups-policies.cjs`: گروه‌های VPN (۱۰ حالت، قالب‌ها، عضویت اشتراکی بدون تداخل)، قوانین سرویس (`openai`/`gemini`/`spotify`/`gaming`/...) و دستگاه (`device` → `device_group` → `guest` → `unknown` → `fail_closed`)
+  - `automation.cjs`: `SubscriptionAutomation` (`ETag`/`Last-Modified`/`304`/Cancel/Retry)، `runAdvancedProbe` (تفکیک صریح TCP از `throughTunnelVerified`) و `PersistentVpnStateStore` (اتمی + مهاجرت `v0→v1` + بازیابی فایل خراب)
+  - `muse-contract.cjs`: قرارداد ۱۵ عملیاتی پایدار با RBAC (`viewer`/`admin`) برای Muse AI (بدون دستکاری فایل‌های PR `#120`)
+  - `hn-n2b-stress-benchmark.cjs`: بنچمارک استرس ۱۰٬۰۰۰ پروفایل (Median/P95 + RSS/Heap — ۱۰۰ نمونه رندر جداگانه اندازه‌گیری و گزارش شده است).
+
+## ۵. روش بازگشت (Rollback)
+تمام تغییرات HN-N2 و HN-N2B صرفاً روی شاخهٔ ایزولهٔ `feat/hn-n2-subscription-selection` قرار دارند. برای Rollback کامل بدون تأثیر روی `main`: بستن Draft PR یا `git revert` کمیت‌های این شاخه. هیچ تغییر پایداری روی دیتابیس، مودم یا سرویس عملیاتی ایجاد نشده است.

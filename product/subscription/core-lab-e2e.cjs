@@ -353,6 +353,146 @@ async function main() {
       }));
     }
 
+    // Case 7: REAL Xray VLESS + WebSocket + TLS (pinned cert)
+    {
+      const srvPort = await freePort();
+      const socksPort = await freePort();
+      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=ws&security=tls&sni=lab.invalid&path=/hnws&host=lab.invalid#WS`), { tag: 'proxy', xrayFormat: 'flat' });
+      clientOut.streamSettings.tlsSettings.pinnedPeerCertSha256 = pinSha256;
+      const srvCfg = writeJson('xr-ws-srv.json', {
+        log: { loglevel: 'warning' },
+        inbounds: [{
+          listen: '127.0.0.1', port: srvPort, protocol: 'vless',
+          settings: { clients: [{ id: UUID }], decryption: 'none' },
+          streamSettings: {
+            network: 'ws', security: 'tls',
+            wsSettings: { path: '/hnws' },
+            tlsSettings: { certificates: [{ certificateFile: certPath, keyFile: keyPath }] },
+          },
+        }],
+        outbounds: [{ protocol: 'freedom', settings: { finalRules: [{ action: 'allow', network: 'tcp', ip: ['127.0.0.1/32'], port: httpPort }] } }],
+      });
+      const cliCfg = writeJson('xr-ws-cli.json', {
+        log: { loglevel: 'warning' },
+        inbounds: [{ listen: '127.0.0.1', port: socksPort, protocol: 'socks', settings: { auth: 'noauth', udp: false } }],
+        outbounds: [clientOut],
+      });
+      results.push(await runCase({
+        name: 'e2e: xray vless-ws-tls (pinned cert)', bin: XRAY_BIN,
+        argsServer: ['run', '-config', srvCfg], argsClient: ['run', '-config', cliCfg],
+        socksPort, httpPort, expectPass: true,
+      }));
+    }
+
+    // Case 8: REAL sing-box Trojan + TLS (certificate verified via certPath)
+    {
+      const srvPort = await freePort();
+      const socksPort = await freePort();
+      const trPass = crypto.randomBytes(12).toString('hex');
+      const clientOut = renderSingboxOutbound(one(`trojan://${trPass}@127.0.0.1:${srvPort}?type=tcp&security=tls&sni=lab.invalid#TR`), { tag: 'proxy' });
+      clientOut.tls.certificate_path = certPath;
+      const srvCfg = writeJson('sb-tr-srv.json', {
+        log: { level: 'warn' },
+        inbounds: [{
+          type: 'trojan', tag: 'tr-in', listen: '127.0.0.1', listen_port: srvPort,
+          users: [{ password: trPass }],
+          tls: { enabled: true, certificate_path: certPath, key_path: keyPath },
+        }],
+        outbounds: [{ type: 'direct', tag: 'direct' }],
+      });
+      const cliCfg = writeJson('sb-tr-cli.json', {
+        log: { level: 'warn' },
+        inbounds: [{ type: 'socks', tag: 'socks-in', listen: '127.0.0.1', listen_port: socksPort }],
+        outbounds: [clientOut],
+      });
+      results.push(await runCase({
+        name: 'e2e: singbox trojan-tcp-tls', bin: SINGBOX_BIN,
+        argsServer: ['run', '-c', srvCfg], argsClient: ['run', '-c', cliCfg],
+        socksPort, httpPort, expectPass: true,
+      }));
+    }
+
+    // Case 9: REAL sing-box VLESS + WebSocket + TLS
+    {
+      const srvPort = await freePort();
+      const socksPort = await freePort();
+      const clientOut = renderSingboxOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=ws&security=tls&sni=lab.invalid&path=/sbws&host=lab.invalid#SBWS`), { tag: 'proxy' });
+      clientOut.tls.certificate_path = certPath;
+      const srvCfg = writeJson('sb-ws-srv.json', {
+        log: { level: 'warn' },
+        inbounds: [{
+          type: 'vless', tag: 'vl-in', listen: '127.0.0.1', listen_port: srvPort,
+          users: [{ uuid: UUID }],
+          tls: { enabled: true, certificate_path: certPath, key_path: keyPath },
+          transport: { type: 'ws', path: '/sbws' },
+        }],
+        outbounds: [{ type: 'direct', tag: 'direct' }],
+      });
+      const cliCfg = writeJson('sb-ws-cli.json', {
+        log: { level: 'warn' },
+        inbounds: [{ type: 'socks', tag: 'socks-in', listen: '127.0.0.1', listen_port: socksPort }],
+        outbounds: [clientOut],
+      });
+      results.push(await runCase({
+        name: 'e2e: singbox vless-ws-tls', bin: SINGBOX_BIN,
+        argsServer: ['run', '-c', srvCfg], argsClient: ['run', '-c', cliCfg],
+        socksPort, httpPort, expectPass: true,
+      }));
+    }
+
+    // Case 10: Negative — Xray WRONG REALITY public key MUST FAIL!
+    {
+      const srvPort = await freePort();
+      const socksPort = await freePort();
+      const wrongKeys = parseXrayKeys(XRAY_BIN);
+      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=xhttp&mode=auto&security=reality&pbk=${wrongKeys.publicKey}&sid=${shortId}&sni=lab.invalid&fp=chrome&path=/hn#BADPBK`), { tag: 'proxy', xrayFormat: 'flat' });
+      const srvCfg = writeJson('xr-badpbk-srv.json', {
+        log: { loglevel: 'warning' },
+        inbounds: [{
+          listen: '127.0.0.1', port: srvPort, protocol: 'vless',
+          settings: { clients: [{ id: UUID }], decryption: 'none' },
+          streamSettings: {
+            network: 'xhttp', security: 'reality',
+            xhttpSettings: { path: '/hn' },
+            realitySettings: { target: `127.0.0.1:${tlsTargetPort}`, serverNames: ['lab.invalid'], privateKey, shortIds: [shortId] },
+          },
+        }],
+        outbounds: [{ protocol: 'freedom' }],
+      });
+      const cliCfg = writeJson('xr-badpbk-cli.json', {
+        log: { loglevel: 'warning' },
+        inbounds: [{ listen: '127.0.0.1', port: socksPort, protocol: 'socks', settings: { auth: 'noauth', udp: false } }],
+        outbounds: [clientOut],
+      });
+      results.push(await runCase({
+        name: 'neg: xray wrong-reality-pbk rejected', bin: XRAY_BIN,
+        argsServer: ['run', '-config', srvCfg], argsClient: ['run', '-config', cliCfg],
+        socksPort, httpPort, expectPass: false,
+      }));
+    }
+
+    // Case 11: Negative — Unreachable closed server port MUST FAIL cleanly!
+    {
+      const closedPort = await freePort();
+      const socksPort = await freePort();
+      const clientOut = renderSingboxOutbound(one('ss://' + Buffer.from(`aes-128-gcm:${crypto.randomBytes(16).toString('base64')}@127.0.0.1:${closedPort}`).toString('base64') + '#DEAD'), { tag: 'proxy' });
+      const cliCfg = writeJson('sb-dead-cli.json', {
+        log: { level: 'warn' },
+        inbounds: [{ type: 'socks', tag: 'socks-in', listen: '127.0.0.1', listen_port: socksPort }],
+        outbounds: [clientOut],
+      });
+      const srvCfg = writeJson('sb-dead-srv.json', {
+        log: { level: 'warn' },
+        inbounds: [],
+        outbounds: [{ type: 'direct', tag: 'direct' }],
+      });
+      results.push(await runCase({
+        name: 'neg: singbox unreachable-port rejected', bin: SINGBOX_BIN,
+        argsServer: ['run', '-c', srvCfg], argsClient: ['run', '-c', cliCfg],
+        socksPort, httpPort, expectPass: false,
+      }));
+    }
+
     const failed = results.filter((r) => !r.ok).length;
     console.log(JSON.stringify({ total: results.length, passed: results.length - failed, failed, results }, null, 2));
     if (failed > 0) process.exitCode = 1;
