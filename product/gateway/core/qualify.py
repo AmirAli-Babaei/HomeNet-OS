@@ -265,7 +265,7 @@ def _(b):
     held = l.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert held.stdout.readline().strip() == 'up'
-        entry = lambda: [x for x in cmd('conntrack', '-L', '-p', 'tcp', '--orig-port-src', 45200, ns=GW, check=False).splitlines() if 'ESTABLISHED' in x]
+        entry = lambda: [x for x in cmd('conntrack', '-L', '-p', 'tcp', '--orig-port-src', 45200, ns=GW, check=False).stdout.splitlines() if 'ESTABLISHED' in x]
         before = len(entry())
         c.move_wans(dataclasses.replace(whole, wans=(dataclasses.replace(w[0], addr6='fd42:6:71::1', via6='fd42:6:71::9'), *w[1:])))
         during = {'v4': l.ask(), 'v6': l.ask(C6)}
