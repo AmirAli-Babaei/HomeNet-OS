@@ -7,6 +7,7 @@ t=/tmp/payload/homenet-gateway; mkdir -p "$t"
 cp /src/product/gateway/core/*.py /src/product/gateway/core/hn-preflight.sh "$t/"
 cp -r /src/product/gateway/core/openwrt "$t/"
 cp /src/lab/kernel419/*.py "$t/" 2>/dev/null || true
+cp /src/lab/multipath/*.py /src/lab/gateway-qemu/bonding/*.py "$t/" 2>/dev/null || true
 busybox unzip -q -o /src/lab/gateway-qemu/phase6b/Xray-linux-64.zip xray -d "$t"; chmod 755 "$t/xray"
 printf '%s\n' "$*" > "$t/guest-command"
 tar -cf /tmp/payload.tar -C /tmp/payload homenet-gateway
