@@ -16,6 +16,19 @@ docker run --rm --network none --memory 1000m --cpus 2 -v "$PWD:/src:ro" homenet
 
 موفقیت در این آزمایشگاه سازگاری با مودم را اثبات نمی‌کند.
 
+## آزمون‌های دیگر
+
+```
+sh lab/kernel419/lab.sh stress-k419 5 1        # تغییر و خرابی تصادفی، دقیقه و seed
+sh lab/kernel419/lab.sh long-k419 30 1         # دانلود بی‌پایان در تونل و مستقیم، با خرابی و تغییر QoS
+sh lab/kernel419/lab.sh latency-k419 8 40 htb  # هر پاسخ کند یا گم‌شده کجا مانده است
+sh lab/kernel419/lab.sh multipath              # جمع سرعت سه خط بدون MPTCP
+python scripts/acceptance_matrix.py --collect LOG NAME   # نتیجهٔ یک لاگ را مدرک می‌کند
+python scripts/acceptance_matrix.py            # آیا همهٔ شرط‌های RC برای همین کد برقرار است؟
+```
+
+برای اجرای طولانی `HN_TIMEOUT` را از زمان آزمون به‌علاوهٔ ده دقیقه بیشتر بگذارید. هنگام آزمون تأخیر، میزبان نباید کار سنگین دیگری داشته باشد: QEMU نرم‌افزاری است و هر توقف میزبان برای مهمان شبیه تأخیر شبکه است.
+
 ## سازگاری هسته
 
 ```
