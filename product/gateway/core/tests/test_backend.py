@@ -138,6 +138,11 @@ class FakeKernel:
         return [bool(self.t[f]['mangle'].get('HN_GUARD')) for f in (4, 6)]
 
 
+def xt_drop(k, entity):
+    """The rule, if any, that closes a device altogether."""
+    return next((r for c, rows in k.t[4]['mangle'].items() if c in (f'HN_{entity}u', f'HN_{entity}d') for _, r in rows if r == '-j DROP'), None)
+
+
 def restoring(argv, text):
     return argv[0].endswith('-restore') and '--test' not in argv and ':HN_FWD' in text
 
@@ -306,8 +311,10 @@ class Controller(unittest.TestCase):
             self.addCleanup(p.stop)
         self.core = self.start()
 
+    wall = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc)
+
     def start(self, platform=P):
-        core = hn_core.Core(platform, self.dir, lambda: datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc))
+        core = hn_core.Core(platform, self.dir, lambda: self.wall)
         core.start()
         core.tick()
         self.installs, real = 0, core.dataplane.install
@@ -323,6 +330,62 @@ class Controller(unittest.TestCase):
         c['devices'][0]['dailyBytes'] = 1_000_000
         self.core.apply(c, self.core.revision, kw.get('confirm', 0))
         self.installs = 0
+
+    def test_wrong_clock_gives_no_fresh_quota_and_opens_no_schedule(self):
+        c = base(vpn={'tunnels': []})
+        c['devices'][0].update(dailyBytes=1_000_000, monthlyBytes=9_000_000)
+        c['devices'].append({**c['devices'][0], 'id': 2, 'ipv4': '10.200.0.12', 'ipv6': None, 'hours': [0, 23]})
+        self.core.apply(c, 0)
+        self.core.tick()
+        self.assertIsNone(xt_drop(self.k, 'd2'))
+        self.k.count('HNC_d1u', 5000)
+        self.core.close()
+        good, delta = self.wall, datetime.timedelta
+        for wrong in (datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc), good - delta(days=40), good - delta(seconds=1)):
+            with self.subTest(wrong=wrong):
+                self.wall = wrong
+                self.core = self.start()
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day'), self.core.usage('d1', 'month')), (False, 5000, 5000))
+                self.assertTrue(xt_drop(self.k, 'd2'))
+                self.assertIsNone(xt_drop(self.k, 'd1'))
+                self.core.dirty = 1
+                self.core.close()  # a save meanwhile must not make the wrong time the known one
+                self.core = self.start()
+                self.assertFalse(self.core.clock_ok)
+                self.wall = good + delta(days=1)  # NTP
+                self.core.tick()
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day'), self.core.usage('d1', 'month')), (True, 0, 5000))
+                self.assertIsNone(xt_drop(self.k, 'd2'))
+                self.wall = good
+                self.core.tick()  # a correction while running is believed; that day keeps its usage
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day')), (True, 5000))
+                self.core.dirty = 1
+                self.core.close()
+
+    def test_saved_time_in_the_future_does_not_lock_forever(self):
+        self.apply()
+        self.wall += datetime.timedelta(days=4000)
+        self.core.tick()
+        self.core.save()
+        self.wall -= datetime.timedelta(days=4000)
+        self.core.close()
+        self.core = self.start()
+        self.assertFalse(self.core.clock_ok)
+        self.core.started -= hn_core.Core.CLOCK_GRACE
+        self.core.tick()
+        self.assertTrue(self.core.clock_ok)
+
+    def test_state_without_a_time_still_loads(self):
+        self.apply()
+        self.k.count('HNC_d1u', 5000)
+        self.core.close()
+        f = self.dir / 'core.json'
+        s = json.loads(f.read_text())
+        del s['savedAt'], s['period']
+        f.write_text(json.dumps(s))
+        self.wall = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+        self.core = self.start()
+        self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day')), (False, 5000))
 
     def test_exhausted_quota_reinstalls_once(self):
         self.apply()

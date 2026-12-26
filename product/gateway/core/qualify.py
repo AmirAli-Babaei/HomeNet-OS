@@ -368,6 +368,15 @@ def _(b):
         c.tick()
         assert c.periods()[2] == 22 and l.ask() == W1 and l.ask(B) is None
         assert c.usage('d2', 'day') >= 0 and used >= 0
+        # After a reboot without a clock, nobody gets a fresh quota and no schedule opens.
+        b.set(devices=[device(1, 10, monthlyBytes=1), device(2, 11, hours=[0, 23]), device(3, 50)])
+        l.ask()
+        now[0] = datetime.datetime(1970, 1, 1, 8, tzinfo=datetime.timezone.utc)
+        c.tick()
+        assert not c.clock_ok and l.ask() is None and l.ask(B) is None and l.ask('10.200.0.50') == W1
+        now[0] = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc)
+        c.tick()
+        assert c.clock_ok and l.ask() is None and l.ask(B) == W1
         return {'countedFor100K': counted, 'totalAtLimit300000': total}
     finally:
         c.clock = real

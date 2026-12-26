@@ -85,6 +85,10 @@ def own_rule(row, tables):
 
 class Core:
     SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
+    # A router without a battery wakes up in 1970 or at the time of its last file. No clock may be older than this...
+    CLOCK_FLOOR = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    # ...nor older than the last save, unless it insists for so long: then the saved time was the wrong one.
+    CLOCK_GRACE = 600
 
     def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
         self.p, self.ns, self.state = platform, platform.ns, state
@@ -100,7 +104,9 @@ class Core:
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
         self.spent = set()
+        self.last_time, self.last_period, self.clock_ok = None, None, True
         self.load()
+        self.trust_clock()
 
     # -- persistence ------------------------------------------------------
     def load(self):
@@ -112,6 +118,10 @@ class Core:
             s = json.loads(file.read_text())
             self.config = hn_config.validate(s['config'], self.p, self.profiles)
             self.revision, self.history, self.days, self.months = s['revision'], s['history'], s['days'], s['months']
+            if 'savedAt' in s:
+                self.last_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
+            else:  # written before these existed
+                self.last_period = max(self.days, default=None)
             return
         legacy = self.state / 'operational.json'
         if legacy.exists():
@@ -124,7 +134,9 @@ class Core:
         # While a change awaits confirmation the disk keeps the previous one,
         # so a crash or power cut also ends in the known-good configuration.
         config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
+        saved = self.last_time or self.clock()
         atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
+                                         'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period,
                                          'days': self.days, 'months': self.months})
         self.dirty, self.saved_at = 0, time.monotonic()
 
@@ -135,7 +147,22 @@ class Core:
     def local(self):
         return self.clock() + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
 
+    def trust_clock(self):
+        """A wrong clock must not hand out a fresh quota or open a schedule. Until it can be true, usage counts
+        for the last known day, and devices with a schedule stay closed."""
+        now = self.clock()
+        ok = now >= self.CLOCK_FLOOR and (self.last_time is None or now >= self.last_time or time.monotonic() - self.started >= self.CLOCK_GRACE)
+        if ok:
+            self.last_period = self.local().date().isoformat()
+            self.last_time = None  # from here on a correction by NTP, in either direction, is believed
+        if ok != self.clock_ok:
+            self.clock_ok = ok
+            self.event('CLOCK_SET' if ok else 'CLOCK_NOT_SET')
+
     def periods(self):
+        if not self.clock_ok:
+            day = self.last_period or self.local().date().isoformat()
+            return day, day[:7], None
         now = self.local()
         return now.date().isoformat(), now.strftime('%Y-%m'), now.hour
 
@@ -700,6 +727,7 @@ class Core:
                 alive = self.receiving(tid)
             if not h.update(alive) and self.uplink:
                 self.tunnel_unhealthy(tid)
+        self.trust_clock()
         day, _, hour = self.periods()
         up = [t['id'] for t in self.config['vpn']['tunnels'] if t['enabled'] and t['id'] in self.tunnel_health and self.tunnel_health[t['id']].ok]
         if self.unfinished and time.monotonic() >= self.retry_at:
@@ -760,7 +788,7 @@ class Core:
                          for i, (w, h) in enumerate(zip(self.p.wans, self.wan_health), 1)],
                 'selected': self.alive, 'uplink': self.uplink,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
-                'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
+                'clockTrusted': self.clock_ok, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
                 'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
                 'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
 
