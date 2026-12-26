@@ -85,7 +85,7 @@ function registerPolicyRoutingTests(test) {
     // Iran bank domain & IPv4/IPv6 CIDR -> direct
     assert.equal(evaluateEffectivePolicy({ domain: 'portal.bank.example.ir', geoRouter: geo, groupManager: grp, candidatesById: byId }).action, 'direct');
     assert.equal(evaluateEffectivePolicy({ domain: 'blocked.example.com', geoRouter: geo, groupManager: grp, candidatesById: byId }).action, 'block');
-    assert.equal(evaluateEffectivePolicy({ ip: '5.160.1.1', geoRouter: geo, groupManager: grp, candidatesById: byId, defaultGroupId: 'grp_us_egress' }).action, 'direct');
+    assert.equal(evaluateEffectivePolicy({ ip: '198.51.100.42', geoRouter: geo, groupManager: grp, candidatesById: byId, defaultGroupId: 'grp_us_egress' }).action, 'direct');
     // Non-IR IPv6 defaults to fail-closed VPN group when configured
     assert.equal(evaluateEffectivePolicy({ ip: '2001:db8::1', geoRouter: geo, groupManager: grp, candidatesById: byId, defaultGroupId: 'grp_us_egress' }).action, 'forward_vpn');
   });
