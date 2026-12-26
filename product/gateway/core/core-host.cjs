@@ -11,6 +11,7 @@ const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extract
 const {buildOverview}=require('../overview.cjs');
 const {buildInternetCenter,validatePolicySet,previewPolicyChange}=require('../control-center.cjs');
 const {buildTrafficCenter}=require('../traffic-center.cjs');
+const contractInt=require('../contract-integration.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
 const {validateBondingStatus,createUnknownBondingStatus}=require('../bonding-contract.cjs');
 const {bondingDisplay}=require('../observer-bonding.cjs');
@@ -35,7 +36,7 @@ const {VpnGroupManager}=require('../../subscription/groups-policies.cjs');
 const {MultiTunnelManager}=require('../../subscription/runtime-manager.cjs');
 const {IranGeoRouter}=require('../../subscription/iran-router.cjs');
 // AGY bridge ops beyond muse-contract 1.0.0 (gateway-runtime-bridge 1.1.0).
-const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer'};
+const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer',getRuntimeTelemetry:'viewer',getPolicyConflicts:'viewer',compilePolicy:'viewer',getGroupStatus:'viewer'};
 const VPN_OPS={...OPERATION_RBAC,...BRIDGE_RBAC};
 // Real AGY managers, in-memory only: no tunnel process is registered or
 // spawned by default, so runtime ops honestly return UNKNOWN_TUNNEL.
@@ -148,6 +149,8 @@ const routes={
   'GET /api/control/traffic':['control-traffic','viewer',[]],
   'POST /api/control/policy/preview':['control-policy-preview','operator',['rules','revision']],
   'POST /api/control/policy/validate':['control-policy-validate','operator',['rules','revision']],
+  'GET /api/control/contracts':['control-contracts','viewer',[]],
+  'POST /api/control/policy/evaluate':['control-policy-evaluate','operator',['deviceId','deviceGroupId','service','domain','engine']],
 };
 // --- Control centre adapters (control-center.cjs / traffic-center.cjs) ---
 // No parallel state: internet/traffic/policy views are built per-request
@@ -189,6 +192,7 @@ function internetCenterInput(config,statusResult){
   });
   const observed=Array.isArray(statusResult?.wans)?statusResult.wans.filter(w=>plainObj(w)&&Number.isInteger(w.id)).map(w=>({
     id:'wan'+w.id,linkUp:typeof w.healthy==='boolean'?w.healthy:null,
+    ipv4:w.ipv4??null,ipv6:w.ipv6??null,shapedKbit:w.shapedKbit??null,
     health:w.healthy==null?'UNKNOWN':w.healthy?'HEALTHY':'DOWN',
     latencyMs:Number.isFinite(w.rttMs)?w.rttMs:null,
     counters:{rxBytes:Number.isSafeInteger(w.rxBytes)?w.rxBytes:null,
@@ -650,6 +654,40 @@ function serve(request,tokens,options={}){
             messageFa:'دفتر حسابداری پایدار در دسترس نیست؛ نمونه ثبت نشد.'}};
         return vpnHost.dispatch(op,input??{},{role:who});
       };
+      const contractsSection=async(op,input={})=>{
+        const r=await dispatchVpn(op,input);
+        return r.http===200&&r.body?.ok!==false?{ok:true,data:r.body.data??null}
+          :{ok:false,code:r.body?.code??r.body?.error??'UNAVAILABLE'};
+      };
+      if(op==='control-contracts'||op==='control-policy-evaluate'){
+        if(op==='control-policy-evaluate'){
+          const input2={deviceId:input.deviceId,deviceGroupId:input.deviceGroupId,
+            service:input.service,domain:input.domain,engine:input.engine};
+          const [ev,comp]=await Promise.all([contractsSection('evaluatePolicy',input2),
+            contractsSection('compilePolicy',input2)]);
+          if(!ev.ok&&!comp.ok)return reply(503,{error:'RUNTIME_UNAVAILABLE',status:'UNAVAILABLE',
+            evaluate:ev,compile:comp,planes:contractInt.policyPlanes(null),role:who});
+          return reply(200,{ok:true,evaluate:ev.ok?redactSecrets(ev.data):ev,
+            compile:comp.ok?redactSecrets(comp.data):comp,
+            planes:contractInt.policyPlanes(comp.ok?comp.data:ev.data),role:who});
+        }
+        const st=await request('status',{}).catch(()=>({ok:false}));
+        const [tel,conf,groups]=await Promise.all([
+          contractsSection('getRuntimeTelemetry'),contractsSection('getPolicyConflicts'),
+          contractsSection('getGroupStatus')]);
+        return reply(200,{ok:true,labOnly:true,installable:false,
+          telemetry:tel.ok?contractInt.normalizeTelemetry(tel.data)
+            :{status:'UNAVAILABLE',provenance:'UNAVAILABLE',code:tel.code,
+              dependency:'AGY #153 getRuntimeTelemetry در Bridge ثبت‌شده نیست.'},
+          conflicts:conf.ok?contractInt.normalizeConflicts(conf.data)
+            :{status:'UNAVAILABLE',code:conf.code,conflicts:[],errors:[]},
+          groups:groups.ok?contractInt.normalizeGroups(groups.data)
+            :{status:'UNAVAILABLE',code:groups.code,groups:[]},
+          family:contractInt.familyHealth(st.ok?st.result:null),
+          backup:{encrypted:false,containsSecrets:false,fullRecovery:false,
+            noteFa:'پشتیبان رمزنگاری‌شده وجود ندارد؛ فایل JSON بدون راز و فقط تنظیمات است، بازیابی کامل نیست.'},
+          role:who});
+      }
       if(op==='vpn-dispatch'){
         if(typeof input.op!=='string'||!input.op)return reply(400,{error:'UNKNOWN_OPERATION'});
         if(input.input!==undefined&&(!input.input||typeof input.input!=='object'||Array.isArray(input.input)))return reply(400,{error:'INVALID_REQUEST'});

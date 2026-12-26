@@ -38,6 +38,11 @@ const SECRET_KEY_TOKENS = new Set([
   'password', 'passwd', 'passphrase', 'psk', 'secret', 'token',
   'credential', 'credentials', 'uuid', 'cookie', 'session',
   'authorization', 'otp', 'totp',
+  // Compound names (wgPrivateKey, deviceAuthKey, accessKeyId) and
+  // subscription carriers: the token in a subscription URL path is a
+  // credential, so url/link/subscription values never leave in a
+  // bundle labelled shareable. Tokenising avoids monkey/tokenizer.
+  'private', 'key', 'auth', 'subscription', 'url', 'link',
 ]);
 // Joined (separator-free, lowercase) key names that are secret-bearing.
 const SECRET_KEY_JOINED = new Set([

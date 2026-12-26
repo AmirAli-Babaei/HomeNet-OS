@@ -386,7 +386,7 @@
   const bval=v=>v===undefined?'—':typeof v==='string'?v:JSON.stringify(v);
   const codeText=v=>h('code',{dir:'ltr'},String(v));
   const subName=s=>({wan:'خط‌های اینترنت',devices:'دستگاه‌ها',groups:'گروه‌ها',rules:'مسیرها',vpn:'VPN',tunnels:'تونل‌ها',firewall:'فایروال',dns:'DNS',time:'زمان',unknownDevices:'دستگاه‌های ناشناس',config:'تنظیمات کلی'}[s]??String(s));
-  const warnText=w=>({SECRET_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',SECRETS_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',OLD_BACKUP:'این پشتیبان قدیمی است.',SCHEMA_MIGRATED:'قالب پشتیبان به نسخهٔ جدید تبدیل می‌شود.'}[typeof w==='string'?w:w?.code]??String(typeof w==='string'?w:w?.message??w?.code??w));
+  const warnText=w=>({SECRETS_NOT_INCLUDED:'رازها در این فایل نیستند؛ این بازیابی کامل نیست.',SECRET_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',SECRETS_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',OLD_BACKUP:'این پشتیبان قدیمی است.',SCHEMA_MIGRATED:'قالب پشتیبان به نسخهٔ جدید تبدیل می‌شود.'}[typeof w==='string'?w:w?.code]??String(typeof w==='string'?w:w?.message??w?.code??w));
   const previewErr=e=>errors[typeof e==='string'?e:e?.code??e?.error]??String(typeof e==='string'?e:e?.message??e?.code??'خطای نامشخص');
   const exportDiagnostics=()=>act(async()=>{const r=await api('diagnostics-export');download(r,'homenet-diagnostics.json');say('بستهٔ تشخیصی بدون راز دانلود شد · نسخه: '+r.revision,10000);return null;},null,{mutating:false});
   const exportBackup=()=>act(async()=>{const r=await api('backup-export',{});download(r.bundle,'homenet-backup.json');const b=r.bundle??{};say(`پشتیبان از تنظیمات فعال ساخته شد · نسخه: ${r.revision??b.revision??'؟'} · ساخته‌شده: ${fmtDate(b.createdAt??r.createdAt)} · نسخهٔ قالب: ${b.schemaVersion??b.schema??r.schemaVersion??'؟'}`,12000);return null;},null,{mutating:false});
@@ -960,7 +960,7 @@
       :h('span',{class:'unknown'},'در دسترس نیست (UNAVAILABLE)');
     async function load(state){
       if(state.loading)return state;state.loading=true;
-      const jobs={internet:()=>api('control/internet'),traffic:()=>api('control/traffic')};
+      const jobs={internet:()=>api('control/internet'),traffic:()=>api('control/traffic'),contracts:()=>api('control/contracts')};
       const settled=await Promise.allSettled(Object.values(jobs).map(f=>f()));
       state.errors={};
       Object.keys(jobs).forEach((k,i)=>{
@@ -1028,6 +1028,31 @@
         c.quotaWarnings?.length?h('div',{class:'notice',role:'alert'},
           h('span',{},'هشدار سهمیه: '+c.quotaWarnings.map(q=>q.name+' ('+q.period+': '+q.status+')').join('، '))):null);
     }
+
+    function contractsCard(state){
+      const body=section(state,'contracts','قراردادهای موتور VPN و شبکه');
+      if(body)return h('div',{class:'card'},h('h2',{},'قراردادهای موتور VPN و شبکه'),body);
+      const c=state.contracts,t=c.telemetry??{},f=c.family??{};
+      const archFa={shared:'اشتراکی (Shared)',dedicated:'اختصاصی (Dedicated)',hybrid:'ترکیبی (Hybrid)'};
+      const fam=(x,label)=>x?label+': '+(x.present?(x.measured?(x.healthy?'سالم (اندازه‌گیری‌شده)':'ناسالم'):'پیرو IPv4، اندازه‌گیری مستقل نشده (UNVERIFIED)'):'وجود ندارد'):'نامشخص (UNKNOWN)';
+      return h('div',{class:'card'},h('h2',{},'قراردادهای موتور VPN و شبکه'),
+        t.status==='OK'
+          ?h('p',{class:'dim'},'معماری هسته: '+(archFa[t.architecture]??'نامشخص')
+            +' · هسته‌های فعال: '+(t.activeCores??'نامشخص')+' · خروجی‌های فعال: '+(t.activeOutbounds??'نامشخص')
+            +(t.budget?' · بودجه RAM: '+(t.budget.measuredRssMb??'نامشخص')+' از '+(t.budget.maxRssMb??'نامشخص')
+              +' MB ('+(t.budget.status??'UNAVAILABLE')+'، برآورد INFERRED)':' · بودجه منابع در دسترس نیست')
+            +(t.refresh?' · به‌روزرسانی اشتراک: '+(t.refresh.running?'در حال اجرا':'متوقف'):' · زمان‌بند به‌روزرسانی ثبت نشده'))
+          :h('p',{class:'unknown'},'تله‌متری Runtime در دسترس نیست (UNAVAILABLE)؛ مقداری ساخته نمی‌شود.'),
+        c.conflicts?.status==='OK'
+          ?h('p',{class:'dim'},'تعارض سیاست: '+(c.conflicts.conflicts?.length??0)+' مورد · گروه‌های VPN: '+(c.groups?.groups?.length??0))
+          :h('p',{class:'unknown'},'تعارض سیاست و گروه‌ها در دسترس نیست (UNAVAILABLE).'),
+        Array.isArray(f.wans)&&f.wans.length
+          ?table(['خط','IPv4','IPv6'],f.wans.map(w=>[w.id,fam(w.ipv4,'IPv4'),fam(w.ipv6,'IPv6')]))
+          :empty('سلامت خانواده‌های IP در دسترس نیست (UNAVAILABLE).'),
+        h('p',{class:'dim'},'ساعت سیستم: '+(f.clock??'نامشخص')
+          +' · محاسبه سیاست (COMPUTED) اعمال (APPLIED) یا عبور تأییدشده (VERIFIED) نیست.'
+          +' باندینگ فضای کاربر آزمایشگاهی و UNVERIFIED است.'));
+    }
     function devicesCard(){
       if(!controlView)return h('div',{class:'card'},h('h2',{},'دستگاه‌ها و سیاست مؤثر'),
         h('p',{class:'unknown'},'نمای کنترل دستگاه در دسترس نیست (UNAVAILABLE).'));
@@ -1084,7 +1109,7 @@
           op?h('span',{class:op.state==='ready'?'dim':'bad'},
             op.labelFa+' · '+op.detailFa+' · '+op.lastUpdate.labelFa)
             :h('span',{class:'unknown'},'وضعیت عملیاتی در دسترس نیست (UNAVAILABLE).')),
-        internetCard(state),trafficCard(state),devicesCard(),policyCard(state)];
+        internetCard(state),trafficCard(state),contractsCard(state),devicesCard(),policyCard(state)];
     }
     return {cards,load};
   })();
@@ -1163,7 +1188,7 @@
       h('div',{class:'card'},h('h2',{},'DNS'),h('div',{class:'grid'},h('label',{},'سرورهای DNS',h('input',{dir:'ltr',value:draft.dns.upstreams.join(', '),disabled:!admin(),oninput:e=>{draft.dns.upstreams=e.target.value.split(/[\s,]+/).filter(Boolean);sync();}})),tick('همهٔ درخواست‌های DNS از Gateway بگذرند',draft.dns.enforce,v=>{draft.dns.enforce=v;})),h('label',{},'دامنه‌های مسدود (هر خط یکی)',h('textarea',{dir:'ltr',disabled:!admin(),oninput:e=>{draft.dns.blocked=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);sync();}},draft.dns.blocked.join('\n'))))];}],
     history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision+(status.pendingSeconds!==null?' (در انتظار تأیید)':'')),
         h('p',{class:'dim'},status.pendingSeconds!==null&&status.history.length?'آخرین نسخهٔ مطمئن (LKG): '+status.history[status.history.length-1].revision+' — تغییر فعلی هنوز تأیید نشده است.':'آخرین نسخهٔ مطمئن (LKG): '+status.revision+' — همین تنظیمات فعال تأییدشده است.'),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),fmtDate(r.at),admin()?h('button',{type:'button',onclick:async()=>{if(!confirm('برگشت به نسخهٔ '+r.revision+' انجام شود؟ تنظیمات فعلی نسخهٔ '+status.revision+' کنار می‌رود و بعد از اعمال ۶۰ ثانیه برای تأیید نهایی دارید.'))return;if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
-      h('div',{class:'card'},h('h2',{},'پشتیبان'),admin()?[h('p',{class:'dim'},'پشتیبان روی سرور از تنظیمات فعال ساخته می‌شود. انتخاب فایل فقط پیش‌نمایش نشان می‌دهد و چیزی را تغییر نمی‌دهد؛ بازگردانی بعد از پیش‌نمایش و با تأیید شما انجام می‌شود.'),h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:exportBackup},'دریافت پشتیبان امن (SHA-256)'),h('label',{for:'backup-file'},'انتخاب فایل پشتیبان برای پیش‌نمایش',h('input',{id:'backup-file',type:'file',accept:'.json,application/json',disabled:busy,onchange:previewBackupFile}))),backupPreview()]:empty('پشتیبان‌گیری، پیش‌نمایش و بازگردانی فقط برای مدیر است.')),
+      h('div',{class:'card'},h('h2',{},'پشتیبان'),admin()?[h('p',{class:'dim'},'پشتیبان روی سرور از تنظیمات فعال ساخته می‌شود؛ فایل رمزنگاری‌شده نیست، رمز و کلید ندارد و بازیابی کامل نیست (رازها از تنظیمات فعال حفظ یا دوباره وارد می‌شوند). انتخاب فایل فقط پیش‌نمایش نشان می‌دهد و چیزی را تغییر نمی‌دهد؛ بازگردانی بعد از پیش‌نمایش و با تأیید شما انجام می‌شود.'),h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:exportBackup},'دریافت پشتیبان تنظیمات (بدون راز · SHA-256)'),h('label',{for:'backup-file'},'انتخاب فایل پشتیبان برای پیش‌نمایش',h('input',{id:'backup-file',type:'file',accept:'.json,application/json',disabled:busy,onchange:previewBackupFile}))),backupPreview()]:empty('پشتیبان‌گیری، پیش‌نمایش و بازگردانی فقط برای مدیر است.')),
       admin()?h('div',{class:'card'},h('h2',{},'تشخیص و پشتیبانی'),h('p',{class:'dim'},'بستهٔ تشخیصی شامل نسخه، تاریخچه، خلاصهٔ دستگاه‌ها و لاگ حسابرسی است؛ رازها (گذرواژه، کلید، لینک اشتراک) حذف شده‌اند.'),h('button',{type:'button',disabled:busy,onclick:exportDiagnostics},'دریافت بستهٔ تشخیصی (بدون راز)')):null,
       h('div',{class:'card'},choose('منطقهٔ زمانی سهمیه و ساعت مجاز',draft.time.utcOffsetMinutes,[...new Map([[210,'تهران (+3:30)'],[0,'UTC'],[draft.time.utcOffsetMinutes,null]].map(([v,t])=>[v,t])).keys()].map(v=>[v,v===210?'تهران (+3:30)':v===0?'UTC':v+' دقیقه']),v=>{draft.time.utcOffsetMinutes=v;}))]],
 
