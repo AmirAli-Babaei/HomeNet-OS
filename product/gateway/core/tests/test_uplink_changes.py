@@ -97,7 +97,7 @@ class Uplinks(unittest.TestCase):
         self.assertTrue(self.log[1:-1] and not any('ccmni1' in x or 'lookup 101' in x for x in self.log))
         self.assertTrue(any('oif eth0.5' in x and 'del' in x for x in self.log) and any('oif eth0.7' in x and 'add' in x for x in self.log))
         self.assertEqual(c.dataplane.p, c.p)
-        with self.assertRaisesRegex(ValueError, 'NOT_ONLY_UPLINKS'):
+        with self.assertRaisesRegex(RuntimeError, 'NOT_ONLY_UPLINKS'):
             c.move_wans(hn_openwrt.platform('zlt-x28', dump(), ['wan']))
 
     def test_uplink_that_vanishes_meanwhile_counts_as_down(self):
