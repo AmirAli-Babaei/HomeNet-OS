@@ -65,6 +65,8 @@ const VPN_OPS = Object.freeze({
   safeConfigUpdate: 'admin', rollbackTunnel: 'admin',
   recordTraffic: 'admin', getTrafficAccounting: 'viewer',
   evaluatePolicy: 'viewer',
+  getPolicyConflicts: 'viewer', compilePolicy: 'viewer',
+  getGroupStatus: 'viewer', getRuntimeTelemetry: 'viewer',
 });
 const READ_OPS = Object.freeze(Object.keys(VPN_OPS).filter((o) => VPN_OPS[o] === 'viewer'));
 // Admin ops mutate subscription/runtime/ledger state -> single lock.

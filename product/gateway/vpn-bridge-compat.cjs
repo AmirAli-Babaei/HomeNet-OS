@@ -4,7 +4,7 @@
 //   product/subscription/muse-contract.cjs          CONTRACT_VERSION 1.0.0
 //     15 delegated ops, envelope {ok,contractVersion:'1.0.0',op,code,data|error}
 //   product/subscription/gateway-runtime-bridge.cjs BRIDGE_CONTRACT_VERSION 1.1.0
-//     8 bridge-native ops, same envelope shape at '1.1.0'; every other op is
+//     12 bridge-native ops, same envelope shape at '1.1.0'; every other op is
 //     delegated to muse-contract and keeps '1.0.0'. One gateway therefore
 //     legitimately answers with BOTH versions -- consumers must key the
 //     expected version off the op, never assume a single gateway version.
@@ -70,12 +70,14 @@ const BASE_OPS = Object.freeze({
   setManualOverride: 'admin', listAvailableCandidates: 'viewer',
   getDiagnostics: 'viewer',
 });
-// gateway-runtime-bridge BRIDGE_NATIVE_RBAC (8 native ops @1.1.0).
+// gateway-runtime-bridge BRIDGE_NATIVE_RBAC (12 native ops @1.1.0).
 const NATIVE_OPS = Object.freeze({
   startTunnel: 'admin', stopTunnel: 'admin', restartTunnel: 'admin',
   safeConfigUpdate: 'admin', rollbackTunnel: 'admin',
   recordTraffic: 'admin', getTrafficAccounting: 'viewer',
   evaluatePolicy: 'viewer',
+  getPolicyConflicts: 'viewer', compilePolicy: 'viewer',
+  getGroupStatus: 'viewer', getRuntimeTelemetry: 'viewer',
 });
 const VPN_OPS = Object.freeze({ ...BASE_OPS, ...NATIVE_OPS });
 
@@ -223,7 +225,6 @@ function createVpnBridgeCompat(options = {}) {
       timer = setTimeout(() => {
         const e = new Error('OPERATION_TIMEOUT'); e.code = 'OPERATION_TIMEOUT'; reject(e);
       }, timeoutMs);
-      if (timer.unref) timer.unref();
     });
     try {
       return await Promise.race([

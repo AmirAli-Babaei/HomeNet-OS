@@ -52,12 +52,12 @@ function fakeRuntime(tunnels = [{ id: 't1', engine: 'xray', state: 'RUNNING', pi
   return { isMock: true, provenance: 'MOCK', statusAll: () => tunnels };
 }
 
-test('contract shape: 15 delegated ops @1.0.0 + 8 native ops @1.1.0, no overlap', () => {
+test('contract shape: 15 delegated ops @1.0.0 + 12 native ops @1.1.0, no overlap', () => {
   assert.equal(BASE_CONTRACT_VERSION, '1.0.0');
   assert.equal(BRIDGE_CONTRACT_VERSION, '1.1.0');
   assert.equal(Object.keys(BASE_OPS).length, 15);
-  assert.equal(Object.keys(NATIVE_OPS).length, 8);
-  assert.equal(Object.keys(VPN_OPS).length, 23);
+  assert.equal(Object.keys(NATIVE_OPS).length, 12);
+  assert.equal(Object.keys(VPN_OPS).length, 27);
   for (const op of Object.keys(BASE_OPS)) assert.equal(versionForOp(op), '1.0.0', op);
   for (const op of Object.keys(NATIVE_OPS)) assert.equal(versionForOp(op), '1.1.0', op);
   // RBAC spot checks against both AGY tables.
