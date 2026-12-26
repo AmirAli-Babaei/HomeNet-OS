@@ -118,17 +118,6 @@ jobs:
       - name: Run C24 archive verification test
         run: node --test product/quota/verify.test.cjs
 
-      - name: Run gateway core Node.js tests when present
-        run: |
-          if [ -f product/gateway/core/tests/host.test.cjs ]; then
-            node --test \
-              product/gateway/core/tests/host.test.cjs \
-              product/gateway/core/tests/panel-contract.test.cjs \
-              product/gateway/core/tests/panel-i18n.test.cjs
-          else
-            echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
-          fi
-
       - name: Run subscription Node.js test suites when present
         run: |
           if [ -d product/subscription ]; then
@@ -162,6 +151,17 @@ jobs:
           fi
           if [ -f product/subscription/hn-n2b-stress-benchmark.cjs ]; then
             node product/subscription/hn-n2b-stress-benchmark.cjs
+          fi
+
+      - name: Run gateway core Node.js tests when present
+        run: |
+          if [ -f product/gateway/core/tests/host.test.cjs ]; then
+            node --test \
+              product/gateway/core/tests/host.test.cjs \
+              product/gateway/core/tests/panel-contract.test.cjs \
+              product/gateway/core/tests/panel-i18n.test.cjs
+          else
+            echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
 
   nft-syntax-check:
