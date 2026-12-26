@@ -29,17 +29,17 @@ while True:
 c.sendall((json.dumps({'bytes':n,'sha256':h.hexdigest(),'peer':peer})+'\n').encode());c.close();s.close()
 '''
 CLIENT_PROGRAM = r'''import hashlib,json,socket,sys,time
-chunk=b'HomeNet-N1-integrity-'*512;s=socket.socket(socket.AF_INET,socket.SOCK_STREAM,int(sys.argv[1]));s.settimeout(20);s.connect((sys.argv[2],49001));identity=[s.getsockname(),s.getpeername()];cookie=s.getsockopt(socket.SOL_SOCKET,57,8).hex();is_mptcp=s.getsockopt(socket.IPPROTO_TCP,43);print('CONNECTED '+json.dumps({'identity':identity,'cookie':cookie,'isMptcp':is_mptcp}),flush=True)
+chunk=b'HomeNet-N1-integrity-'*512;s=socket.socket(socket.AF_INET,socket.SOCK_STREAM,int(sys.argv[1]));s.settimeout(20);s.connect((sys.argv[2],49001));identity=[s.getsockname(),s.getpeername()];cookie=s.getsockopt(socket.SOL_SOCKET,57,8).hex();is_mptcp=s.getsockopt(socket.IPPROTO_TCP,43);print('CONNECTED '+json.dumps({'identity':identity,'socketCookie':cookie,'isMptcp':is_mptcp}),flush=True)
 h=hashlib.sha256();n=0;sequence=0;start=time.monotonic();last=start
 while time.monotonic()-start<float(sys.argv[3]):
  data=sequence.to_bytes(8,'big')+chunk;sequence+=1;s.sendall(data);h.update(data);n+=len(data);now=time.monotonic()
- if now-last>=1:print('PROGRESS '+json.dumps({'elapsed':now-start,'bytes':n,'cookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()}),flush=True);last=now
+ if now-last>=1:print('PROGRESS '+json.dumps({'elapsed':now-start,'bytes':n,'socketCookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()}),flush=True);last=now
 s.shutdown(socket.SHUT_WR);reply=b''
 while not reply.endswith(b'\n'):
  part=s.recv(4096)
  if not part:raise RuntimeError('missing server digest')
  reply+=part
-remote=json.loads(reply);print('RESULT '+json.dumps({'bytes':n,'sha256':h.hexdigest(),'remote':remote,'seconds':time.monotonic()-start,'identity':identity,'cookie':cookie}),flush=True);s.close()
+remote=json.loads(reply);print('RESULT '+json.dumps({'bytes':n,'sha256':h.hexdigest(),'remote':remote,'seconds':time.monotonic()-start,'identity':identity,'socketCookie':cookie}),flush=True);s.close()
 '''
 
 
@@ -173,7 +173,7 @@ def transfer(name, paths, duration=5, fault=None, fallback=False):
         progress=[json.loads(x[9:]) for x in lines if x.startswith('PROGRESS ')]
         result=json.loads(next(x[7:] for x in lines if x.startswith('RESULT ')))
         if result['bytes']!=result['remote']['bytes'] or result['sha256']!=result['remote']['sha256'] or result['bytes']<=0:raise RuntimeError('INTEGRITY_MISMATCH')
-        if any(p['cookie']!=connection['cookie'] for p in progress) or result['cookie']!=connection['cookie']:raise RuntimeError('CONNECTION_ID_CHANGED')
+        if any(p['socketCookie']!=connection['socketCookie'] for p in progress) or result['socketCookie']!=connection['socketCookie']:raise RuntimeError('CONNECTION_ID_CHANGED')
         after=counters();deltas={k:after[k]-initial[k] for k in initial};max_subflows=max([sample['sockets']['subflowsTotal'] for sample in samples] or [0])
         if fallback:
             if connection['isMptcp']!=0:raise RuntimeError('FALLBACK_MISCLASSIFIED')
