@@ -17,6 +17,24 @@ const {validateWifiConfig,defaultCellularStatus}=require('../wifi-cellular.cjs')
 const {createEventRing,healthSummary}=require('../monitoring.cjs');
 const rbac=require('../rbac.cjs');
 const product=require('../product.cjs');
+const {formatError,isKnownError}=require('../errors-fa.cjs');
+const {createRateLimiter,withTimeout}=require('../reliability.cjs');
+const {createVpnIntegration}=require('../vpn-integration.cjs');
+const wanInt=require('../wan-integration.cjs');
+const pstate=require('../product-state.cjs');
+const {createUnifiedVpnGateway}=require('../../subscription/gateway-runtime-bridge.cjs');
+const {OPERATION_RBAC}=require('../../subscription/muse-contract.cjs');
+const {VpnSubscriptionManager}=require('../../subscription/manager.cjs');
+const {VpnGroupManager}=require('../../subscription/groups-policies.cjs');
+const {MultiTunnelManager}=require('../../subscription/runtime-manager.cjs');
+const {IranGeoRouter}=require('../../subscription/iran-router.cjs');
+// AGY bridge ops beyond muse-contract 1.0.0 (gateway-runtime-bridge 1.1.0).
+const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer'};
+const VPN_OPS={...OPERATION_RBAC,...BRIDGE_RBAC};
+// Real AGY managers, in-memory only: no tunnel process is registered or
+// spawned by default, so runtime ops honestly return UNKNOWN_TUNNEL and
+// the ledger resets on restart (never presented as persistent).
+function defaultVpnGateway(){return createUnifiedVpnGateway({manager:new VpnSubscriptionManager({selectionPolicy:{minDwellMs:0,cooldownMs:0}}),groupManager:new VpnGroupManager(),runtimeManager:new MultiTunnelManager(),geoRouter:new IranGeoRouter()});}
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
@@ -60,6 +78,18 @@ const routes={
   'GET /api/wizard':['wizard','viewer',[]],
   'POST /api/wizard/validate':['wizard-validate','operator',['answers']],
   'GET /api/help':['help','viewer',[]],
+  'POST /api/vpn/dispatch':['vpn-dispatch','viewer',['op','input']],
+  'GET /api/vpn/profiles':['vpn-profiles','viewer',[]],
+  'GET /api/wan':['wan','viewer',[]],
+  'POST /api/multiwan/preview':['multiwan-preview','operator',['config']],
+  'POST /api/validate/bonding':['validate-bonding','operator',['config','kernel']],
+  'GET /api/accounting':['accounting','viewer',[]],
+  'POST /api/accounting/record':['accounting-record','admin',['deviceId','counters','reboot']],
+  'POST /api/quota/evaluate':['quota-evaluate','operator',['quota']],
+  'GET /api/events':['events','viewer',[]],
+  'GET /api/health':['health','viewer',[]],
+  'GET /api/modem':['modem','viewer',[]],
+  'GET /api/errors':['errors','viewer',[]],
 };
 const same=(a,b)=>{const h=x=>crypto.createHash('sha256').update(x).digest();return crypto.timingSafeEqual(h(a),h(b));};
 function role(header,tokens){
@@ -73,12 +103,23 @@ function role(header,tokens){
 // profile-remove could interleave with a backup restore.
 const MUTATING=new Set(['apply','confirm','revert','restore','profile-import','profile-remove','subscription-import','backup-restore','lab-outage','lab-profile']);
 async function body(req){let size=0;const chunks=[];for await(const c of req){size+=c.length;if(size>262144)throw Error('BODY_LIMIT');chunks.push(c);}const v=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!v||typeof v!=='object'||Array.isArray(v))throw Error('INVALID_REQUEST');return v;}
-function serve(request,tokens){
-  const failures=[];let mutationBusy=false;const audit=[];const events=createEventRing({capacity:500});const logAudit=(op,who,detail)=>{audit.push({at:new Date().toISOString(),op,role:who,...detail});if(audit.length>200)audit.shift();try{events.push({category:op.startsWith('backup')||op.startsWith('config')?'config':'service',severity:'info',source:'real',message:op,details:{role:who}});}catch{}};
+function serve(request,tokens,options={}){
+  const failures=[];let mutationBusy=false;const audit=[];const events=createEventRing({capacity:500});
+  const vpnGateway=options.vpnGateway??defaultVpnGateway();
+  const vpnAdapter=createVpnIntegration({runtime:options.vpnRuntime??null});
+  const wanAdapter=wanInt.createWanIntegration({adapter:options.wanAdapter??null});
+  const eventCenter=pstate.createEventCenter({capacity:500});
+  const dispatchLimiter=createRateLimiter({capacity:60,refillPerSecond:10});
+  const startedAt=Date.now();
+  const pushEvent=(category,severity,message)=>{try{eventCenter.push({category,severity,source:'core-host',message,at:new Date().toISOString()});}catch{}};const logAudit=(op,who,detail)=>{audit.push({at:new Date().toISOString(),op,role:who,...detail});if(audit.length>200)audit.shift();try{events.push({category:op.startsWith('backup')||op.startsWith('config')?'config':'service',severity:'info',source:'real',message:op,details:{role:who}});}catch{}};
   return http.createServer(async(req,res)=>{
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"};
     let replied=false,lockHeld=false;
-    const reply=(code,value)=>{if(replied||res.writableEnded)return;replied=true;try{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(value));}catch{}};
+    const reply=(code,value)=>{if(replied||res.writableEnded)return;replied=true;
+      // Every error carries the Persian registry message; unknown codes
+      // keep their code (panel has its own FA map) but never leak details.
+      if(value&&typeof value==='object'&&typeof value.error==='string'&&code>=400){const f=formatError(value.error);value={...value,code:value.code??value.error,messageFa:isKnownError(value.error)?f.messageFa:(value.messageFa??null),retryable:f.retryable};}
+      try{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(value));}catch{}};
     try{
       // Host and Origin checks stop DNS rebinding and other local pages.
       const host=req.headers.host??'';if(!/^127\.0\.0\.1:\d+$/.test(host)||(req.headers.origin&&req.headers.origin!==`http://${host}`))return reply(403,{error:'ORIGIN'});
@@ -230,8 +271,105 @@ function serve(request,tokens){
         });
         return reply(200,{...ov,role:who});
       }
-      if(op==='bonding')return reply(200,{...validateBondingStatus(null).value,role:who});
-      if(op==='vpn-overview')return reply(200,{status:'UNAVAILABLE',reason:'AGY_ADAPTER_NOT_WIRED',profiles:'UNAVAILABLE',health:'UNKNOWN',selection:'UNKNOWN',role:who});
+
+      // --- HN-N3 VPN integration: real AGY bridge, contract unchanged ---
+      // Role coordination: AGY contract knows viewer/admin only. Our
+      // operator maps to viewer for read ops and is denied write ops here
+      // (ADMIN_REQUIRED) before dispatch, so AGY never sees an unknown role.
+      const dispatchVpn=async(op,input)=>{
+        const needed=VPN_OPS[op];
+        if(!needed)return{http:404,body:{ok:false,error:'UNKNOWN_OPERATION',code:'UNKNOWN_OPERATION',op}};
+        if(needed==='admin'&&who!=='admin')return{http:403,body:{ok:false,error:'ADMIN_REQUIRED',code:'ADMIN_REQUIRED',op,contractVersion:vpnGateway.contractVersion}};
+        if(op==='refreshSubscription')return{http:501,body:{ok:false,error:'FETCHER_REQUIRED',code:'FETCHER_REQUIRED',op,contractVersion:vpnGateway.contractVersion,messageFa:'به‌روزرسانی خودکار از سرور انجام نمی‌شود؛ متن اشتراک را دستی وارد کنید.'}};
+        const clean={...(input??{})};delete clean.fetchFn;delete clean.headers;
+        let r;
+        try{r=await withTimeout(vpnGateway.dispatch(op,clean,{role:who==='admin'?'admin':'viewer',nowMs:Date.now()}),options.vpnTimeoutMs??10000);}
+        catch(e){const code=e.code==='OPERATION_TIMEOUT'?'OPERATION_TIMEOUT':'RUNTIME_UNAVAILABLE';pushEvent('vpn','error',op+':'+code);return{http:503,body:{ok:false,error:code,code,op,contractVersion:vpnGateway.contractVersion}};}
+        // Envelope normalisation only (bridge 1.1.0 ops omit op/version);
+        // AGY payload/code/data are passed through untouched, secrets redacted.
+        const body={contractVersion:vpnGateway.contractVersion,op,...r};
+        if(body.data!==undefined)body.data=redactSecrets(body.data);
+        if(!body.ok)pushEvent('vpn','warning',op+':'+(body.code??'FAILED'));
+        const http=body.ok?200:body.code==='ADMIN_REQUIRED'?403:body.code==='UNKNOWN_TUNNEL'||body.code==='UNKNOWN_SOURCE'?404:409;
+        return{http,body};
+      };
+      if(op==='vpn-dispatch'){
+        if(typeof input.op!=='string'||!input.op)return reply(400,{error:'UNKNOWN_OPERATION'});
+        if(input.input!==undefined&&(!input.input||typeof input.input!=='object'||Array.isArray(input.input)))return reply(400,{error:'INVALID_REQUEST'});
+        if(!dispatchLimiter.tryAcquire(who).allowed)return reply(429,{error:'TOO_MANY_REQUESTS'});
+        const r=await dispatchVpn(input.op,input.input??{});
+        return reply(r.http,{...r.body,role:who});
+      }
+      if(op==='vpn-overview'||op==='vpn-profiles'){
+        const [subs,profiles,groups,health,selection,reason,runtime,diag]=await Promise.all(
+          ['listSubscriptions','listProfiles','listVpnGroups','getProfileHealth','getActiveSelection','getSelectionReason','getRuntimeStatus','getDiagnostics']
+          .map(o=>dispatchVpn(o,{}).then(r=>r.body)));
+        const tunnels=Array.isArray(runtime.data)?runtime.data:[];
+        return reply(200,{ok:true,status:tunnels.length?'OK':'PARTIAL',contractVersion:vpnGateway.contractVersion,resourceProfile:vpnGateway.resourceProfile,
+          supportedOps:Object.entries(VPN_OPS).map(([name,role])=>({op:name,role,supported:name!=='refreshSubscription'})),
+          subscriptions:subs.data??[],profiles:profiles.data??[],groups:groups.data??[],
+          // Process health (runtime process state) is NOT tunnel health
+          // (profile probe/selection); keep them separate and honest.
+          processHealth:{tunnels:tunnels.map(t=>({id:t.id,engine:t.engine,state:t.state,pid:t.pid??null,lastError:t.lastError??null})),
+            provenance:tunnels.length?'LAB':'UNAVAILABLE'},
+          tunnelHealth:{profiles:health.data??null,activeSelection:selection.data??null,selectionReason:reason.data??null,
+            trafficVerified:false,note:'سلامت پروفایل از پروب است؛ عبور واقعی ترافیک تأیید نشده است.'},
+          diagnostics:diag.data??null,
+          ledger:{persistence:'in-memory',note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'},
+          role:who});
+      }
+      if(op==='wan'){
+        const r=await wanAdapter.getWanStates();
+        if(r.ok)return reply(200,{...r,role:who});
+        // Fall back to lab guest status, provenance-labelled, never LIVE-real.
+        const st=await request('status',{}).catch(()=>({ok:false}));
+        const wans=Array.isArray(st.result?.wans)?wanInt.normalizeWanStates(st.result.wans.map(w=>({id:'wan'+w.id,name:'WAN '+w.id,linkUp:w.healthy??null,health:w.healthy==null?'UNKNOWN':w.healthy?'HEALTHY':'DOWN',latencyMs:w.rttMs??null,rxBytes:w.rxBytes??null,txBytes:w.txBytes??null,observedAt:null,provenance:'STALE'}))):null;
+        return reply(200,{ok:Boolean(wans),status:wans?wans.provenance:'UNAVAILABLE',provenance:wans?wans.provenance:'UNAVAILABLE',
+          environment:'LAB',wans:wans?wans.wans:[],warnings:r.warnings??[],role:who});
+      }
+      if(op==='multiwan-preview'){
+        const st=await wanAdapter.getWanStates();
+        const preview=wanInt.previewMultiWan(input.config,st.wans??[]);
+        return reply(preview.ok?200:422,{...preview,role:who});
+      }
+      if(op==='validate-bonding'){
+        const v=wanInt.validateBondingConfig(input.config,{kernel:input.kernel});
+        return reply(v.ok?200:422,{...v,applied:false,classification:wanInt.classifyBondingMode(input.config?.mode),role:who});
+      }
+      if(op==='bonding'){
+        const ks=await wanAdapter.getKernelSupport();
+        return reply(200,{...validateBondingStatus(null).value,kernel:ks.kernel??null,
+          kernelProvenance:ks.provenance??'UNAVAILABLE',
+          modes:Object.keys(wanInt.BONDING_MODE_INFO??{}),role:who});
+      }
+      if(op==='accounting'){
+        const r=await dispatchVpn('getTrafficAccounting',{deviceId:query.deviceId??'default'});
+        return reply(r.http,{...r.body,ledger:{persistence:'in-memory',resetsOnRestart:true},role:who});
+      }
+      if(op==='accounting-record'){
+        const r=await dispatchVpn('recordTraffic',{deviceId:input.deviceId,counters:input.counters,reboot:input.reboot===true});
+        return reply(r.http,{...r.body,ledger:{persistence:'in-memory',resetsOnRestart:true},role:who});
+      }
+      if(op==='quota-evaluate')return reply(200,{...wanInt.evaluateQuota(input.quota),applied:false,role:who});
+      if(op==='events'){
+        const page=product.paginate(eventCenter.list({limit:500,severity:query.severity,category:query.category}),query);
+        return reply(200,{events:page.items,summary:eventCenter.summary(),
+          pagination:{total:page.total,page:page.page,pageSize:page.pageSize,totalPages:page.totalPages},role:who});
+      }
+      if(op==='health'){
+        const st=await request('status',{}).catch(()=>({ok:false}));
+        const health=pstate.systemHealth({
+          process:{status:'running',provenance:'STALE',environment:'LAB',capability:'PARTIAL',observedAt:new Date().toISOString(),uptimeSec:Math.floor((Date.now()-startedAt)/1000)},
+          network:st.ok?{wan:{status:Array.isArray(st.result.wans)&&st.result.wans.some(w=>w.healthy)?'healthy':'unknown',provenance:'STALE',environment:'LAB',observedAt:new Date().toISOString()}}:{},
+        });
+        return reply(200,{...health,labOnly:true,installable:false,role:who});
+      }
+      if(op==='modem'){
+        return reply(200,{d5h:pstate.d5hHistoricalInfo({model:'D5H-EA62',firmware:'130.4249.401.051',kernel:'4.19.205'}),
+          x28:{model:'ZLT X28',provenance:'UNAVAILABLE',isLive:false,capability:'UNVERIFIED',info:null},
+          note:'اطلاعات D5H تاریخی است و LIVE نیست؛ به مودم واقعی وصل نیستیم.',role:who});
+      }
+      if(op==='errors'){const {listErrors}=require('../errors-fa.cjs');return reply(200,{errors:listErrors(),role:who});}
       if(op==='monitoring-events'){const page=product.paginate(events.list({limit:500}),query);return reply(200,{events:page.items,pagination:{total:page.total,page:page.page,pageSize:page.pageSize,totalPages:page.totalPages,hasNext:page.hasNext,hasPrev:page.hasPrev},health:healthSummary({ring:events}),role:who});}
       if(op==='capabilities')return reply(200,{role:who,permissions:rbac.listPermissions(who),hardware:{d5h:'UNKNOWN',x28:'UNKNOWN'},labOnly:true});
       if(op==='search'){

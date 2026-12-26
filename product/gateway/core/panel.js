@@ -14,7 +14,7 @@
   }
   async function api(name,payload){
     let r;try{r=await fetch('/api/'+name,{method:payload===undefined?'GET':'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'});}catch{throw Error('NETWORK');}
-    let v;try{v=await r.json();}catch{throw Error('BAD_RESPONSE');}if(!r.ok)throw Error(v?.error??'BAD_RESPONSE');return v;
+    let v;try{v=await r.json();}catch{throw Error('BAD_RESPONSE');}if(!r.ok){const e=Error(v?.error??'BAD_RESPONSE');e.messageFa=v?.messageFa??null;throw e;}return v;
   }
   const admin=()=>status.role==='admin',changed=()=>JSON.stringify(draft)!==JSON.stringify(status.config);
   const size=n=>{const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1000&&i<4){n/=1000;i++;}return i18n.isolateLtr(`${n.toFixed(i&&n<100?1:0)} ${u[i]}`);};
@@ -24,7 +24,7 @@
   async function act(fn,done){
     if(busy)return;busy=true;sync();
     try{const v=await fn();if(v?.config){status=v;staleDraft=false;announce();}if(done)say(done);return true;}
-    catch(e){sayError(errors[e.message]??'انجام نشد ('+e.message+') — موفقیت اعلام نمی‌شود.');return false;}
+    catch(e){sayError(e.messageFa??errors[e.message]??'انجام نشد ('+e.message+') — موفقیت اعلام نمی‌شود.');return false;}
     finally{busy=false;sync();}
   }
   const lkgRevision=()=>status?.pendingSeconds!=null&&status.history?.length?status.history[status.history.length-1].revision:status?.revision;
@@ -265,6 +265,34 @@
            h('span',{class:c.status==='IMPLEMENTED'?'ok':c.status==='UNKNOWN'?'unknown':'dim'},
              c.status==='UNKNOWN'?'نامشخص (UNKNOWN)':c.status)]))]);
       return [searchCard,wiz,tpl,caps];
+    }],
+
+    integration:['یکپارچه‌سازی VPN و شبکه',()=>{
+      const ps=productState;
+      const load=async()=>{try{
+        ps.vpnOverview=await api('vpn/overview');ps.wanState=await api('wan');
+        ps.bondingState=await api('bonding');ps.healthState=await api('health');
+        ps.modemState=await api('modem');ps.eventsState=await api('events?pageSize=20');
+        draw();}catch(e){sayError(e.messageFa??errors[e.message]??'بارگذاری نشد ('+e.message+')');}};
+      if(!ps.vpnOverview&&!busy){busy=true;load().finally(()=>{busy=false;});}
+      const v=ps.vpnOverview;
+      const vpnCard=h('div',{class:'card'},h('h2',{},'VPN (پل AGY)'),
+        !v?empty('در حال بارگذاری…'):[h('p',{class:'dim'},'نسخهٔ قرارداد: '+i18n.isolateLtr(v.contractVersion)+' · پروفایل منابع: '+i18n.isolateLtr(v.resourceProfile?.name??'نامشخص')),
+        h('h3',{},'سلامت فرایند (Process)'),v.processHealth.tunnels.length?table(['تونل','موتور','وضعیت فرایند'],v.processHealth.tunnels.map(t=>[t.id,t.engine,t.state])):empty('هیچ فرایند تونلی ثبت نشده است (UNAVAILABLE)؛ فرایندی ساخته نمی‌شود.'),
+        h('h3',{},'سلامت تونل (پروب پروفایل)'),h('p',{},v.tunnelHealth.note),
+        v.profiles.length?table(['پروفایل','پروتکل','سلامت'],v.profiles.slice(0,50).map(pr=>[pr.name??pr.profileId??'؟',pr.protocol??'؟',String(pr.health?.status??pr.healthState??'نامشخص (UNKNOWN)')])):empty('پروفایلی وارد نشده است.'),
+        h('p',{class:'dim'},'عملیات پشتیبانی‌شده: '+v.supportedOps.filter(o=>o.supported).map(o=>o.op).join('، ')),
+        h('p',{class:'dim'},'به‌روزرسانی خودکار اشتراک از سرور پشتیبانی نمی‌شود؛ متن را دستی وارد کنید. دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.')]);
+      const wanCard=h('div',{class:'card'},h('h2',{},'خط‌ها، Bonding، سلامت و مودم'),
+        !ps.wanState?empty('در حال بارگذاری…'):[h('p',{},'WAN: '+ps.wanState.provenance+' · محیط: '+(ps.wanState.environment??'LAB')),
+        ps.wanState.wans?.length?table(['خط','سلامت','منشأ داده'],ps.wanState.wans.map(w=>[w.name,w.health,w.provenance])):empty('دادهٔ WAN در دسترس نیست (UNAVAILABLE).'),
+        h('p',{},'Bonding: '+(ps.bondingState?.status??'نامشخص')+' · کرنل: '+(ps.bondingState?.kernel?.version??'نامشخص (UNKNOWN)')),
+        h('p',{},'سلامت کلی: '+(ps.healthState?.overall??'UNKNOWN')+' (فرایند سالم، سلامت شبکه را ثابت نمی‌کند)'),
+        h('p',{},'مودم D5H: داده تاریخی است و LIVE نیست · X28: در دسترس نیست (UNAVAILABLE)')]);
+      const evCard=h('div',{class:'card'},h('h2',{},'رویدادها'),
+        !ps.eventsState?empty('در حال بارگذاری…'):ps.eventsState.events.length?table(['زمان','دسته','پیام'],ps.eventsState.events.slice().reverse().map(e=>[fmtDate(e.at),e.category,h('bdi',{},e.message)])):empty('رویدادی ثبت نشده است.'));
+      return [vpnCard,wanCard,evCard,
+        h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:()=>{ps.vpnOverview=null;draw();}},'تازه‌سازی'))];
     }],
     help:['راهنما و بازیابی',()=>{
       const ps=productState;
