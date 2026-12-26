@@ -27,7 +27,7 @@ def bare_core():
     return core
 
 
-CONFIG = {'wan': {}, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
+CONFIG = {'wan': {'mode': 'failover', 'order': [1, 2, 3]}, 'rules': [], 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]},
           'dns': {'upstreams': ['9.9.9.9'], 'blocked': [], 'enforce': True}}
 
 
@@ -42,6 +42,7 @@ class Rollback(unittest.TestCase):
         core.account = lambda: None
         core.follow = lambda uplink, uplink6: None
         core.alive, core.alive6, core.up = [], [], []
+        core.cut = {'ipv4': set(), 'ipv6': set(), 'vpn': set()}
         core.dataplane = mock.Mock()
         core.dataplane.spent.return_value = set()
         core.install(CONFIG)

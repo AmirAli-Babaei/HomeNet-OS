@@ -22,6 +22,7 @@ import hn_backend
 import hn_config as cfg
 import hn_core
 import hn_platform
+import hn_render
 import hn_service
 import hn_xtables as xt
 from test_core import base
@@ -920,6 +921,35 @@ class Controller(unittest.TestCase):
                 for _ in range(9):
                     self.core.tick()
             self.assertEqual(self.core.up, [1])
+
+    def test_connections_of_a_lost_tunnel_wait_for_it_unless_another_takes_over(self):
+        key = 'A' * 43 + '='
+        for i in (1, 2):
+            self.core.profiles[i] = {'type': 'wireguard', 'name': 't', 'privateKey': key, 'publicKey': key, 'presharedKey': None, 'addresses': [f'10.9.{i}.2/32'], 'ipv6': None,
+                                     'dns': ['10.9.0.1'], 'host': '198.51.100.1', 'port': 51820, 'keepalive': 25, 'mtu': 1420}
+        answers = {'w1': 10.0, 'w2': 10.0, 'w3': 10.0, 't1': 10.0, 't2': 10.0}
+        cut = lambda: {a[-1] for a, _ in self.k.log if a[:2] == ['conntrack', '-D']}
+
+        def ticks(**kw):
+            self.k.log.clear()
+            answers.update(kw)
+            for _ in range(6):
+                self.core.tick()
+        with mock.patch.object(hn_core.Core, 'wireguard'), mock.patch.object(hn_core.Core, 'dns_start'), mock.patch.object(hn_core.Core, 'measure', lambda c: dict(answers)):
+            for tunnels, first in (([1], set()), ([1, 2], {str(hn_render.VPN + 1)})):
+                with self.subTest(tunnels=tunnels):
+                    answers.update(t1=10.0, t2=10.0)
+                    self.core.apply(base(vpn={'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in (1, 2)]}, rules=[{'device': 1, 'action': 'vpn', 'wan': None, 'tunnels': tunnels, 'protocol': None, 'port': None}]), self.core.revision)
+                    ticks()
+                    self.assertEqual(self.core.up, [1, 2])
+                    ticks(t1=None)
+                    self.assertEqual((self.core.up, cut()), ([2], first))
+                    ticks(t1=10.0)
+                    self.assertEqual((self.core.up, cut()), ([1, 2], set()), 'it goes on where it stopped')
+            ticks(t1=None, t2=None)
+            self.k.log.clear()
+            ticks(t2=10.0)
+            self.assertEqual(cut(), {str(hn_render.VPN + 1)}, 'now there is a substitute')
 
     def test_tunnel_that_delivers_data_is_alive(self):
         core = self.core

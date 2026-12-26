@@ -147,6 +147,7 @@ class Core:
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.alive6, self.up, self.endpoints = None, [], [], [], set()
         self.uplink, self.uplink6 = None, None  # of the gateway's own traffic, per family
+        self.cut = {'ipv4': set(), 'ipv6': set(), 'vpn': set()}  # paths that are gone while nothing can take over
         self.astray = False  # a move of the gateway's own traffic was cut short
         self.spent = set()
         # clock: 'set' (believed), 'estimated' (counted on from known) or 'unknown'. known: (monotonic seconds, time then).
@@ -470,6 +471,10 @@ class Core:
         # First with the old names: nothing new is sent there, and what was pinned to it starts over.
         self.install(self.config)
         for i, fams in moves.items():
+            for f, alive in ((4, self.alive), (6, self.alive6)):
+                if f in fams and (i in alive or i in self.cut[f'ipv{f}']):  # not cut by install, but translated to the old address
+                    self.cut[f'ipv{f}'].discard(i)
+                    cmd('conntrack', '-D', '-f', f'ipv{f}', '--mark', i, ns=self.ns, check=False)
             self.detach(i, fams)
             if 4 in fams:
                 self.unshape(self.p.wans[i - 1].dev, hn_shape.ifb(i))
@@ -622,10 +627,17 @@ class Core:
             raise DataplaneError(str(e)) from e
         self.spent = self.dataplane.spent(config, self.usage)
         self.installed, self.installed_period = (paths, up, hour, day), (day, month)
-        tunnels = [hn_render.VPN + t for t in self.up if t not in up]
-        # A connection is pinned to its path; when the path is gone, let it start over.
+        # A connection is pinned to its path. Where another path can take over, let it start over there. Where none can,
+        # keep it until one does: the same path may come back with the same address, and a download that only
+        # listens would never hear from its server again.
+        lost = {t for t in self.cut['vpn'] | set(self.up) if t not in up}
+        away = {t for t in lost if t not in self.tunnels or any(t in (r.get('tunnels') or ()) and set(r['tunnels']) & set(up) for r in config['rules'])}
+        self.cut['vpn'] = lost - away
         for fam, old, new in (('ipv4', self.alive, alive), ('ipv6', self.alive6, alive6)):
-            for mark in [i for i in old if i not in new] + tunnels:
+            gone = {i for i in self.cut[fam] | set(old) if i not in new}
+            other = new if config['wan']['mode'] != 'strict' else [i for i in new if i == config['wan']['order'][0]]
+            self.cut[fam] = set() if other else gone
+            for mark in sorted(gone if other else ()) + sorted(hn_render.VPN + t for t in away):
                 cmd('conntrack', '-D', '-f', fam, '--mark', mark, ns=self.ns, check=False)
         if (alive, alive6, up) != (self.alive, self.alive6, self.up):
             self.event('PATHS', wans=alive, wans6=alive6, tunnels=up)

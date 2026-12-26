@@ -54,6 +54,38 @@ class Families(Controller):
         self.ticks(3)
         self.assertEqual(self.deleted(), [['-D', '-f', 'ipv4', '--mark', '2']])
 
+    def test_a_path_without_a_substitute_keeps_its_connections(self):
+        c = copy.deepcopy(self.core.config)
+        c['wan']['enabled'] = [True, True, False]
+        self.core.apply(c, self.core.revision)
+        self.k.log.clear()
+        self.rtt.update(w1=None, w2=None)
+        self.ticks(4)
+        self.assertEqual((self.core.alive, [x for x in self.deleted() if 'ipv4' in x and '2' in x]), ([], []), 'nobody could take over')
+        self.rtt['w1'] = 10
+        self.ticks(4)
+        self.assertEqual([x for x in self.deleted() if 'ipv4' in x], [['-D', '-f', 'ipv4', '--mark', '2']], 'the first one goes on, the other one now has a substitute')
+
+    def test_strict_mode_has_no_substitute(self):
+        c = copy.deepcopy(self.core.config)
+        c['wan']['mode'] = 'strict'
+        self.core.apply(c, self.core.revision)
+        self.k.log.clear()
+        self.rtt['w1'] = None
+        self.ticks(4)
+        self.rtt['w1'] = 10
+        self.ticks(4)
+        self.assertEqual((self.core.alive, self.deleted()), ([1, 2, 3], []))
+
+    def test_the_only_uplink_with_a_new_address_starts_over(self):
+        c = copy.deepcopy(self.core.config)
+        c['wan']['enabled'] = [True, False, False]
+        self.core.apply(c, self.core.revision)
+        self.k.log.clear()
+        w = self.core.p.wans
+        self.core.move_wans(dataclasses.replace(self.core.p, wans=(dataclasses.replace(w[0], addr4='10.101.1.77'), *w[1:])))
+        self.assertEqual(self.deleted(), [['-D', '-f', 'ipv4', '--mark', '1']])
+
     def test_own_traffic_leaves_only_in_the_family_that_failed(self):
         self.k.log.clear()
         self.rtt['w1v6'] = None
