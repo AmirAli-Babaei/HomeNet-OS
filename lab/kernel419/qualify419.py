@@ -179,6 +179,27 @@ def _(b):
     return 'orphan ended, DNS and routing work'
 
 
+@qualify.check('foreign_port_mapping_opens_nothing')
+def _(b):
+    """Another program (fw3, a vendor daemon, UPnP) translates a port: without a forward of ours it stays closed."""
+    c, l = b.core, b.lab
+    l.spawn(hn_lab.LAN, 'python3', '-u', '-c', hn_lab.ECHO, qualify.A)
+    qualify.time.sleep(.4)
+    row = ('-i', 'hnw1', '-p', 'tcp', '--dport', 8099, '-j', 'DNAT', '--to-destination', f'{qualify.A}:46000')
+    inbound = lambda port: l.ask('198.18.1.2', qualify.W1, 'tcp', port, ns=hn_lab.NET)
+    b.set(devices=[qualify.device(1, 10)], firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 1, 'toPort': 46001}]})
+    real('iptables-legacy', '-t', 'nat', '-I', 'PREROUTING', 1, *row)
+    try:
+        foreign = inbound(8099)
+        hits = int(next(x for x in real('iptables-legacy-save', '-c', '-t', 'nat').splitlines() if 'dport 8099' in x)[1:].split(':')[0])
+    finally:
+        real('iptables-legacy', '-t', 'nat', '-D', 'PREROUTING', *row)
+    b.set(devices=[qualify.device(1, 10)], firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 1, 'toPort': 46000}]})
+    own = inbound(8080)
+    assert hits > 0 and foreign is None and own == '198.18.1.2', (hits, foreign, own)
+    return {'foreignMappingHits': hits, 'foreign': foreign, 'own': own}
+
+
 PING6 = '''import socket,sys,struct
 src,dst,dev=sys.argv[1:4];n=socket.if_nametoindex(dev);s=socket.socket(socket.AF_INET6,socket.SOCK_RAW,socket.IPPROTO_ICMPV6);s.settimeout(2)
 s.bind((src,0,0,n if src.startswith('fe80') else 0));s.setsockopt(socket.IPPROTO_IPV6,socket.IPV6_MULTICAST_IF,n)

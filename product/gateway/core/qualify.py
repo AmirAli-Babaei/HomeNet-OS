@@ -1,5 +1,6 @@
 """Packet-level qualification of the core. Every denial has a positive control."""
 import copy
+import dataclasses
 import datetime
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ import traceback
 
 import hn_core
 from hn_core import Core, cmd
-from hn_lab import DNS, ECHO, ECHO4, GUEST, GW, ISP, LAN, NET, XRAY_EXIT, Lab
+from hn_lab import DNS, ECHO, ECHO4, ECHO6, GUEST, GW, ISP, LAN, NET, XRAY_EXIT, Lab
 
 results = []
 W1, W2, W3 = '10.101.1.1', '10.102.1.1', '10.103.1.1'
@@ -127,24 +128,57 @@ def _(b):
 @check('established_connection_leaves_dead_wan')
 def _(b):
     b.set()
-    code = ("import socket,sys\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('10.200.0.10',45000));s.connect(('198.18.9.10',46000));s.settimeout(1.5)\n"
+    code = ("import socket,sys\nsrc,dst=sys.argv[1:]\ns=socket.socket(socket.AF_INET6 if ':' in src else socket.AF_INET,socket.SOCK_DGRAM);s.bind((src,45000));s.connect((dst,46000));s.settimeout(1.5)\n"
             "for line in sys.stdin:\n s.send(b'x')\n try:print(s.recv(99).decode(),flush=True)\n except TimeoutError:print('TIMEOUT',flush=True)\n")
-    p = b.lab.spawn(LAN, 'python3', '-u', '-c', code, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    # One IPv4 and one IPv6 connection: each keeps its own entry in the connection table.
+    clients = [b.lab.spawn(LAN, 'python3', '-u', '-c', code, *x, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for x in ((A, ECHO4), (C6, ECHO6))]
 
     def ask():
-        p.stdin.write('\n')
-        p.stdin.flush()
-        return p.stdout.readline().strip()
+        for p in clients:
+            p.stdin.write('\n')
+            p.stdin.flush()
+        return [p.stdout.readline().strip() for p in clients]
     seen = [ask(), ask()]
     b.lab.outage(1, True)
     seen.append(ask())
     assert b.until(lambda: b.core.alive == [2, 3])
     seen.append(ask())
     b.lab.outage(1, False)
-    hn_core.stop(p)
+    for p in clients:
+        hn_core.stop(p)
     assert b.until(lambda: b.core.alive == [1, 2, 3])
-    assert seen == [W1, W1, 'TIMEOUT', W2], seen
+    assert seen == [[W1, 'fd42:6:1::1']] * 2 + [['TIMEOUT'] * 2, [W2, 'fd42:6:2::1']], seen
     return seen
+
+
+@check('uplink_without_ipv6_does_not_keep_it_from_others')
+def _(b):
+    # The first uplink is healthy but has only IPv4, as with many mobile operators.
+    c, w = b.core, b.core.p.wans
+    b.set()
+    assert b.lab.ask(C6) == 'fd42:6:1::1', 'positive control'
+    whole = c.p
+    route = ('default', 'via', w[0].via6, 'dev', w[0].dev, 'table', 101)
+    cmd('ip', '-6', 'route', 'del', *route, ns=GW)
+    try:
+        c.install(c.config)
+        cmd('conntrack', '-F', ns=GW, check=False)
+        lost = b.lab.ask(C6)
+        c.p = c.dataplane.p = dataclasses.replace(whole, wans=(dataclasses.replace(w[0], addr6=None, via6=None), *w[1:]))
+        c.install(c.config)
+        cmd('conntrack', '-F', ns=GW, check=False)
+        out = {'v4': b.lab.ask(), 'v6': b.lab.ask(C6)}
+        b.set(rules=[rule(1, 'forced', 1)], devices=[device(1, 10)])
+        out['forcedToItV4'], out['forcedToItV6'] = b.lab.ask(), b.lab.ask(C6)
+        b.set(wan={'enabled': [True, False, False]})
+        out['aloneV4'], out['aloneV6'] = b.lab.ask(), b.lab.ask(C6)
+    finally:
+        c.p = c.dataplane.p = whole
+        cmd('ip', '-6', 'route', 'add', *route, ns=GW)
+        b.set()
+    assert lost is None, 'control: that uplink really carries no IPv6'
+    assert out == {'v4': W1, 'v6': 'fd42:6:2::1', 'forcedToItV4': W1, 'forcedToItV6': None, 'aloneV4': W1, 'aloneV6': None} and b.lab.ask(C6) == 'fd42:6:1::1', out
+    return out
 
 
 @check('weighted_and_latency')
@@ -232,6 +266,10 @@ def _(b):
     b.set(dns={'blocked': ['ads.lab']})
     out = {'blocked': l.lookup('ads.lab'), 'sub': l.lookup('x.ads.lab'), 'other': l.lookup(), 'hardcoded': l.lookup('ads.lab', server=DNS), 'v6': l.lookup('ads.lab', C6, 'fd42:6:200::1')}
     assert out == {'blocked': 'RCODE3', 'sub': 'RCODE3', 'other': ECHO4, 'hardcoded': 'RCODE3', 'v6': 'RCODE3'}, out
+    # A public name must not lead into the home (DNS rebinding); filters answer with such addresses too.
+    assert l.lookup('rebind.lab', DNS, DNS, NET) == A, 'control: the server on the internet does say so'
+    out['rebind'] = l.lookup('rebind.lab')
+    assert out['rebind'] in (None, 'RCODE0', 'RCODE2', 'RCODE3', 'RCODE5'), out
     b.lab.outage(1, True)
     assert b.until(lambda: c.uplink == 2) and l.lookup('fresh1.gateway.lab') == ECHO4
     b.lab.outage(1, False)
@@ -747,16 +785,14 @@ def _(b):
     log += l.dnslog.read_text()
     assert 'llmixed' not in log, (out, log)
     b.set()
-    # Positive control. The two dataplanes differ here: nftables never answers this address (AUDIT F4),
-    # so its own counter must show the questions; xtables answers while no policy restricts a device.
-    counter = lambda: int(re.search(r'counter packets (\d+) [^\n]*comment "link_local_dns"', cmd('nft', 'list', 'chain', 'inet', 'hn_core', 'admit', ns=GW))[1])
+    # Never answered, with or without a policy (AUDIT F4). Positive control: the rule itself counted the questions.
     if c.p.dataplane == 'nftables':
-        before = counter()
-        out['dnsWithoutPolicy'] = query('llfree')
-        assert out['dnsWithoutPolicy'] == 'DENIED' and counter() > before, ('positive control', out)
+        counter = lambda: int(re.search(r'counter packets (\d+) [^\n]*comment "link_local_dns"', cmd('nft', 'list', 'chain', 'inet', 'hn_core', 'admit', ns=GW))[1])
     else:
-        out['dnsWithoutPolicy'] = query('llfree')
-        assert out['dnsWithoutPolicy'] == 'ANSWER', ('positive control', out)
+        counter = lambda: int(re.search(r'\[(\d+):\d+\] -A HN_ADMIT -s fe80::/10 -p udp -m udp --dport 53 -j DROP', cmd('ip6tables-legacy-save', '-c', '-t', 'mangle', ns=GW))[1])
+    before = counter()
+    out['dnsWithoutPolicy'] = query('llfree')
+    assert out['dnsWithoutPolicy'] == 'DENIED' and counter() > before, ('positive control', out)
     assert not leaked and out['routed'] == out['throughXray'] == 'DENIED' and out['dnsWithoutTunnel'] == 'DENIED' and 'lldown' not in log, (out, leaked[:2], log)
     return out
 
@@ -781,6 +817,106 @@ def _(b):
     assert not lan and not guest, (lan, guest)
     assert l.lookup('open.gateway.lab') == ECHO4 and l.lookup('open.gateway.lab', B) == ECHO4 and l.lookup('open.gateway.lab', '10.200.1.10', '10.200.1.1', GUEST) == ECHO4
     return {'openOnTheRouterItself': sorted({p for _k, _a, p in router}), 'openToClients': 0, 'portsTried': 24}
+
+
+def kernel_state(c):
+    """Everything the core owns in the kernel, without counters, handles and handshakes."""
+    if c.p.dataplane == 'nftables':
+        rows = re.sub(r'packets \d+ bytes \d+', '', cmd('nft', 'list', 'table', 'inet', 'hn_core', ns=GW)).splitlines()
+    else:
+        rows = [f'{t} {x}' for t in ('iptables', 'ip6tables') for x in cmd(f'{t}-legacy-save', ns=GW).splitlines() if x[:1] in '*:-']
+        rows = [re.sub(r' \[\d+:\d+\]', '', x) for x in rows] + sorted(cmd('ipset', 'list', '-n', ns=GW).split())
+    for fam in ('-4', '-6'):
+        rows += cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()
+        rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
+    for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu'):
+        rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()]
+        rows += [f'{dev} {side} {re.sub("(fh|handle) [0-9a-fx:]+|index [0-9]+", "", x)}' for side in ('ingress', 'egress', 'root') for x in cmd('tc', 'filter', 'show', 'dev', dev, side, ns=GW, check=False).stdout.splitlines()]
+    rows += [x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines()]
+    rows += [f'dns{tid} {(hn_core.RUN / f"dns{tid}.conf").read_text()} running={p.poll() is None}' for tid, p in sorted(c.dns.items())]
+    return [x.rstrip() for x in rows]
+
+
+@check('failure_at_every_step_rolls_back')
+def _(b):
+    """Each kernel command of a change fails once. The old policy must come back whole, and a
+    VPN-only device must never use a WAN directly meanwhile."""
+    c, l = b.core, b.lab
+    for i in (1, 2):
+        if i not in c.profiles:
+            c.profile_import(i, f'wg{i}', l.wireguard(i), [])
+    vpn = lambda *ids: {'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in ids]}
+    old = dict(devices=[device(1, 10, downKbit=20000), device(2, 11)], vpn=vpn(1), rules=[rule(1, 'vpn', tunnels=[1])])
+    new = b.set(devices=[device(1, 10, downKbit=30000, upKbit=9000, group=1), device(2, 11, dailyBytes=10 ** 9)], groups=[group(1, downKbit=40000)], vpn=vpn(1, 2),
+                rules=[rule(1, 'vpn', tunnels=[1, 2]), rule(2, 'preferred', 2)], dns={'blocked': ['ads.lab']}, wan={'order': [2, 1, 3]},
+                firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 2, 'toPort': 46000}]})
+    b.set(**old)
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2', c.rtt
+    before, revision, real, driver = kernel_state(c), c.revision, hn_core.cmd, c.dataplane.cmd
+    count, broken, calls = [0], [None], []
+
+    def failing(*args, **kw):
+        if kw.get('check', True):
+            count[0] += 1
+            calls.append(' '.join(map(str, args[:5])))
+            if broken[0] and broken[0](count[0]):
+                raise RuntimeError('LAB_STEP')
+        return real(*args, **kw)
+
+    def attempt(rule_, want):
+        count[0], broken[0] = 0, rule_
+        calls.clear()
+        hn_core.cmd = c.dataplane.cmd = failing
+        try:
+            c.apply(new, c.revision)
+            assert not want, 'accepted although a step failed'
+        except RuntimeError as e:
+            assert want, e
+        finally:
+            hn_core.cmd, c.dataplane.cmd = real, driver
+        return count[0]
+    # A client that keeps asking, and an ear on every uplink for its question outside the tunnel.
+    chatter = l.spawn(LAN, 'python3', '-c', f"import socket,time\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('{A}',45001))\nwhile True:s.sendto(b'x',('{ECHO4}',46000));time.sleep(.02)")
+    sniff = [capture(NET, f'hnx{i}', f'src host {w} and dst host {ECHO4} and udp port 46000') for i, w in ((1, W1), (2, W2), (3, W3))]
+    steps, bad, slow = [], [], 0
+    try:
+        total = attempt(None, False)
+        names = list(calls)
+        b.set(**old)
+        assert b.until(lambda: c.up == [1] and kernel_state(c) == before), 'control: the way back without a failure'
+        revision = c.revision
+        for n in range(1, total + 1):
+            start = time.monotonic()
+            attempt(lambda k, n=n: k == n, True)
+            slow = max(slow, time.monotonic() - start)
+            after = kernel_state(c)
+            steps.append(names[n - 1])
+            if after != before or c.revision != revision or c.unfinished:
+                bad.append({'step': n, 'command': names[n - 1], 'unfinished': c.unfinished, 'missing': [x for x in before if x not in after][:4], 'extra': [x for x in after if x not in before][:4]})
+                b.set(**old)
+                assert b.until(lambda: kernel_state(c) == before), bad
+                revision = c.revision
+        # The kernel refuses everything from some step on, the rollback included. It must heal by itself.
+        for n in (1, total // 3, 2 * total // 3, total):
+            attempt(lambda k, n=n: k >= n, True)
+            assert l.ask() in (None, '10.250.1.2'), n
+
+            def heal():
+                try:
+                    c.tick()
+                except hn_core.DataplaneError:
+                    pass
+                return kernel_state(c) == before
+            end = time.monotonic() + 30
+            while not heal():
+                assert time.monotonic() < end, ('did not heal', n, [x for x in before if x not in kernel_state(c)][:6], [x for x in kernel_state(c) if x not in before][:6])
+                time.sleep(.5)
+    finally:
+        hn_core.stop(chatter)
+        leaked = sum((captured(p) for p in sniff), [])
+    assert not bad and not leaked, (bad[:6], len(bad), leaked[:3])
+    assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2' and l.ask(B) == W1
+    return {'stepsFailedOneByOne': total, 'slowestRollbackSeconds': round(slow, 1), 'packetsOutsideTunnel': 0}
 
 
 def reset(lab):
