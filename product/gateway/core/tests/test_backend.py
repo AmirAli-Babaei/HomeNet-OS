@@ -34,6 +34,7 @@ class FakeKernel:
     def __init__(self):
         self.t = {f: {t: {c: [] for c in chains} for t, chains in BUILTIN.items()} for f in (4, 6)}
         self.sets, self.links, self.rules, self.routes = {}, set(), [], []
+        self.bytes = {f'hnw{i}': 0 for i in (1, 2, 3)}
         self.fail, self.log = lambda argv, text: False, []
 
     def __call__(self, *args, ns=None, input=None, check=True, timeout=15):
@@ -94,6 +95,8 @@ class FakeKernel:
 
     def ip(self, argv, _):
         fam, a = (argv[1], argv[2:]) if argv[1] in ('-4', '-6') else ('', argv[1:])
+        if a == ['-j', '-s', 'link']:
+            return json.dumps([{'ifname': d, 'stats64': {'rx': {'bytes': n}, 'tx': {'bytes': n}}} for d, n in self.bytes.items()])
         if a[:2] == ['link', 'add']:
             if a[2] in self.links:
                 raise RuntimeError('File exists')
@@ -102,8 +105,11 @@ class FakeKernel:
             if a[2] not in self.links:
                 raise RuntimeError('Cannot find device')
             self.links.remove(a[2])
+        elif a[:2] == ['rule', 'show']:
+            line = lambda r: f"{r['pref']}:\tfrom {r.get('from', 'all')} " + ' '.join(f'{k} {v}' for k, v in r.items() if k not in ('pref', 'from'))
+            return '\n'.join(line(r) for f, r in self.rules if f == fam)
         elif a[0] == 'rule':
-            row = (fam, dict(zip(a[2::2], a[3::2])))
+            row = (fam, {k: v for k, v in zip(a[2::2], a[3::2]) if v != 'all'})
             found = next((r for r in self.rules if r[0] == fam and row[1].items() <= r[1].items()), None)
             if a[1] == 'add':
                 if row in self.rules:
@@ -117,6 +123,9 @@ class FakeKernel:
             if (fam, a[2:]) in self.routes:
                 raise RuntimeError('File exists')
             self.routes.append((fam, a[2:]))
+        elif a[:3] == ['route', 'del', 'default']:
+            where = a[a.index('dev'):]
+            self.routes = [r for r in self.routes if not (r[0] == fam and r[1][0] == 'default' and r[1][-len(where):] == where)]
         elif a[:2] == ['route', 'flush']:
             self.routes = [r for r in self.routes if not (r[0] == fam and r[1][-1] == a[-1])]
 
@@ -133,6 +142,11 @@ class FakeKernel:
 
     def guarded(self):
         return [bool(self.t[f]['mangle'].get('HN_GUARD')) for f in (4, 6)]
+
+
+def xt_drop(k, entity):
+    """The rule, if any, that closes a device altogether."""
+    return next((r for c, rows in k.t[4]['mangle'].items() if c in (f'HN_{entity}u', f'HN_{entity}d') for _, r in rows if r == '-j DROP'), None)
 
 
 def restoring(argv, text):
@@ -287,6 +301,9 @@ class Nftables(unittest.TestCase):
         self.assertTrue(x.intact and x.ready)
 
 
+REAL_SYNCED = hn_core.clock_synced  # setUp replaces it
+
+
 class Controller(unittest.TestCase):
     def setUp(self):
         self.k, self.rtt = FakeKernel(), {'w1': 10, 'w2': 20, 'w3': 30}
@@ -297,14 +314,18 @@ class Controller(unittest.TestCase):
         # os.O_DIRECTORY, needed by the real atomic(), does not exist on Windows.
         for target, name, value in ((hn_core, 'cmd', self.k), (hn_core, 'RUN', self.dir / 'run'), (hn_core.subprocess, 'Popen', lambda *_a, **_k: process),
                                     (hn_core, 'pwd', types.SimpleNamespace(getpwnam=lambda n: types.SimpleNamespace(pw_uid=len(n), pw_gid=1))),
-                                    (hn_core, 'atomic', lambda f, d, mode=0: f.write_text(json.dumps(d))), (hn_core.Core, 'measure', lambda _s: self.rtt)):
+                                    (hn_core, 'atomic', lambda f, d, mode=0: f.write_text(json.dumps(d))), (hn_core.Core, 'measure', lambda _s: self.rtt),
+                                    (hn_core, 'boot_id', lambda: self.boot), (hn_core, 'clock_synced', lambda: self.synced)):
             p = mock.patch.object(target, name, value)
             p.start()
             self.addCleanup(p.stop)
         self.core = self.start()
 
+    wall = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc)
+    boot, synced = 'one', False
+
     def start(self, platform=P):
-        core = hn_core.Core(platform, self.dir, lambda: datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc))
+        core = hn_core.Core(platform, self.dir, lambda: self.wall)
         core.start()
         core.tick()
         self.installs, real = 0, core.dataplane.install
@@ -320,6 +341,226 @@ class Controller(unittest.TestCase):
         c['devices'][0]['dailyBytes'] = 1_000_000
         self.core.apply(c, self.core.revision, kw.get('confirm', 0))
         self.installs = 0
+
+    def test_own_traffic_has_its_rules_after_a_change_that_failed_halfway(self):
+        # The gateway's own DNS and tunnels are sent to an uplink by the rules of priority 80.
+        def own():
+            live = []
+            for argv, _ in self.k.log:
+                if argv[0] == 'ip' and '80' in argv and argv[2] == 'rule':
+                    rule = (argv[1], *argv[4:])
+                    if argv[3] == 'add':
+                        live.append(rule)
+                    elif rule in live:
+                        live.remove(rule)
+            return sorted(live)
+        self.k.fail = lambda *_: False
+        self.apply()
+        before, alive = own(), self.core.alive
+        self.assertEqual((len(before), {x[-1] for x in before}), (4, {str(100 + alive[0])}))
+        order = [*alive[1:], alive[0]]
+        for broken in range(1, 5):
+            with self.subTest(broken=broken):
+                seen = []
+
+                def fail(argv, _):
+                    if argv[:1] == ['ip'] and '80' in argv and 'add' in argv:
+                        seen.append(argv)
+                        if len(seen) == broken:
+                            # What failed was never added.
+                            self.k.log[:] = [x for x in self.k.log if x[0] is not argv]
+                            return True
+                    return False
+                self.k.fail = fail
+                with self.assertRaises(RuntimeError):
+                    self.apply(wan={**self.core.config['wan'], 'order': order})
+                self.k.fail = lambda *_: False
+                self.core.tick()
+                self.assertEqual((own(), self.core.uplink), (before, alive[0]))
+
+    def test_mptcp_endpoint_made_before_a_failure_is_not_forgotten(self):
+        self.apply()
+        self.core.active = {**self.core.active, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': True}]}}
+        first = self.core.uplink
+        adds = lambda: [a[4] for a, _ in self.k.log if a[:4] == ['ip', 'mptcp', 'endpoint', 'add']]
+        self.k.log.clear()
+        self.k.fail = lambda argv, _: argv[:4] == ['ip', 'mptcp', 'endpoint', 'add'] and len(adds()) == 2
+        with self.assertRaises(RuntimeError):
+            self.core.follow(first)
+        made, failed = adds()
+        self.k.fail = lambda *_: False
+        self.k.log.clear()
+        self.core.follow(first)
+        self.assertNotIn(made, adds(), 'the kernel refuses an address it already has')
+        self.assertIn(failed, adds())
+        self.assertEqual(self.core.endpoints, set(self.core.alive))
+
+    def test_mptcp_endpoint_removed_before_a_failure_comes_back(self):
+        self.apply()
+        self.core.active = {**self.core.active, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': True}]}}
+        kernel, broken = set(), [None]
+
+        def mptcp(argv, _):
+            if argv[2:4] == ['endpoint', 'add']:
+                if argv[4] == broken[0]:
+                    raise RuntimeError('INJECTED')
+                kernel.add(argv[4])
+            elif argv[2:4] == ['endpoint', 'show']:
+                return '\n'.join(f'{a} id {x[0]}' for a in kernel if (x := [i for i, w in enumerate(self.core.p.wans, 1) if w.addr4 == a]))
+            elif argv[2:4] == ['endpoint', 'del']:
+                kernel.discard(self.core.p.wans[int(argv[5]) - 1].addr4)
+        real = self.k.ip
+        with mock.patch.object(self.k, 'ip', lambda argv, text: mptcp(argv, text) if argv[1] == 'mptcp' else real(argv, text), create=True):
+            uplink, (one, two, three) = self.core.uplink, [w.addr4 for w in self.core.p.wans]
+            self.core.alive = [1, 2]
+            self.core.follow(uplink)
+            self.assertEqual(kernel, {one, two})
+            self.core.alive, broken[0] = [2, 3], three
+            with self.assertRaises(RuntimeError):
+                self.core.follow(uplink)
+            self.core.alive, broken[0] = [1, 2], None
+            self.core.follow(uplink)
+            self.assertEqual((kernel, self.core.endpoints), ({one, two}, {1, 2}))
+
+    def test_wrong_clock_gives_no_fresh_quota_and_opens_no_schedule(self):
+        c = base(vpn={'tunnels': []})
+        c['devices'][0].update(dailyBytes=1_000_000, monthlyBytes=9_000_000)
+        c['devices'].append({**c['devices'][0], 'id': 2, 'ipv4': '10.200.0.12', 'ipv6': None, 'hours': [0, 23]})
+        self.core.apply(c, 0)
+        self.core.tick()
+        self.assertIsNone(xt_drop(self.k, 'd2'))
+        self.k.count('HNC_d1u', 5000)
+        self.core.close()
+        good, delta = self.wall, datetime.timedelta
+        for wrong in (datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc), good - delta(days=40), good - delta(seconds=1)):
+            with self.subTest(wrong=wrong):
+                self.wall, self.synced = wrong, False
+                self.core = self.start()
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day'), self.core.usage('d1', 'month')), (False, 5000, 5000))
+                self.assertTrue(xt_drop(self.k, 'd2'))
+                self.assertIsNone(xt_drop(self.k, 'd1'))
+                self.core.dirty = 1
+                self.core.close()  # a save meanwhile must not make the wrong time the known one
+                self.core = self.start()
+                self.assertFalse(self.core.clock_ok)
+                self.wall, self.synced = good + delta(days=1), True  # NTP
+                self.core.tick()
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day'), self.core.usage('d1', 'month')), (True, 0, 5000))
+                self.assertIsNone(xt_drop(self.k, 'd2'))
+                self.wall = good
+                self.core.tick()  # a correction while running is believed; that day keeps its usage
+                self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day')), (True, 5000))
+                self.core.dirty = 1
+                self.core.close()
+
+    def test_time_of_the_newest_file_after_a_power_cut_is_no_proof(self):
+        c = base(vpn={'tunnels': []})
+        c['devices'][0].update(dailyBytes=1_000_000, hours=[0, 23])
+        self.core.apply(c, 0)
+        self.core.save()
+        good = self.wall
+        for later in (0, 1, 3600):
+            with self.subTest(later=later):
+                self.core.close()
+                self.boot, self.synced, self.wall = f'boot{later}', False, good + datetime.timedelta(seconds=later)
+                self.core = self.start()
+                for _ in range(2):  # a crash or a new LAN prefix starts the core again before NTP answers
+                    self.assertFalse(self.core.clock_ok)
+                    self.assertTrue(xt_drop(self.k, 'd1'))
+                    self.core.dirty = 1
+                    self.core.close()
+                    self.core = self.start()
+                self.assertFalse(self.core.clock_ok)
+                self.synced = True
+                self.core.tick()
+                self.assertTrue(self.core.clock_ok)
+                self.assertIsNone(xt_drop(self.k, 'd1'))
+        self.core.save()
+        self.core.close()
+        self.synced = False
+        self.core = self.start()
+        self.assertTrue(self.core.clock_ok, 'only the service started anew: that clock went on')
+
+    def test_day_older_than_the_whole_history_still_counts(self):
+        self.apply()
+        self.core.days = {f'2027-01-{i:02}': {} for i in range(1, 32)} | {f'2027-03-{i:02}': {} for i in range(1, 32)}
+        self.core.months = {f'{y}-{m:02}': {} for y in (2027, 2028) for m in range(1, 13)}
+        for _ in range(2):
+            self.k.count('HNC_d1u', 5000)
+            self.core.account()
+        self.assertEqual((self.core.usage('d1', 'day'), self.core.usage('d1', 'month'), len(self.core.days)), (10000, 10000, 63))
+
+    def test_resolvers_of_the_operator_are_followed_unless_someone_chose_others(self):
+        for chosen in (None, ['9.9.9.10']):
+            with self.subTest(chosen=chosen):
+                c = copy.deepcopy(self.core.config)
+                c['dns']['upstreams'] = chosen or list(self.core.p.dns)
+                self.core.apply(c, self.core.revision)
+                new = ('192.0.2.53', f'192.0.2.{54 + bool(chosen)}')
+                self.k.log.clear()
+                self.core.move_wans(dataclasses.replace(self.core.p, dns=new))
+                self.assertEqual(self.core.config['dns']['upstreams'], chosen or list(new))
+                kept = [h['config']['dns']['upstreams'] for h in self.core.history]
+                self.assertTrue(kept and all(u in (list(new), chosen) for u in kept), 'going back must not bring the old ones')
+                self.assertFalse([a for a, _t in self.k.log if a[0] == 'conntrack'], 'no connection is cut')
+                served = [x[7:] for x in (hn_core.RUN / 'dns0.conf').read_text().splitlines() if x.startswith('server=')]
+                self.assertEqual(served, chosen or list(new), 'the running DNS server uses them')
+                self.core.close()
+                newer = dataclasses.replace(self.core.p, dns=('192.0.2.99',))  # changed while the power was off
+                self.core = self.start(newer)
+                self.assertEqual(self.core.config['dns']['upstreams'], chosen or ['192.0.2.99'])
+                self.assertTrue(all(h['config']['dns']['upstreams'] in (['192.0.2.99'], chosen) for h in self.core.history))
+
+    def test_resolvers_that_change_while_a_change_waits(self):
+        self.apply(confirm=60)
+        new = ('192.0.2.53',)
+        self.core.move_wans(dataclasses.replace(self.core.p, dns=new))
+        self.core.revert()
+        self.assertEqual(self.core.config['dns']['upstreams'], list(new), 'the previous configuration follows too')
+
+    def test_kernel_says_whether_the_clock_was_set(self):
+        class Libc:
+            def __init__(self, status, result=0):
+                self.status, self.result = status, result
+
+            def adjtimex(self, buf):
+                size = hn_core.ctypes.sizeof(hn_core.ctypes.c_long)
+                assert buf.raw[:4] == bytes(4), 'only read'
+                other = bytes([255]) * size  # every field around it says something else
+                buf[size:5 * size] = other * 4
+                buf[5 * size:5 * size + 4] = self.status.to_bytes(4, sys.byteorder)
+                buf[6 * size:7 * size] = other
+                return self.result
+        for status, result, want in ((0x40, 5, False), (0x41, 5, False), (0x2001, 0, True), (0, 0, True), (0, -1, False)):
+            with self.subTest(status=status, result=result), mock.patch.object(hn_core.ctypes, 'CDLL', lambda *_a, **_k: Libc(status, result)):
+                self.assertIs(REAL_SYNCED(), want)
+        with mock.patch.object(hn_core.ctypes, 'CDLL', side_effect=OSError):
+            self.assertIs(REAL_SYNCED(), False)
+
+    def test_saved_time_in_the_future_does_not_lock_forever(self):
+        self.apply()
+        self.wall += datetime.timedelta(days=4000)
+        self.core.tick()
+        self.core.save()
+        self.wall -= datetime.timedelta(days=4000)
+        self.core.close()
+        self.core = self.start()
+        self.assertFalse(self.core.clock_ok)
+        self.core.started -= hn_core.Core.CLOCK_GRACE
+        self.core.tick()
+        self.assertTrue(self.core.clock_ok)
+
+    def test_state_without_a_time_still_loads(self):
+        self.apply()
+        self.k.count('HNC_d1u', 5000)
+        self.core.close()
+        f = self.dir / 'core.json'
+        s = json.loads(f.read_text())
+        del s['savedAt'], s['period']
+        f.write_text(json.dumps(s))
+        self.wall = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc)
+        self.core = self.start()
+        self.assertEqual((self.core.clock_ok, self.core.usage('d1', 'day')), (False, 5000))
 
     def test_exhausted_quota_reinstalls_once(self):
         self.apply()

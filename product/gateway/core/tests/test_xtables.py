@@ -1,6 +1,7 @@
 """The xtables renderer must express the same policy as the nftables one."""
 import copy
 import dataclasses
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 import sys
 import unittest
@@ -33,14 +34,14 @@ def rules(c, fam=4, alive=(1, 2, 3), up=(), used=0, hour=12, kind='wireguard', s
 
 class Xtables(unittest.TestCase):
     def test_kill_switch_both_families(self):
-        for fam, ip in ((4, '10.200.0.10'), (6, 'fd42:6:200::10')):
+        for fam, ip, net in ((4, '10.200.0.10', '10.200.0.0/24'), (6, 'fd42:6:200::10', 'fd42:6:200::/64')):
             down, up = rules(base(rules=VPN_RULE), fam), rules(base(rules=VPN_RULE), fam, up=[1])
             self.assertIn(f'-s {ip} -j DROP', down['HN_SELECT'])
             self.assertIn(f'-s {ip} -p udp --dport 53 -j DROP', down['HN_ADMIT'])
             self.assertIn(f'-s {ip} -g HN_M17', up['HN_SELECT'])
             self.assertTrue(any('--to-ports 5301' in r for r in up['HN_DNAT']))
             for proto in ('udp', 'tcp'):
-                self.assertIn(f'-i hnlan -p {proto} --dport 53 -j ACCEPT', up['HN_IN'])
+                self.assertIn(f'-i hnlan -s {net} -p {proto} --dport 53 -j ACCEPT', up['HN_IN'])
                 self.assertIn(f'-i hnlan -m conntrack --ctstate DNAT -p {proto} --dport 5301:5308 -j ACCEPT', up['HN_IN'])
                 self.assertNotIn(f'-i hnlan -p {proto} --dport 5301:5308 -j ACCEPT', up['HN_IN'])
         self.assertIn('HN_KNOWN', down)
@@ -49,22 +50,43 @@ class Xtables(unittest.TestCase):
         lan = rules(base(rules=VPN_RULE), up=[1], kind='vless')['HN_LAN']
         self.assertLess(lan.index('-j HN_UP'), lan.index('-j HN_STEER'))
 
+    def test_a_packet_reads_few_rules_however_many_devices(self):
+        one = base()['devices'][0]
+        for n in (1, 16, 17, 100):
+            c = base(devices=[{**one, 'id': i, 'ipv4': f'10.200.0.{i + 9}', 'ipv6': f'fd42:6:200::{i * 600:x}'} for i in range(1, n + 1)])
+            for chain, flag, way in (('HN_UP', '-s', 'u'), ('HN_DOWN', '-d', 'd')):
+                r = rules(c)
+                for i in range(1, n + 1):  # follow the packet of each device
+                    a, read, hits = ip_address(f'10.200.0.{i + 9}'), 0, []
+                    todo = list(r[chain])
+                    while todo:
+                        words, read = todo.pop(0).split(), read + 1
+                        if words[0] == flag and a in ip_network(words[1]):
+                            hits.append(words[3])
+                            todo = r[words[3]] + todo if words[3].startswith(chain) else todo
+                    self.assertEqual([h for h in hits if not h.startswith(chain)], [f'HN_d{i}{way}'])
+                    self.assertLessEqual(read, 26)
+                six = [x for x in rules(c, 6)[chain] if '-j HN_d' in x]
+                self.assertEqual(len(six), n, 'scattered addresses stay in one list')
+            table = render.nft(cfg.validate(c), [1], [], {}, lambda *_: 0, 12)
+            self.assertEqual(table.count(' vmap '), 4)
+            self.assertEqual(table.count(' : jump '), 4 * n)
+
     def test_ipv6_local_and_multicast_each_have_a_rule(self):
         """ip6tables matches a combined list only if all of its types apply at once."""
         lan = rules(base(), 6)['HN_LAN']
         for kind in ('LOCAL', 'MULTICAST'):
             self.assertLess(lan.index(f'-m addrtype --dst-type {kind} -j RETURN'), lan.index('-s fe80::/10 -j DROP'))
 
-    def test_dns_from_a_link_local_source_cannot_bypass_a_policy(self):
-        drop = '-s fe80::/10 -p udp --dport 53 -j DROP'
+    def test_dns_from_a_link_local_source_is_never_answered(self):
+        """As in the nftables renderer (AUDIT F4), with and without a policy."""
         everyone = [{**VPN_RULE[0], 'device': None}]
-        self.assertNotIn(drop, rules(base(vpn={'tunnels': []}, rules=[]), 6)['HN_ADMIT'])
-        for up in ([], [1]):
-            self.assertIn(drop, rules(base(rules=VPN_RULE), 6, up=up)['HN_ADMIT'])
-        # With a tunnel for everyone the question goes through it.
-        r = rules(base(rules=everyone), 6, up=[1])
-        self.assertNotIn(drop, r['HN_ADMIT'])
-        self.assertTrue(any('--to-ports 5301' in x for x in r['HN_DNS_GLOBAL']))
+        for c in (base(vpn={'tunnels': []}, rules=[]), base(rules=VPN_RULE), base(rules=everyone)):
+            for up in ([], [1]):
+                admit = rules(c, 6, up=up)['HN_ADMIT']
+                for source in ('fe80::/10', '::/128'):
+                    for proto in ('udp', 'tcp'):
+                        self.assertIn(f'-s {source} -p {proto} --dport 53 -j DROP', admit)
 
     def test_forwarding_ends_closed(self):
         for fam in (4, 6):

@@ -92,11 +92,18 @@ def validate(config, platform=LAB, profiles=None):
     need(config['schema'] == 2, 'INVALID_SCHEMA')
     c = copy.deepcopy(config)
     wan, n = c['wan'], len(platform.wans)
-    keys(wan, DEFAULT['wan'], 'INVALID_WAN')
+    keys(wan, set(DEFAULT['wan']) | {'shape'} & set(wan) if isinstance(wan, dict) else DEFAULT['wan'], 'INVALID_WAN')
     need(wan['mode'] in ('failover', 'weighted', 'strict', 'latency'), 'INVALID_MODE')
     need(isinstance(wan['weights'], list) and len(wan['weights']) == n and all(integer(x, 1, 100) for x in wan['weights']), 'INVALID_WEIGHTS')
     need(isinstance(wan['enabled'], list) and len(wan['enabled']) == n and all(type(x) is bool for x in wan['enabled']), 'INVALID_WANS')
     need(isinstance(wan['order'], list) and all(type(x) is int for x in wan['order']) and sorted(wan['order']) == list(range(1, n + 1)), 'INVALID_ORDER')
+    if 'shape' in wan:  # optional, so that configurations written before it stay valid
+        need(isinstance(wan['shape'], list) and len(wan['shape']) == n, 'INVALID_SHAPE')
+        for row in filter(lambda r: r is not None, wan['shape']):
+            keys(row, {'downKbit', 'upKbit', 'downMinKbit', 'upMinKbit'}, 'INVALID_SHAPE')
+            for k, low in (('downKbit', 'downMinKbit'), ('upKbit', 'upMinKbit')):
+                need(row[k] == 0 and type(row[k]) is int or integer(row[k], 256, MAX_KBIT), 'INVALID_SHAPE')
+                need(row[low] == 0 and type(row[low]) is int or integer(row[low], 256, row[k]), 'INVALID_SHAPE')
 
     need(isinstance(c['groups'], list) and len(c['groups']) <= 20, 'INVALID_GROUPS')
     for g in c['groups']:
@@ -224,5 +231,7 @@ def migrate(old):
 
 
 def in_hours(hours, hour):
+    if hour is None:  # the time is not known: only a device without a schedule passes
+        return hours == [0, 24]
     start, end = hours
     return start <= hour < end if start < end else hour >= start or hour < end
