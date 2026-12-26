@@ -53,6 +53,15 @@ const DEFINITIONS = [
   ['UNEXPECTED_FIELD', 400, false,
     'فیلد غیرمنتظره‌ای در درخواست ارسال شده است.',
     'Request contains an unexpected field.'],
+  ['INVALID_PERSISTENT_STATE', 422, false,
+    'وضعیت ذخیره‌شده معتبر نیست و بازیابی انجام نشد.',
+    'Persistent state is invalid; restore was not applied.'],
+  ['LEDGER_UNAVAILABLE', 503, true,
+    'دفتر ثبت مصرف در دسترس نیست؛ کمی بعد دوباره تلاش کنید.',
+    'Accounting ledger is unavailable; retry shortly.'],
+  ['PERSISTENT_LEDGER_UNAVAILABLE', 409, false,
+    'دفتر ثبت پایدار در دسترس نیست و بازیابی انجام نشد.',
+    'Persistent ledger is unavailable; restore was not applied.'],
 
   // --- Common HTTP errors ---
   ['BAD_REQUEST', 400, false,
