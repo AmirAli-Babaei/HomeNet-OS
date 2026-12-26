@@ -439,7 +439,8 @@ def _(b):
         line(2)
         out['afterTheLineShrank'] = {'adaptive': load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
         b.set(wan=shape())
-        out['afterTheLineShrank']['fixed'] = load(True, 9, 4)
+        # Long enough for the flows to fill the queue again after the losses of their start.
+        out['afterTheLineShrank']['fixed'] = load(True, 18, 6)
     finally:
         c.cake = real
         l.netem(1)
@@ -1046,7 +1047,8 @@ def kernel_state(c):
         rows = [f'{t} {x}' for t in ('iptables', 'ip6tables') for x in cmd(f'{t}-legacy-save', ns=GW).splitlines() if x[:1] in '*:-']
         rows = [re.sub(r' \[\d+:\d+\]', '', x) for x in rows] + sorted(cmd('ipset', 'list', '-n', ns=GW).split())
     for fam in ('-4', '-6'):
-        rows += cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()
+        # Rules of one priority match different devices, marks or addresses, so only the order of the priorities counts.
+        rows += sorted(cmd('ip', fam, 'rule', 'show', ns=GW).splitlines(), key=lambda x: (int(x.split(':')[0]), x))
         rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
     for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu', 'hnw1', 'hnw2', 'hnw3'):
         rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()
@@ -1059,7 +1061,7 @@ def kernel_state(c):
 
 
 def differ(want, got):
-    return {'missing': [x for x in want if x not in got][:8], 'extra': [x for x in got if x not in want][:8], 'sameLinesInAnotherOrder': sorted(want) == sorted(got)}
+    return {'missing': [x for x in want if x not in got][:8], 'extra': [x for x in got if x not in want][:8], 'moved': [(x, y) for x, y in zip(want, got) if x != y][:8] if sorted(want) == sorted(got) else None}
 
 
 @check('failure_at_every_step_rolls_back')

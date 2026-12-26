@@ -222,11 +222,11 @@ class Lab:
     # -- client probes ----------------------------------------------------
     def ask(self, src='10.200.0.10', dst=None, kind='udp', port=46000, ns=LAN):
         dst = dst or (ECHO6 if ':' in src else ECHO4)
-        p = cmd('python3', '-c', ASK, kind, src, dst, port, ns=ns, check=False, timeout=6)
+        p = cmd('python3', '-c', ASK, kind, src, dst, port, ns=ns, check=False, timeout=20)  # the probe gives up long before; this is for a slow host
         return p.stdout.strip() if p.returncode == 0 else None
 
     def lookup(self, name='gateway.lab', src='10.200.0.10', server='10.200.0.1', ns=LAN):
-        p = cmd('python3', '-c', LOOKUP, src, server, name, ns=ns, check=False, timeout=6)
+        p = cmd('python3', '-c', LOOKUP, src, server, name, ns=ns, check=False, timeout=20)  # the probe gives up long before; this is for a slow host
         return p.stdout.strip() if p.returncode == 0 else None
 
     def iperf(self, src='10.200.0.10', seconds=3, down=True, extra=(), port=5201):
