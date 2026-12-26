@@ -54,7 +54,10 @@ test('P4: unified gateway bridge connects muse-contract, runtime, geo, groups, a
   assert.equal(badUpd.ok, false);
   assert.equal(badUpd.data.keptRunning, true);
 
-  await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 1000, up4: 200, down6: 500, up6: 100 } }, { role: 'admin', nowMs: 1000 });
+  // First snapshot is a baseline (lifetime counters must not count as today);
+  // the delta to the second snapshot is what accounting records.
+  await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 1000, up4: 200, down6: 500, up6: 100 }, sampleId: 'p4-1' }, { role: 'admin', nowMs: 1000 });
+  await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 2000, up4: 400, down6: 1000, up6: 200 }, sampleId: 'p4-2' }, { role: 'admin', nowMs: 1000 });
   const acct = await gw.dispatch('getTrafficAccounting', { deviceId: 'dev1' }, { role: 'viewer', nowMs: 1000 });
   assert.equal(acct.data.day.totalBytes, 1800);
 
@@ -189,7 +192,8 @@ test('HN-N2 contract: unified envelope, RBAC/invalid-role blocking, public candi
   assert.equal(privCalledDirectlyFromBridge, false);
 
   // recordTraffic returns explicit in-memory markers alongside totals
-  const rec = await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 100, up4: 50, down6: 0, up6: 0 } }, { role: 'admin', nowMs: 1000 });
+  await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 0, up4: 0, down6: 0, up6: 0 }, sampleId: 'n2-base' }, { role: 'admin', nowMs: 1000 });
+  const rec = await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 100, up4: 50, down6: 0, up6: 0 }, sampleId: 'n2-1' }, { role: 'admin', nowMs: 1000 });
   assert.equal(rec.ok, true);
   assert.equal(rec.contractVersion, '1.1.0');
   assert.equal(rec.op, 'recordTraffic');

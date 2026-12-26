@@ -5,11 +5,13 @@ const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
 const {stripSecrets,containsSecretMaterial,canonicalString,sha256Hex}=require('../backup.cjs');
 const {createVpnRuntimeHost}=require('../vpn-runtime-host.cjs');
+const {resolveVpnRuntimeOptions}=require('../vpn-runtime-startup.cjs');
 const {createPersistentLedger,validateState:validateLedgerState}=require('../persistent-ledger.cjs');
 const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary,SCOPE_FIELDS}=require('../config-backup.cjs');
 const {buildOverview}=require('../overview.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
 const {validateBondingStatus,createUnknownBondingStatus}=require('../bonding-contract.cjs');
+const {bondingDisplay}=require('../observer-bonding.cjs');
 const {validateDevicesConfig}=require('../devices.cjs');
 const {validateQosConfig}=require('../qos.cjs');
 const {validateQuotaConfig}=require('../quota.cjs');
@@ -186,6 +188,17 @@ function serve(request,tokens,options={}){
       note:'دفتر پایدار پیکربندی شده ولی در دسترس نیست؛ مصرفی به‌عنوان پایدار ثبت نمی‌شود.'};
     return {persistence:'in-memory',resetsOnRestart:true,degraded:false,
       note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'};
+  };
+  // Bonding display consumes the Codex MPTCP observer contract
+  // (hn_mptcp_observer.observe_socket payload) via observer-bonding.cjs.
+  // Injection only (options.bondingObserver / options.bondingStatus, value
+  // or fn); default is no observer. Status stays UNVERIFIED until a
+  // per-path payload observer proves traffic on distinct WANs.
+  const bondingNow=async()=>{
+    let observer=null,engineStatus=null;
+    try{observer=typeof options.bondingObserver==='function'?await options.bondingObserver():options.bondingObserver??null;}catch{observer={status:'UNVERIFIED',mptcp:null,subflowCount:null,paths:[],reason:'OBSERVER_UNAVAILABLE'};}
+    try{engineStatus=typeof options.bondingStatus==='function'?await options.bondingStatus():options.bondingStatus??null;}catch{engineStatus=null;}
+    return bondingDisplay({engineStatus,observer});
   };
   // --- VPN bridge hosted by vpn-runtime-host (DI fetcher/runtime) ---
   const bridgeOpt=Object.hasOwn(options,'vpnGateway')?options.vpnGateway
@@ -375,7 +388,10 @@ function serve(request,tokens,options={}){
         if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
         try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(isPending(a)&&Array.isArray(prev.warnings))prev.warnings.push('CONFIRM_PENDING_ACTIVE');
           const ps=Object.hasOwn(input,'persistentState')&&input.persistentState!==null?validatePersistentState(input.persistentState):null;
+          const seqRegression=Boolean(ps&&ps.ok&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
           const persistentState=ps?{included:true,valid:ps.ok,seq:ps.seq,devices:ps.devices,errors:ps.errors,
+            currentSeq:ledger?.seq??null,seqRegression,
+            ...(seqRegression?{warning:'PERSISTENT_SEQ_REGRESSION: restoring an older ledger snapshot; replaying counters recorded after it will recount that interval unless sampleIds are reused'}:{}),
             ledgerAvailable:Boolean(ledger),confidentiality:'local-only',shareable:false}:{included:false};
           if(ps&&!ps.ok){prev.ok=false;prev.errors=[...(prev.errors??[]),...ps.errors];}
           if(ps&&ps.ok&&!ledger&&Array.isArray(prev.warnings))prev.warnings.push('PERSISTENT_LEDGER_UNAVAILABLE');
@@ -429,7 +445,7 @@ function serve(request,tokens,options={}){
         }
         // Config verified; now the persistent ledger. A failure here is
         // a partial restore and is reported as such, never as success.
-        let persistentRestored=false,persistentSeq=null;
+        let persistentRestored=false,persistentSeq=null;const persistentSeqRegression=Boolean(ps&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
         if(ps){
           const pr=restorePersistentState(ps);
           if(!pr.ok){
@@ -440,7 +456,7 @@ function serve(request,tokens,options={}){
           persistentRestored=true;persistentSeq=pr.seq;
         }
         logAudit('backup-restore',who,{revision:after.revision,restoredFromRevision:prev.backupRevision,recoveryScope:prev.recoveryScope,secretsPreservedFromActive,persistentRestored,persistentSeq});
-        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
+        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,persistentSeqRegression,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
       }
 
       if(op==='overview'){
@@ -449,7 +465,7 @@ function serve(request,tokens,options={}){
         const ov=await buildOverview({
           system:st?{revision:st.revision,pending:Boolean(st.pending),uptimeSec:st.uptimeSec??'UNKNOWN',cpuPct:st.cpuPct??'UNKNOWN',ramPct:st.ramPct??'UNKNOWN',storagePct:st.storagePct??'UNKNOWN'}:null,
           multiwan:Array.isArray(st?.wans)?redactSecrets(st.wans):null,
-          bonding:createUnknownBondingStatus(),
+          bonding:await bondingNow(),
           devices:st?.config?devicePolicySummary(st.config):null,
           vpn:Array.isArray(st?.tunnels)?st.tunnels.map(t=>({id:t.id??null,name:t.name??null,type:t.type??null,healthy:t.healthy??null})) :null,
           cellular:defaultCellularStatus(),
@@ -526,7 +542,7 @@ function serve(request,tokens,options={}){
       }
       if(op==='bonding'){
         const ks=await wanAdapter.getKernelSupport();
-        return reply(200,{...validateBondingStatus(null).value,kernel:ks.kernel??null,
+        return reply(200,{...await bondingNow(),kernel:ks.kernel??null,
           kernelProvenance:ks.provenance??'UNAVAILABLE',
           modes:Object.keys(wanInt.BONDING_MODE_INFO??{}),role:who});
       }
@@ -650,17 +666,25 @@ function rpc(serial){
   };
 }
 async function start({port=0,options={}}={}){
+  // Resolve HOMENET_VPN_RUNTIME first: a bad flag / bad sources config
+  // fails fast, before the guest boots, instead of serving a fake state.
+  // options.createVpnStack is a test seam; production uses the factory.
+  const vpn=resolveVpnRuntimeOptions({env:options.env??process.env,existingOptions:options,createStack:options.createVpnStack});
+  const serveOptions={...options,...vpn.options};
   const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
-  const vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
-  const request=rpc(vm.serial);
-  await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  let vm,request;
+  try{
+    vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
+    request=rpc(vm.serial);
+    await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  }catch(e){try{await vpn.stop();}catch{}throw e;}
   const tokens={admin:crypto.randomBytes(24).toString('hex'),operator:crypto.randomBytes(24).toString('hex'),viewer:crypto.randomBytes(24).toString('hex')};
-  const server=serve(request,tokens,options);await new Promise(r=>server.listen(port,'127.0.0.1',r));
-  const close=async()=>{server.closeAllConnections();server.close();try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
-  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log};
+  const server=serve(request,tokens,serveOptions);await new Promise(r=>server.listen(port,'127.0.0.1',r));
+  const close=async()=>{server.closeAllConnections();server.close();try{await vpn.stop();}catch{}try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
+  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log,vpnRuntime:{mode:vpn.mode}};
 }
 if(require.main===module)start({port:Number(process.env.HN_PORT??0)}).then(s=>{
-  console.log('Panel:',s.url);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
+  console.log('Panel:',s.url);console.log('VPN runtime:',s.vpnRuntime.mode);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
   let closing=false;const end=()=>{if(!closing){closing=true;s.close().then(()=>process.exit(0));}};process.on('SIGINT',end);process.on('SIGTERM',end);
   if(process.env.HN_STDIN_QUIT){process.stdin.on('data',end);}
   s.exit.then(()=>{if(!closing)process.exit(1);});

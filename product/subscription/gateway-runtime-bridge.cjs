@@ -104,9 +104,16 @@ function createUnifiedVpnGateway({
           return res.ok ? bridgeOk(op, rt.status()) : { ...bridgeFail(op, res.error), data: rt.status() };
         }
         if (op === 'recordTraffic') {
-          const out = recordSample(ledger, safeInput.deviceId, safeInput.counters, { nowMs, reboot: safeInput.reboot === true });
+          const out = recordSample(ledger, safeInput.deviceId, safeInput.counters, {
+            nowMs, reboot: safeInput.reboot === true, countInitial: false,
+            bootId: typeof safeInput.bootId === 'string' ? safeInput.bootId : undefined,
+            sampleId: typeof safeInput.sampleId === 'string' ? safeInput.sampleId : undefined,
+          });
           ledger = out.ledger;
-          return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId), persistence: 'in_memory', authoritative: false });
+          return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId),
+            delta: out.delta, duplicate: out.duplicate === true,
+            resetDetected: out.resetDetected === true,
+            persistence: 'in_memory', authoritative: false, resetsOnRestart: true });
         }
         if (op === 'getTrafficAccounting') {
           return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId), persistence: 'in_memory', authoritative: false });
