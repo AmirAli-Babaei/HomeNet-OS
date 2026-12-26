@@ -121,9 +121,12 @@ class Core:
     SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
     # A router without a battery wakes up in 1970 or at the time of its last file. No clock may be older than this...
     CLOCK_FLOOR = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
-    # ...and after a boot it is only believed once a time service has set it, or after so many seconds without one:
-    # OpenWrt starts with the time of the newest file, which is our last save, however long the power was off.
+    # ...and after a boot it is only believed once a time service has set it: OpenWrt starts with the time of the
+    # newest file, which is our last save, however long the power was off. So many seconds without a time service
+    # schedules stay closed; then time goes on from the last known one, so that nothing stays closed forever.
     CLOCK_GRACE = 600
+    # Nobody but a time service may move a running clock by more than this many seconds.
+    CLOCK_JUMP = 300
 
     def __init__(self, platform=LAB, state=Path('/var/lib/homenet-gateway'), clock=None):
         self.p, self.ns, self.state = platform, platform.ns, state
@@ -146,7 +149,9 @@ class Core:
         self.uplink, self.uplink6 = None, None  # of the gateway's own traffic, per family
         self.astray = False  # a move of the gateway's own traffic was cut short
         self.spent = set()
-        self.last_time, self.last_period, self.clock_ok, self.same_boot = None, None, True, False
+        # clock: 'set' (believed), 'estimated' (counted on from known) or 'unknown'. known: (monotonic seconds, time then).
+        # continuous: that this counting never stopped since a believed time. saved_time: what the disk said, until it is passed.
+        self.clock_state, self.known, self.continuous, self.saved_time, self.last_period = 'unknown', None, False, None, None
         self.resolvers = [list(platform.dns), list(platform.dns6)]
         self.load()
         self.trust_clock()
@@ -162,8 +167,9 @@ class Core:
             self.config = hn_config.validate(s['config'], self.p, self.profiles)
             self.revision, self.history, self.days, self.months = s['revision'], s['history'], s['days'], s['months']
             if 'savedAt' in s:
-                self.last_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
-                self.same_boot = s.get('boot') is not None and s['boot'] == boot_id()
+                self.saved_time, self.last_period = datetime.datetime.fromisoformat(s['savedAt']), s['period']
+                self.continuous = s.get('boot') is not None and s['boot'] == boot_id()
+                self.known = s['uptime'] if self.continuous and 'uptime' in s else time.monotonic(), self.saved_time
                 old = [s.get('resolvers'), s.get('resolvers6', [])]
                 self.config = self.follow_resolvers(self.config, old, self.resolvers)
                 self.history = [{**h, 'config': self.follow_resolvers(h['config'], old, self.resolvers)} for h in self.history]
@@ -181,10 +187,11 @@ class Core:
         # While a change awaits confirmation the disk keeps the previous one,
         # so a crash or power cut also ends in the known-good configuration.
         config, revision = (self.pending['config'], self.pending['revision']) if self.pending else (self.config, self.revision)
-        saved = self.last_time or self.clock()
+        saved = self.now()
         atomic(self.state / 'core.json', {'schema': 2, 'config': config, 'revision': revision, 'history': self.history,
                                          'savedAt': saved.isoformat(timespec='seconds'), 'period': self.last_period,
-                                         'boot': boot_id() if self.clock_ok else None,  # a time nobody confirmed proves nothing to the next start
+                                         # A time nobody confirmed proves nothing to the next start.
+                                         'boot': boot_id() if self.continuous else None, 'uptime': time.monotonic(),
                                          'resolvers': self.resolvers[0], 'resolvers6': self.resolvers[1],
                                          'days': self.days, 'months': self.months})
         self.dirty, self.saved_at = 0, time.monotonic()
@@ -193,28 +200,50 @@ class Core:
         self.events = (self.events + [{'at': self.clock().isoformat(timespec='seconds'), 'event': name, **detail}])[-100:]
 
     # -- time and accounting ---------------------------------------------
-    def local(self):
-        return self.clock() + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
+    @property
+    def clock_ok(self):
+        return self.clock_state != 'unknown'
+
+    def now(self):
+        """The time as far as it is known: that of the clock, or counted on from the last known one."""
+        if self.clock_state == 'set' or not self.known:
+            return self.clock()
+        return self.known[1] + datetime.timedelta(seconds=time.monotonic() - self.known[0])
+
+    def local(self, at):
+        return at + datetime.timedelta(minutes=self.config['time']['utcOffsetMinutes'])
 
     def trust_clock(self):
-        """A wrong clock must not hand out a fresh quota or open a schedule. Until it can be true, usage counts
-        for the last known day, and devices with a schedule stay closed."""
-        now = self.clock()
-        ok = now >= self.CLOCK_FLOOR and (self.last_time is None or self.same_boot and now >= self.last_time or clock_synced()
-                                          or time.monotonic() - self.started >= self.CLOCK_GRACE)
-        if ok:
-            self.last_period = self.local().date().isoformat()
-            self.last_time = None  # from here on a correction by NTP, in either direction, is believed
-        if ok != self.clock_ok:
-            self.clock_ok = ok
-            self.event('CLOCK_SET' if ok else 'CLOCK_NOT_SET')
+        """A wrong clock must not hand out a fresh quota or open a schedule. Without a believable one the days go on
+        at the pace of the uptime: never earlier than the true ones, but never stopped either."""
+        clock, up = self.clock(), time.monotonic()
+        counted = self.known and self.known[1] + datetime.timedelta(seconds=up - self.known[0])
+        steady = self.continuous and abs((clock - counted).total_seconds()) <= self.CLOCK_JUMP and (self.saved_time is None or clock >= self.saved_time)
+        if clock >= self.CLOCK_FLOOR and (clock_synced() or steady or not self.known and self.last_period is None):
+            state, self.known, self.continuous, self.saved_time = 'set', (up, clock), True, None
+        else:
+            if self.saved_time:
+                self.continuous = False  # the clock went wrong while we were away; better closed than open
+            if not self.known and self.last_period is None:
+                self.known = up, clock  # a new device without any time: at least its days have 24 hours
+            state = 'estimated' if self.continuous or up - self.started >= self.CLOCK_GRACE else 'unknown'
+        if state != self.clock_state:
+            self.clock_state = state
+            self.event({'set': 'CLOCK_SET', 'estimated': 'CLOCK_ESTIMATED', 'unknown': 'CLOCK_NOT_SET'}[state])
+        self.last_period = self.periods()[0]
 
     def periods(self):
-        if not self.clock_ok:
-            day = self.last_period or self.local().date().isoformat()
-            return day, day[:7], None
-        now = self.local()
-        return now.date().isoformat(), now.strftime('%Y-%m'), now.hour
+        """(day, month, hour) of the usage. The hour is None as long as nobody knows it."""
+        if self.clock_state != 'set' and not self.known:
+            return self.last_period, self.last_period[:7], None
+        now = self.local(self.now())
+        hour = now.hour
+        if self.clock_state == 'unknown':
+            hour = None
+        elif self.clock_state == 'estimated' and not self.continuous:
+            # Counted from before a power cut of unknown length. A clock that says "later" may be right about the hour.
+            hour = self.local(max(self.now(), self.clock())).hour
+        return now.date().isoformat(), now.strftime('%Y-%m'), hour
 
     def usage(self, entity, period):
         day, month, _ = self.periods()
@@ -1041,7 +1070,7 @@ class Core:
                          for i, w in enumerate(self.p.wans, 1)],
                 'selected': self.alive, 'selected6': self.alive6, 'uplink': self.uplink, 'uplink6': self.uplink6,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
-                'clockTrusted': self.clock_ok, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
+                'clockTrusted': self.clock_ok, 'clock': self.clock_state, 'usage': {'day': day, 'month': month, 'hour': hour, 'today': self.days.get(day, {}), 'thisMonth': self.months.get(month, {})},
                 'history': [{'revision': h['revision'], 'at': h['at']} for h in self.history],
                 'events': self.events[-20:], 'uptimeSeconds': int(time.monotonic() - self.started)}
 

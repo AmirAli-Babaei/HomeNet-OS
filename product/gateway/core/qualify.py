@@ -605,7 +605,8 @@ def _(b):
     c, l = b.core, b.lab
     # Real wall clock may be near midnight: pin the hour, keep it advancing by hand.
     now = [datetime.datetime(2026, 12, 20, 8, 0, tzinfo=datetime.timezone.utc)]
-    real, c.clock = c.clock, lambda: now[0]
+    # Moved by hand, but in the name of a time service: otherwise nobody would believe it.
+    real, c.clock, synced, hn_core.clock_synced = c.clock, lambda: now[0], hn_core.clock_synced, lambda: True
     try:
         b.set(devices=[device(1, 10, dailyBytes=300000), device(2, 11)])
         c.tick()
@@ -648,15 +649,23 @@ def _(b):
         # After a reboot without a clock, nobody gets a fresh quota and no schedule opens.
         b.set(devices=[device(1, 10, monthlyBytes=1), device(2, 11, hours=[0, 23]), device(3, 50)])
         l.ask()
+        hn_core.clock_synced = lambda: False
+        # Somebody sets the clock to tomorrow: no fresh quota.
+        now[0] += datetime.timedelta(days=1)
+        c.tick()
+        jumped = {'clock': c.clock_state, 'day': c.periods()[0], 'quota': l.ask()}
+        assert jumped == {'clock': 'estimated', 'day': '2026-12-21', 'quota': None}, jumped
         now[0] = datetime.datetime(1970, 1, 1, 8, tzinfo=datetime.timezone.utc)
+        c.continuous = False  # as the next start finds it
         c.tick()
         assert not c.clock_ok and l.ask() is None and l.ask(B) is None and l.ask('10.200.0.50') == W1
-        now[0] = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc)
+        now[0], hn_core.clock_synced = datetime.datetime(2026, 12, 20, 8, tzinfo=datetime.timezone.utc), lambda: True
         c.tick()
         assert c.clock_ok and l.ask() is None and l.ask(B) == W1
         return {'countedFor100K': counted, 'totalAtLimit300000': total}
     finally:
-        c.clock = real
+        c.clock, hn_core.clock_synced = real, synced
+        c.trust_clock()
         c.install(c.config)
         l.speed_servers()
 
