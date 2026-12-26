@@ -354,3 +354,5 @@ test('security & reliability gate: binary integrity/version, stopFirst LKG recov
 });
 
 require('./policy-routing-tests.cjs').registerPolicyRoutingTests(test);
+require('./runtime-stress-resilience.cjs').registerStressResilienceTests(test);
+require('./shared-core-tests.cjs').registerSharedCoreTests(test);

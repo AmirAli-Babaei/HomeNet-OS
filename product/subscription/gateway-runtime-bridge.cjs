@@ -27,6 +27,7 @@ const BRIDGE_NATIVE_RBAC = Object.freeze({
   getPolicyConflicts: 'viewer',
   compilePolicy: 'viewer',
   getGroupStatus: 'viewer',
+  getRuntimeTelemetry: 'viewer',
 });
 
 const ACCOUNTING_CONTRACT = Object.freeze({
@@ -59,6 +60,9 @@ function createUnifiedVpnGateway({
   deviceRules = [],
   serviceRules = [],
   defaultGroupId = null,
+  sharedCoreManager = null,
+  budgetGuard = null,
+  refreshScheduler = null,
 } = {}) {
   const baseAdapter = createVpnIntegrationAdapter({ manager, groupManager, runtimeManager });
   const resourceProfile = selectModemProfileByRam(confirmedRamMb);
@@ -182,6 +186,27 @@ function createUnifiedVpnGateway({
             geoRouter,
           });
           return compiled.ok ? bridgeOk(op, compiled) : bridgeFail(op, compiled.error);
+        }
+        if (op === 'getRuntimeTelemetry') {
+          const runtime = sharedCoreManager
+            ? sharedCoreManager.telemetry()
+            : {
+              activeCores: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              activeOutbounds: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              architecture: 'dedicated',
+              budget: budgetGuard ? budgetGuard.snapshot({
+                pids: runtimeManager ? runtimeManager.statusAll().map((t) => t.pid).filter(Boolean) : [],
+                activeProcesses: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+                activeOutbounds: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              }) : null,
+              outbounds: runtimeManager ? runtimeManager.statusAll().map((t) => ({
+                tag: t.id, engine: t.engine, mode: 'dedicated', active: t.pid !== null, healthState: t.state, blastRadius: 1,
+              })) : [],
+              policyStatus: null,
+              lastError: null,
+            };
+          const refresh = refreshScheduler ? refreshScheduler.status() : null;
+          return bridgeOk(op, { runtime, refresh });
         }
         if (op === 'safeConfigUpdate') {
           const rt = runtimeManager.get(safeInput.tunnelId);
