@@ -121,6 +121,43 @@ class Settling(unittest.TestCase):
         fast.step(50, {'downKbit': 90000, 'upKbit': 0})
         self.assertLess(fast.now()['downKbit'], 75000, 'on a fast line 26 ms is a queue')
 
+    def test_a_line_that_became_slower_for_good_is_not_held_at_the_minimum(self):
+        # Another cell, another path: 100 ms is the empty line now. Nothing is queued, whatever the rate.
+        s = hn_shape.Rates({**ROW, 'downKbit': 20000, 'downMinKbit': 1000, 'upKbit': 0})
+        s.step(30, {'downKbit': 0, 'upKbit': 0})
+        for _ in range(500):
+            s.step(100, {'downKbit': s.now()['downKbit'], 'upKbit': 0})
+        self.assertGreater(s.now()['downKbit'], 15000)
+
+    def test_a_slow_upload_does_not_shrink_the_download(self):
+        # Two packets in front of the question on 1 Mbit of upload are 24 ms, for both directions.
+        row = {'downKbit': 50000, 'upKbit': 1000, 'downMinKbit': 5000, 'upMinKbit': 500}
+        s = hn_shape.Rates(row)
+        s.step(30, {'downKbit': 0, 'upKbit': 0})
+        before = s.now()
+        for _ in range(20):
+            s.step(58, {'downKbit': 20000, 'upKbit': 700})
+        self.assertGreaterEqual(s.now()['downKbit'], before['downKbit'])
+        s = hn_shape.Rates(row)
+        s.step(30, {'downKbit': 0, 'upKbit': 0})
+        s.step(58, {'downKbit': 20000, 'upKbit': 0})
+        self.assertLess(s.now()['downKbit'], before['downKbit'], 'an idle upload explains nothing')
+
+    def test_a_slow_line_may_grow_beside_its_own_packets(self):
+        s = hn_shape.Rates({**ROW, 'downKbit': 2000, 'downMinKbit': 1000, 'upKbit': 0})
+        s.step(24, {'downKbit': 0, 'upKbit': 0})
+        s.step(24 + 14, {'downKbit': 1500, 'upKbit': 0})
+        self.assertGreater(s.now()['downKbit'], 1500)
+
+    def test_the_leaf_follows_a_changed_rate(self):
+        made = [x for x in hn_shape.queue('eth1', 25000, False, True) if 'fq_codel' in x][0]
+        changed = hn_shape.change('eth1', 1000, False)
+        self.assertEqual(len(changed), 2)
+        handle = made.split(' handle ')[1].split()[0]
+        self.assertIn(f' handle {handle} ', changed[1])
+        self.assertTrue(changed[1].startswith('qdisc change ') and changed[1].endswith(hn_shape.leaf(1000)), changed[1])
+        self.assertEqual(len(hn_shape.change('eth1', 1000, True)), 1, 'CAKE does this itself')
+
     def test_single_packets_are_not_dropped_as_a_standing_queue(self):
         # CoDel looks at the wait of a packet and at the backlog of all flows together. A lone ping or DNS answer waits
         # for the packet on the wire and the next one, often two frames each; that alone must stay below the target.
@@ -174,6 +211,15 @@ class Core(Controller):
         wans[1] = dataclasses.replace(wans[1], addr4='10.102.1.9')
         self.core.move_wans(dataclasses.replace(self.core.p, wans=tuple(wans)))
         self.assertNotIn(2, self.core.least, 'another line, another delay')
+        self.assertNotIn(2, self.core.shapers, 'nor does its queue remember the old line')
+        self.core.measure = lambda: {'w1': 9, 'w2': 80, 'w3': 9}
+        for _ in range(3):
+            self.core.tick()
+        self.assertGreaterEqual(self.core.shapers[2].auto['downKbit'].baseline_rtt_ms, 80)
+        self.core.measure = lambda: {'w1': 9, 'w2': 200, 'w3': 9}
+        for _ in range(1100):
+            self.core.tick()
+        self.assertGreater(self.core.least[2], 115, 'a slower line is believed in the end')
 
     def test_moved_uplink_gets_its_queue_on_the_new_device(self):
         self.shape(None, ROW, None)

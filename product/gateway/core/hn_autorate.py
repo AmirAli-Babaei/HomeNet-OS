@@ -11,6 +11,11 @@ Inspired by `lynxthecat/cake-autorate` (GPL-2.0) and `Lochnair/unravel` (MPL-2.0
 import math
 
 
+def packets_time(kbit):
+    """Milliseconds for two full packets."""
+    return 2 * 1514 * 8 / kbit
+
+
 class CakeAutorate:
     def __init__(self, *, min_kbit, max_kbit, initial_kbit=None, delay_threshold_ms=20.0,
                  down_factor=0.80, up_factor=1.05, high_load_ratio=0.50, offload_active=False, hold_rounds=0):
@@ -33,9 +38,10 @@ class CakeAutorate:
         # without this the rate would saw up and down around the capacity of the line.
         self.hold_rounds, self.held, self.knee = hold_rounds, 0, None
 
-    def step(self, *, rtt_ms, load_kbit, lost=False):
+    def step(self, *, rtt_ms, load_kbit, lost=False, packets_ms=None):
         """Process one sample and return the new shaping decision. lost: no answer came, so rtt_ms is only a
-        guess; it may shrink the rate but says nothing about the normal delay of the line."""
+        guess; it may shrink the rate but says nothing about the normal delay of the line. packets_ms: the time of
+        two packets in the slowest busy direction, which the answer waits for as well; by default in this one."""
         if self.offload_active:
             return {
                 'rateKbit': self.rate_kbit,
@@ -63,7 +69,7 @@ class CakeAutorate:
             self.baseline_rtt_ms = rtt
         delta = rtt - (self.baseline_rtt_ms or 0.0)
         # On a slow line the packets ahead of the question take long by themselves; two of them are no queue.
-        threshold = self.delay_threshold_ms + 2 * 1514 * 8 / self.rate_kbit
+        threshold = self.delay_threshold_ms + (packets_time(self.rate_kbit) if packets_ms is None else packets_ms)
         high_load = load_kbit >= self.rate_kbit * self.high_load_ratio
 
         # Delay is judged against the least rate, not the present one: when a mobile link drops to a
@@ -91,6 +97,9 @@ class CakeAutorate:
             action = 'hold'
             if rtt < self.baseline_rtt_ms:
                 self.baseline_rtt_ms = self.baseline_rtt_ms * 0.7 + rtt * 0.3
+            elif not lost:
+                # Neither growth nor shrinking: without this a line that became slower for good would stay here.
+                self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
 
         return {
             'rateKbit': self.rate_kbit,

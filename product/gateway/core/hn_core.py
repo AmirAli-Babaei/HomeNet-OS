@@ -135,7 +135,7 @@ class Core:
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
         self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
         self.shapers, self.loads, self.reshape, self.cake = {}, {}, set(), False
-        self.least = {}  # the least delay of each uplink; it rises by half within some 15 minutes, if nothing confirms it
+        self.least = {}  # the least delay of each uplink; it rises by half in about 1000 rounds, if nothing confirms it
         self.wan_seen = {}  # uplinks that owe an answer: (bytes received, excuses used)
         self.unrouted = set()  # routes of uplinks that stopped answering
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
@@ -419,6 +419,7 @@ class Core:
         for i in moved:
             self.detach(i)
             self.unshape(self.p.wans[i - 1].dev, hn_shape.ifb(i))
+            self.shapers.pop(i, None)  # with its idea of the old line; tick() makes a new one
         self.p = self.dataplane.p = platform
         for i in moved:
             self.attach(i)
@@ -670,7 +671,7 @@ class Core:
             load = {k: max(0, v - before[1][k]) * 8 / 1000 / (now - before[0]) for k, v in seen.items()}
             for k in s.step(self.rtt[f'w{i}'], load, self.least.get(i)):
                 dev = w.dev if k == 'upKbit' else hn_shape.ifb(i)
-                if cmd('tc', *hn_shape.change(dev, s.now()[k], self.cake)[0].split(), ns=self.ns, check=False).returncode:
+                if cmd('tc', '-batch', '-', ns=self.ns, input='\n'.join(hn_shape.change(dev, s.now()[k], self.cake)) + '\n', check=False).returncode:
                     self.reshape.add(i)  # the queue is gone, for example with the device
 
     def activate(self, config):

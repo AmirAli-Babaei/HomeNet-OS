@@ -123,6 +123,9 @@ class FakeKernel:
             if (fam, a[2:]) in self.routes:
                 raise RuntimeError('File exists')
             self.routes.append((fam, a[2:]))
+        elif a[:3] == ['route', 'del', 'default']:
+            where = a[a.index('dev'):]
+            self.routes = [r for r in self.routes if not (r[0] == fam and r[1][0] == 'default' and r[1][-len(where):] == where)]
         elif a[:2] == ['route', 'flush']:
             self.routes = [r for r in self.routes if not (r[0] == fam and r[1][-1] == a[-1])]
 
