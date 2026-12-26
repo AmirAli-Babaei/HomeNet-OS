@@ -166,6 +166,19 @@ class Settling(unittest.TestCase):
             self.assertGreaterEqual(target, max(5000, 4 * 1514 * 8 * 1000 // rate), rate)
         self.assertEqual(hn_shape.leaf(100000), 'fq_codel target 5000us interval 100000us')
 
+    def test_a_full_upload_leaves_the_download_alone(self):
+        s = hn_shape.Rates({'downKbit': 20000, 'upKbit': 8000, 'downMinKbit': 1000, 'upMinKbit': 500})
+        s.step(30, {'downKbit': 0, 'upKbit': 0}, 30)
+        down, delay = s.now()['downKbit'], 900.0
+        for _ in range(8):  # the line takes 1 Mbit upwards; the queue there gets shorter as the rate falls
+            s.step(delay, {'downKbit': down, 'upKbit': min(1000, s.now()['upKbit'])}, 30)
+            delay = max(60.0, delay * .7)
+        self.assertEqual(s.now()['downKbit'], down)
+        self.assertLess(s.now()['upKbit'], 1000)
+        for _ in range(20):  # but a queue that stays although the upload gave way is not of the upload
+            s.step(900, {'downKbit': down, 'upKbit': s.now()['upKbit']}, 30)
+        self.assertLess(s.now()['downKbit'], down * .8)
+
     def test_fixed_rate_never_moves(self):
         s = hn_shape.Rates(ROW)
         self.assertEqual(s.step(900, {'downKbit': 20000, 'upKbit': 5000}), [])

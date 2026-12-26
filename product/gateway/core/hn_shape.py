@@ -4,7 +4,7 @@ Pure: it only writes tc lines. CAKE where the kernel has it, otherwise HTB with 
 config['wan']['shape'] is optional: one entry per uplink, None or
 {'downKbit', 'upKbit', 'downMinKbit', 'upMinKbit'}; 0 means no limit. With a minimum the rate follows the line
 between the two values (hn_autorate), for mobile links whose capacity changes."""
-from hn_autorate import CakeAutorate, packets_time
+from hn_autorate import LIMITED, CakeAutorate, packets_time
 
 KEYS = {'downKbit': 'downMinKbit', 'upKbit': 'upMinKbit'}
 HANDLE = '4e1'  # by this number hn-guard.sh recognises a queue of ours on a device of somebody else
@@ -58,6 +58,7 @@ class Rates:
     def __init__(self, row):
         self.row = row
         self.auto = {k: CakeAutorate(min_kbit=row[low], max_kbit=row[k], hold_rounds=15) for k, low in KEYS.items() if row[k] and row[low]}
+        self.blamed, self.since, self.delay = set(self.auto), 0, 0.0  # whose queue it is taken for, since when, and the delay then
 
     def now(self):
         return {k: self.auto[k].rate_kbit if k in self.auto else self.row[k] for k in KEYS}
@@ -69,10 +70,21 @@ class Rates:
         old = self.now()
         # The question goes up and the answer comes down, so the slower of the busy directions counts for both.
         packets = max((packets_time(v) for k, v in old.items() if v and load[k] >= v / 2), default=0)
+        # A queue is first looked for in the direction in which the line carries less than we let through. That may also
+        # be a program that wants no more, so when it does not get shorter, the other direction gives way as well.
+        now = 1000.0 if rtt_ms is None else rtt_ms
+        if not any(a.queued for a in self.auto.values()):
+            self.blamed = {k for k, a in self.auto.items() if a.min_kbit * a.high_load_ratio <= load[k] < a.rate_kbit * LIMITED} or set(self.auto)
+            self.since, self.delay = 0, now
+        elif self.since >= 5:
+            if now > self.delay * .8:
+                self.blamed = set(self.auto)
+            self.since, self.delay = 0, now
+        self.since += 1
         for k, a in self.auto.items():
             if a.baseline_rtt_ms is None:
                 a.baseline_rtt_ms = least  # the line may be full already when the queue is made
             busy = load[k] >= a.min_kbit * a.high_load_ratio
             if rtt_ms is not None or busy:
-                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k], lost=rtt_ms is None, packets_ms=packets)
+                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k], lost=rtt_ms is None, packets_ms=max(packets, packets_time(a.rate_kbit)), mine=k in self.blamed)
         return [k for k, v in self.now().items() if v != old[k]]
