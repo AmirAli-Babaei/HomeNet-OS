@@ -3,6 +3,7 @@
 LAN traffic is held by hn-guard.sh from before the network starts until the core is
 ready, and again whenever the core has to be rebuilt or stops. LAB_ONLY: refuses to run
 while the device profile is not installable, except in the isolated lab."""
+import dataclasses
 import json
 import os
 from pathlib import Path
@@ -60,7 +61,14 @@ class Router:
         self.six = {}  # last rows that carried IPv6: second interfaces such as wan6, and the LANs
 
     def layout(self, rows):
-        return hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'])
+        found = hn_openwrt.platform(self.s['profile'], {'interface': rows}, self.s['wans'], self.s['lans'], self.core.p.dns if self.core else ())
+        if self.core is None:
+            return found
+        # An uplink that went down keeps its place in the running core: its health checks handle that. Resolvers
+        # belong to the settings after the first start, so new ones from the operator are no new layout.
+        used = {w.dev for w in found.wans if w.present}  # a modem may hand the device of a lost link to another one
+        wans = tuple(old if not new.present and old.dev not in used else new for new, old in zip(found.wans, self.core.p.wans))
+        return dataclasses.replace(found, wans=wans, dns=self.core.p.dns)
 
     def seconds(self):
         return [n for w in self.s['wans'] if not isinstance(w, str) for n in w[1:]]
@@ -120,7 +128,14 @@ class Router:
                 guard('on')  # again each time: another firewall program may have removed it
             found = self.look()
             # With a whole link down, a running core keeps its layout: its own health checks handle that.
-            if found and (self.core is None or found != self.core.p):
+            if found and self.core and found != self.core.p and dataclasses.replace(found, wans=self.core.p.wans) == self.core.p:
+                print('HN_WANS_MOVED', flush=True)
+                try:
+                    self.core.move_wans(found)  # connections on the other uplinks go on
+                except NOT_READY as e:
+                    print('HN_ERROR', type(e).__name__, str(e)[:300], flush=True)
+                    self.replace(found)
+            elif found and (self.core is None or found != self.core.p):
                 self.replace(found)
         if self.core:
             try:

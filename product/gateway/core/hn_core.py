@@ -1,6 +1,7 @@
 """HomeNet gateway core: one transactional controller for routing, VPN, DNS,
 firewall, QoS and accounting inside a single network namespace."""
 import copy
+import dataclasses
 import datetime
 import json
 import os
@@ -17,7 +18,7 @@ import hn_config
 import hn_health
 import hn_render
 import hn_vpn
-from hn_platform import LAB
+from hn_platform import LAB, Wan
 
 HERE = Path(__file__).resolve().parent
 RUN = Path('/run/hn-core')
@@ -69,6 +70,19 @@ def stop(process):
             process.wait()
 
 
+def own_rule(row, tables):
+    """Is this line of "ip rule show" one of ours? By its shape: the earlier run may have known
+    other addresses and devices than the uplinks have now."""
+    pref, rule = row.split(':', 1)
+    r = [x for x in rule.split() if x != '[detached]']
+    shapes = {'50': ['from', 'all', 'oif'], '70': ['from', 'all', 'fwmark'], '80': ['from', 'all', 'uidrange']}
+    if r[-2:-1] != ['lookup'] or r[-1] not in map(str, tables):
+        return False
+    if pref == '60':
+        return len(r) == 4 and r[0] == 'from' and r[1] != 'all'
+    return pref in shapes and len(r) == 6 and r[:3] == shapes[pref] and '/' not in r[3]
+
+
 class Core:
     SAVE_SECONDS, SAVE_BYTES = 30, 16 << 20
 
@@ -81,6 +95,7 @@ class Core:
         self.profiles, self.events, self.pending = {}, [], None
         self.dirty, self.saved_at, self.started = 0, time.monotonic(), time.monotonic()
         self.wan_health = [hn_health.Hysteresis() for _ in platform.wans]
+        self.unrouted = set()  # routes of uplinks that stopped answering
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
@@ -157,16 +172,14 @@ class Core:
         tunnels = range(1, 9)
         for dev in ('hnifbd', 'hnifbu', *(f'hnwg{t}' for t in tunnels)):
             cmd('ip', 'link', 'del', dev, check=False)
-        marks = [*range(1, len(self.p.wans) + 1), *(hn_render.VPN + t for t in tunnels)]
-        rules = [(50, 'oif', w.dev, i) for i, w in enumerate(self.p.wans, 1)] + [(50, 'oif', f'hnwg{t}', hn_render.VPN + t) for t in tunnels]
-        rules += [(70, 'fwmark', m, m) for m in marks]
-        rules += [(80, 'uidrange', f'{uid}-{uid}', i) for uid in map(self.uid, ('dnsmasq', 'hnxray')) for i in range(1, len(self.p.wans) + 1)]
+        tables = [100 + m for m in (*range(1, len(self.p.wans) + 1), *(hn_render.VPN + t for t in tunnels))]
         for fam in ('-4', '-6'):
-            own = [(60, 'from', a, i) for i, w in enumerate(self.p.wans, 1) if (a := w.addr4 if fam == '-4' else w.addr6)]
-            for pref, key, value, mark in rules + own:
-                cmd('ip', fam, 'rule', 'del', 'pref', pref, key, value, 'lookup', 100 + mark, check=False)
-            for mark in marks:
-                cmd('ip', fam, 'route', 'flush', 'table', 100 + mark, check=False)
+            for row in cmd('ip', fam, 'rule', 'show', check=False).stdout.splitlines():
+                if own_rule(row, tables):
+                    pref, rule = row.split(':', 1)
+                    cmd('ip', fam, 'rule', 'del', 'pref', pref, *(x for x in rule.split() if x != '[detached]'), check=False)
+            for table in tables:
+                cmd('ip', fam, 'route', 'flush', 'table', table, check=False)
 
     @staticmethod
     def end_orphans():
@@ -212,8 +225,6 @@ class Core:
         # looked up in the tunnel's "local default" table and dropped as a martian.
         cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
             'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
-        for w in self.p.wans:
-            cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=n)
         for z in self.p.zones:
             cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
         if not n:
@@ -221,18 +232,16 @@ class Core:
         for ifb in ('hnifbd', 'hnifbu'):
             cmd('ip', 'link', 'add', ifb, 'type', 'ifb', ns=n)
             cmd('ip', 'link', 'set', ifb, 'up', ns=n)
-        for i, w in enumerate(self.p.wans, 1):
-            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+        for i in range(1, len(self.p.wans) + 1):
+            for fam in ('-4', '-6'):
                 table = 100 + i
+                # First, so that a packet of this uplink never falls through to the main table.
+                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
                 for z in self.p.zones:
                     for net in [z.net4] if fam == '-4' else z.nets6:
                         cmd('ip', fam, 'route', 'add', net, 'dev', z.dev, 'table', table, ns=n)
-                if src:
-                    cmd('ip', fam, 'route', 'add', 'default', *(['via', via] if via else []), 'dev', w.dev, 'table', table, ns=n)
-                    cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=n)
-                cmd('ip', fam, 'route', 'add', 'blackhole', 'default', 'metric', 9999, 'table', table, ns=n)
-                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=n)
                 cmd('ip', fam, 'rule', 'add', 'pref', 70, 'fwmark', i, 'lookup', table, ns=n)
+            self.attach(i)
         if self.p.mptcp:
             cmd('ip', 'mptcp', 'limits', 'set', 'subflows', 8, 'add_addr_accepted', 8, ns=n)
         self.probe = subprocess.Popen(within(n, 'python3', '-u', HERE / 'hn_probe.py'),
@@ -250,6 +259,69 @@ class Core:
             self.event('TUNNEL_START_FAILED', error=str(e)[:200])
         self.event('SERVICE_READY')
         self.save()
+
+    # -- uplinks ----------------------------------------------------------
+    def attach(self, i):
+        """Point the table of one uplink at it. If the link vanished meanwhile it counts as down, and the others go on."""
+        w, table = self.p.wans[i - 1], 100 + i
+        if not w.present:
+            return
+        try:
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{w.dev}.rp_filter=0', ns=self.ns)
+            for fam, src, via in (('-4', w.addr4, w.via4), ('-6', w.addr6, w.via6)):
+                if src:
+                    cmd('ip', fam, 'route', 'add', 'default', *(['via', via] if via else []), 'dev', w.dev, 'table', table, ns=self.ns)
+                    cmd('ip', fam, 'rule', 'add', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns)
+                cmd('ip', fam, 'rule', 'add', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=self.ns)
+        except KERNEL_ERRORS as e:
+            self.detach(i)
+            wans = list(self.p.wans)
+            wans[i - 1] = Wan(f'hn-down{i}', None, None, None, None)
+            self.p = self.dataplane.p = dataclasses.replace(self.p, wans=tuple(wans))
+            self.event('WAN_NOT_ATTACHED', wan=i, error=str(e)[:200])
+
+    def detach(self, i):
+        w, table = self.p.wans[i - 1], 100 + i
+        for fam, src in (('-4', w.addr4), ('-6', w.addr6)):
+            cmd('ip', fam, 'rule', 'del', 'pref', 50, 'oif', w.dev, 'lookup', table, ns=self.ns, check=False)
+            if src:
+                cmd('ip', fam, 'rule', 'del', 'pref', 60, 'from', src, 'lookup', table, ns=self.ns, check=False)
+            cmd('ip', fam, 'route', 'del', 'default', 'dev', w.dev, 'table', table, ns=self.ns, check=False)
+
+    def reroute(self):
+        """The kernel deletes the routes of a link that goes down, and nobody else knows our tables. An
+        uplink that came back with its old address would stay dead: put its routes back until it answers."""
+        for i, w in enumerate(self.p.wans, 1):
+            if w.present and self.rtt[f'w{i}'] is None:
+                self.unrouted |= {(i, '-4', w.addr4, w.via4), (i, '-6', w.addr6, w.via6)}
+        for row in list(self.unrouted):
+            i, fam, src, via = row
+            w = self.p.wans[i - 1]
+            if not src or row[2:] not in ((w.addr4, w.via4), (w.addr6, w.via6)):
+                self.unrouted.discard(row)
+                continue
+            done = cmd('ip', fam, 'route', 'replace', 'default', *(['via', via] if via else []), 'dev', w.dev, 'table', 100 + i, ns=self.ns, check=False)
+            if done.returncode == 0 and self.rtt[f'w{i}'] is not None:
+                self.unrouted.discard(row)
+
+    def move_wans(self, platform):
+        """Follow new addresses, gateways or device names of uplinks. The others keep their connections;
+        a moved one is used again as soon as it has answered a probe."""
+        moved = [i for i, (a, b) in enumerate(zip(self.p.wans, platform.wans), 1) if a != b]
+        if dataclasses.replace(platform, wans=self.p.wans, dns=self.p.dns) != self.p or len(platform.wans) != len(self.p.wans):
+            raise RuntimeError('NOT_ONLY_UPLINKS')  # a mistake of the caller, never of a user
+        for i in moved:
+            self.wan_health[i - 1] = hn_health.Hysteresis()
+            self.latency.rtt.pop(i, None)
+        # First with the old names: nothing new is sent there, and what was pinned to it starts over.
+        self.install(self.config)
+        for i in moved:
+            self.detach(i)
+        self.p = self.dataplane.p = dataclasses.replace(platform, dns=self.p.dns)
+        for i in moved:
+            self.attach(i)
+        self.event('WANS_MOVED', wans=moved)
+        self.install(self.config)
 
     # -- tunnels ----------------------------------------------------------
     def tunnel_start(self, t):
@@ -615,6 +687,7 @@ class Core:
             rtt = self.rtt[f'w{i}']
             h.update(rtt is not None)
             self.latency.observe(i, rtt)
+        self.reroute()
         # While the uplink itself is failing, a silent tunnel proves nothing about the
         # tunnel: keep its state until the underlay has moved. Its traffic stays
         # encrypted or dropped either way.
@@ -683,7 +756,7 @@ class Core:
         return {'schema': 2, 'source': 'isolated-linux-namespaces', 'status': 'SIMULATED', 'applied': False,
                 'revision': self.revision, 'config': copy.deepcopy(self.config),
                 'pendingSeconds': max(0, round(self.pending['deadline'] - time.monotonic())) if self.pending else None,
-                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'rxBytes': links[w.dev]['rx']['bytes'], 'txBytes': links[w.dev]['tx']['bytes']}
+                'wans': [{'id': i, 'healthy': h.ok, 'rttMs': self.rtt.get(f'w{i}'), 'rxBytes': links[w.dev]['rx']['bytes'] if w.dev in links else 0, 'txBytes': links[w.dev]['tx']['bytes'] if w.dev in links else 0}
                          for i, (w, h) in enumerate(zip(self.p.wans, self.wan_health), 1)],
                 'selected': self.alive, 'uplink': self.uplink,
                 'tunnels': [{'id': tid, **hn_vpn.public(p), 'running': tid in self.tunnels, 'healthy': tid in self.up, 'rttMs': self.rtt.get(f't{tid}')} for tid, p in sorted(self.profiles.items())],
