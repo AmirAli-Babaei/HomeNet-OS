@@ -49,6 +49,18 @@ async function main() {
   const validateConfig = createBinaryValidator({ xrayBin: XRAY_BIN, singboxBin: SINGBOX_BIN });
   const spawnProcess = createRealProcessSpawner({ xrayBin: XRAY_BIN, singboxBin: SINGBOX_BIN });
 
+  let srvProc = null;
+  let sbSrv = null;
+  let rt = null;
+  let sbRt = null;
+  const watchdog = setTimeout(() => {
+    console.error('P2P3_WATCHDOG_TIMEOUT');
+    try { if (srvProc && srvProc.exitCode === null) srvProc.kill('SIGKILL'); } catch {}
+    try { if (sbSrv && sbSrv.exitCode === null) sbSrv.kill('SIGKILL'); } catch {}
+    process.exit(1);
+  }, 60_000);
+  watchdog.unref();
+
   try {
     spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=lab.invalid', '-addext', 'subjectAltName=DNS:lab.invalid', '-keyout', keyPath, '-out', certPath], { timeout: 10_000 });
     const pinSha256 = spawnSync('openssl', ['x509', '-in', certPath, '-noout', '-fingerprint', '-sha256'], { encoding: 'utf8' }).stdout.split('=')[1].replace(/:/g, '').trim();
@@ -63,7 +75,7 @@ async function main() {
       outbounds: [{ protocol: 'freedom', settings: { finalRules: [{ action: 'allow', network: 'tcp', ip: ['127.0.0.1/32'], port: httpPort }] } }],
     }));
 
-    let srvProc = spawn(XRAY_BIN, ['run', '-config', xrSrvFile], { stdio: 'ignore' });
+    srvProc = spawn(XRAY_BIN, ['run', '-config', xrSrvFile], { stdio: 'ignore' });
     await sleep(450);
 
     const xrNodeStr = `vless://${UUID}@127.0.0.1:${xrSrvPort}?type=tcp&security=tls&sni=lab.invalid&fp=chrome#Active`;
@@ -71,7 +83,7 @@ async function main() {
     xrOut.streamSettings.tlsSettings.pinnedPeerCertSha256 = pinSha256;
     const xrCfg = { engine: 'xray', config: { log: { loglevel: 'warning' }, inbounds: [{ listen: '127.0.0.1', port: xrSocksPort, protocol: 'socks', settings: { auth: 'noauth', udp: false } }], outbounds: [xrOut] } };
 
-    const rt = new TunnelRuntime({
+    rt = new TunnelRuntime({
       id: 'p2-xr', engine: 'xray', localPort: xrSocksPort,
       validateConfig, spawnProcess,
       checkConnectivity: () => socks5PayloadCheck({ socksPort: xrSocksPort, targetPort: httpPort, expectedText: PROOF_TEXT, timeoutMs: 2500 }),
@@ -102,10 +114,13 @@ async function main() {
     // === P3: Real Xray vs sing-box Binary Size, Startup Time & RSS Memory ===
     const xrayRssMb = Math.round(((readVmRssKb(rt.pid) || 0) / 1024) * 100) / 100;
     const xrayStartT0 = performance.now();
-    await rt.restart(xrCfg);
+    await rt.stop();
+    const xrayRestart = await rt.start(xrCfg);
     const xrayStartMs = Math.round((performance.now() - xrayStartT0) * 100) / 100;
+    if (!xrayRestart.ok) throw new Error(`P3_XRAY_RESTART_FAILED:${xrayRestart.error || 'unknown'}`);
     await rt.stop();
     try { srvProc.kill('SIGTERM'); } catch {}
+    srvProc = null;
 
     const sbSrvPort = await freePort();
     const sbSocksPort = await freePort();
@@ -116,11 +131,11 @@ async function main() {
       inbounds: [{ type: 'shadowsocks', tag: 'ss-in', listen: '127.0.0.1', listen_port: sbSrvPort, method: 'aes-128-gcm', password: ssPass }],
       outbounds: [{ type: 'direct', tag: 'direct' }],
     }));
-    const sbSrv = spawn(SINGBOX_BIN, ['run', '-c', sbSrvFile], { stdio: 'ignore' });
+    sbSrv = spawn(SINGBOX_BIN, ['run', '-c', sbSrvFile], { stdio: 'ignore' });
     await sleep(400);
     const sbOut = renderSingboxOutbound(parseSubscription('ss://' + Buffer.from(`aes-128-gcm:${ssPass}@127.0.0.1:${sbSrvPort}`).toString('base64') + '#SB').valid[0], { tag: 'proxy' });
     const sbCfg = { engine: 'singbox', config: { log: { level: 'warn' }, inbounds: [{ type: 'socks', tag: 's', listen: '127.0.0.1', listen_port: sbSocksPort }], outbounds: [sbOut] } };
-    const sbRt = new TunnelRuntime({
+    sbRt = new TunnelRuntime({
       id: 'p3-sb', engine: 'singbox', localPort: sbSocksPort,
       validateConfig, spawnProcess,
       checkConnectivity: () => socks5PayloadCheck({ socksPort: sbSocksPort, targetPort: httpPort, expectedText: PROOF_TEXT }),
@@ -130,17 +145,19 @@ async function main() {
     const sbStartMs = Math.round((performance.now() - sbStartT0) * 100) / 100;
     if (!sbStart.ok) throw new Error('P3_SB_START_FAILED');
     const sbRssMb = Math.round(((readVmRssKb(sbRt.pid) || 0) / 1024) * 100) / 100;
+    await sbRt.stop();
 
     // === P2.2: 8-Cycle Start/Check/Stop FD & Leak Check ===
     const fdsBefore = countOpenFds();
     for (let i = 0; i < 8; i++) {
       const s = await sbRt.start(sbCfg);
-      if (!s.ok) throw new Error(`LEAK_CYCLE_${i}_FAILED`);
+      if (!s.ok) throw new Error(`LEAK_CYCLE_${i}_FAILED:${s.error || 'unknown'}`);
       await sbRt.stop();
     }
     const fdsAfter = countOpenFds();
     const fdDelta = fdsBefore !== null && fdsAfter !== null ? fdsAfter - fdsBefore : null;
     try { sbSrv.kill('SIGTERM'); } catch {}
+    sbSrv = null;
     if (sbRt.state !== RUNTIME_STATES.STOPPED) throw new Error('SB_NOT_STOPPED');
     if (fdDelta !== null && fdDelta > 4) throw new Error(`FD_LEAK_DETECTED:${fdDelta}`);
 
@@ -161,6 +178,12 @@ async function main() {
       ok: true,
     }, null, 2));
   } finally {
+    clearTimeout(watchdog);
+    if (rt) { try { await rt.stop(); } catch {} }
+    if (sbRt) { try { await sbRt.stop(); } catch {} }
+    if (srvProc && srvProc.exitCode === null) { try { srvProc.kill('SIGKILL'); } catch {} }
+    if (sbSrv && sbSrv.exitCode === null) { try { sbSrv.kill('SIGKILL'); } catch {} }
+    if (typeof httpSrv.closeAllConnections === 'function') httpSrv.closeAllConnections();
     httpSrv.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
