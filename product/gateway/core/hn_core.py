@@ -140,6 +140,7 @@ class Core:
         self.latency, self.rtt = hn_health.LatencyOrder(), {}
         self.tunnel_health, self.tunnels, self.dns, self.probe = {}, {}, {}, None
         self.installed, self.alive, self.up, self.uplink, self.endpoints = None, [], [], None, set()
+        self.astray = False  # a move of the gateway's own traffic was cut short
         self.spent = set()
         self.last_time, self.last_period, self.clock_ok, self.same_boot, self.resolvers = None, None, True, False, list(platform.dns)
         self.load()
@@ -561,16 +562,18 @@ class Core:
 
     def follow(self, uplink):
         """Move the gateway's own traffic and tunnel underlays to the best WAN."""
-        if uplink != self.uplink:
+        if uplink != self.uplink or self.astray:
+            # Until the last rule is in place nobody knows which exist, also not a rollback to the same uplink.
+            self.astray = True
             dead = self.uplink is not None and self.uplink not in self.alive
             for fam in ('-4', '-6'):
                 for uid in map(self.uid, ('dnsmasq', 'hnxray')):
                     rule = ('pref', 80, 'uidrange', f'{uid}-{uid}', 'lookup')
-                    for i in filter(None, (self.uplink, uplink)):
+                    for i in range(1, len(self.p.wans) + 1):
                         cmd('ip', fam, 'rule', 'del', *rule, 100 + i, ns=self.ns, check=False)
                     if uplink:
                         cmd('ip', fam, 'rule', 'add', *rule, 100 + uplink, ns=self.ns)
-            self.uplink = uplink
+            self.uplink, self.astray = uplink, False
             for tid, run in self.tunnels.items():
                 if run['type'] == 'wireguard':
                     self.wireguard(tid)
@@ -589,7 +592,8 @@ class Core:
         for i in wanted - self.endpoints:
             w = self.p.wans[i - 1]
             cmd('ip', 'mptcp', 'endpoint', 'add', w.addr4, 'dev', w.dev, 'subflow', ns=self.ns)
-        self.endpoints = wanted
+            self.endpoints.add(i)
+        self.endpoints &= wanted
 
     def shape(self, config):
         self.shaped = None  # nothing is known to be installed if a step below fails

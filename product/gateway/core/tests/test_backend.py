@@ -339,6 +339,59 @@ class Controller(unittest.TestCase):
         self.core.apply(c, self.core.revision, kw.get('confirm', 0))
         self.installs = 0
 
+    def test_own_traffic_has_its_rules_after_a_change_that_failed_halfway(self):
+        # The gateway's own DNS and tunnels are sent to an uplink by the rules of priority 80.
+        def own():
+            live = []
+            for argv, _ in self.k.log:
+                if argv[0] == 'ip' and '80' in argv and argv[2] == 'rule':
+                    rule = (argv[1], *argv[4:])
+                    if argv[3] == 'add':
+                        live.append(rule)
+                    elif rule in live:
+                        live.remove(rule)
+            return sorted(live)
+        self.k.fail = lambda *_: False
+        self.apply()
+        before, alive = own(), self.core.alive
+        self.assertEqual((len(before), {x[-1] for x in before}), (4, {str(100 + alive[0])}))
+        order = [*alive[1:], alive[0]]
+        for broken in range(1, 5):
+            with self.subTest(broken=broken):
+                seen = []
+
+                def fail(argv, _):
+                    if argv[:1] == ['ip'] and '80' in argv and 'add' in argv:
+                        seen.append(argv)
+                        if len(seen) == broken:
+                            # What failed was never added.
+                            self.k.log[:] = [x for x in self.k.log if x[0] is not argv]
+                            return True
+                    return False
+                self.k.fail = fail
+                with self.assertRaises(RuntimeError):
+                    self.apply(wan={**self.core.config['wan'], 'order': order})
+                self.k.fail = lambda *_: False
+                self.core.tick()
+                self.assertEqual((own(), self.core.uplink), (before, alive[0]))
+
+    def test_mptcp_endpoint_made_before_a_failure_is_not_forgotten(self):
+        self.apply()
+        self.core.active = {**self.core.active, 'vpn': {'tunnels': [{'id': 1, 'enabled': True, 'bond': True}]}}
+        first = self.core.uplink
+        adds = lambda: [a[4] for a, _ in self.k.log if a[:4] == ['ip', 'mptcp', 'endpoint', 'add']]
+        self.k.log.clear()
+        self.k.fail = lambda argv, _: argv[:4] == ['ip', 'mptcp', 'endpoint', 'add'] and len(adds()) == 2
+        with self.assertRaises(RuntimeError):
+            self.core.follow(first)
+        made, failed = adds()
+        self.k.fail = lambda *_: False
+        self.k.log.clear()
+        self.core.follow(first)
+        self.assertNotIn(made, adds(), 'the kernel refuses an address it already has')
+        self.assertIn(failed, adds())
+        self.assertEqual(self.core.endpoints, set(self.core.alive))
+
     def test_wrong_clock_gives_no_fresh_quota_and_opens_no_schedule(self):
         c = base(vpn={'tunnels': []})
         c['devices'][0].update(dailyBytes=1_000_000, monthlyBytes=9_000_000)

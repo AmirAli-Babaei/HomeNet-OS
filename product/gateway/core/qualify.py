@@ -1050,8 +1050,8 @@ def kernel_state(c):
         rows = [re.sub(r' \[\d+:\d+\]', '', x) for x in rows] + sorted(cmd('ipset', 'list', '-n', ns=GW).split())
     for fam in ('-4', '-6'):
         # Rules of one priority match different devices, marks or addresses, so only the order of the priorities counts.
-        rows += sorted(cmd('ip', fam, 'rule', 'show', ns=GW).splitlines(), key=lambda x: (int(x.split(':')[0]), x))
-        rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
+        rows += sorted((f'{x} [{fam}]' for x in cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()), key=lambda x: (int(x.split(':')[0]), x))
+        rows += sorted(f'{x} [{fam}]' for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
     for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu', 'hnw1', 'hnw2', 'hnw3'):
         # Listed as they were made, and each names its parent. The classes left out are the flows of this moment.
         rows += sorted(f'{dev} ' + re.sub(r'\b[89a-f][0-9a-f]{3}:', 'auto:', x) for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()
