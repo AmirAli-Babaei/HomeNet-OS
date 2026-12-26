@@ -124,7 +124,7 @@ function main() {
         }
         const file = path.join(tmpDir, `${row.name.replace(/[^a-z0-9_-]/gi, '_')}.json`);
         const cfg = row.core === 'xray'
-          ? wrapXrayClient(renderXrayOutbound(node, { tag: 'proxy' }))
+          ? wrapXrayClient(renderXrayOutbound(node, { tag: 'proxy', xrayFormat: 'flat' }))
           : wrapSingboxClient(renderSingboxOutbound(node, { tag: 'proxy' }));
         fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
         const res = row.core === 'xray'

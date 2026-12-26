@@ -193,7 +193,7 @@ async function main() {
     {
       const srvPort = await freePort();
       const socksPort = await freePort();
-      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=xhttp&mode=auto&security=reality&pbk=${publicKey}&sid=${shortId}&sni=lab.invalid&fp=chrome&path=/hn#E2E`), { tag: 'proxy' });
+      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=xhttp&mode=auto&security=reality&pbk=${publicKey}&sid=${shortId}&sni=lab.invalid&fp=chrome&path=/hn#E2E`), { tag: 'proxy', xrayFormat: 'flat' });
       const srvCfg = writeJson('xr-xh-srv.json', {
         log: { loglevel: 'warning' },
         inbounds: [{
@@ -223,7 +223,7 @@ async function main() {
     {
       const srvPort = await freePort();
       const socksPort = await freePort();
-      const clientOut = renderXrayOutbound(one(`vless://${WRONG_UUID}@127.0.0.1:${srvPort}?type=xhttp&mode=auto&security=reality&pbk=${publicKey}&sid=${shortId}&sni=lab.invalid&fp=chrome&path=/hn#BAD`), { tag: 'proxy' });
+      const clientOut = renderXrayOutbound(one(`vless://${WRONG_UUID}@127.0.0.1:${srvPort}?type=xhttp&mode=auto&security=reality&pbk=${publicKey}&sid=${shortId}&sni=lab.invalid&fp=chrome&path=/hn#BAD`), { tag: 'proxy', xrayFormat: 'flat' });
       const srvCfg = writeJson('xr-bad-srv.json', {
         log: { loglevel: 'warning' },
         inbounds: [{
@@ -253,7 +253,7 @@ async function main() {
     {
       const srvPort = await freePort();
       const socksPort = await freePort();
-      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=tcp&security=tls&sni=lab.invalid&fp=chrome#TLS`), { tag: 'proxy' });
+      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=tcp&security=tls&sni=lab.invalid&fp=chrome#TLS`), { tag: 'proxy', xrayFormat: 'flat' });
       clientOut.streamSettings.tlsSettings.pinnedPeerCertSha256 = pinSha256;
       const srvCfg = writeJson('xr-tls-srv.json', {
         log: { loglevel: 'warning' },
@@ -328,7 +328,7 @@ async function main() {
     {
       const srvPort = await freePort();
       const socksPort = await freePort();
-      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=tcp&security=tls&sni=lab.invalid&fp=chrome#UNTRUST`), { tag: 'proxy' });
+      const clientOut = renderXrayOutbound(one(`vless://${UUID}@127.0.0.1:${srvPort}?type=tcp&security=tls&sni=lab.invalid&fp=chrome#UNTRUST`), { tag: 'proxy', xrayFormat: 'flat' });
       const srvCfg = writeJson('xr-untrust-srv.json', {
         log: { loglevel: 'warning' },
         inbounds: [{

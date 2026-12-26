@@ -75,4 +75,12 @@ test('WP04: sing-box preserves WS/gRPC/HTTPUpgrade/Hy2-obfs/TUIC/VMess/SS and fa
 
   // Determinism check
   assert.equal(canonicalJson(ws), canonicalJson(ws));
+
+  // Xray v26.12+ flat outbound settings format
+  const flatVl = renderXrayOutbound(one(`vless://${UUID}@r.example.com:443?type=tcp&security=reality&pbk=${PBK}&sni=s.example.com#Flat`), { xrayFormat: 'flat' });
+  assert.equal(flatVl.settings.address, 'r.example.com');
+  assert.equal(flatVl.settings.port, 443);
+  assert.equal(flatVl.settings.id, UUID);
+  assert.equal(flatVl.settings.vnext, undefined);
+  assert.equal(flatVl.streamSettings.realitySettings.password, PBK);
 });

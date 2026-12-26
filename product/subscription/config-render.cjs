@@ -193,10 +193,13 @@ function buildSingboxTransport(transport, params, httpHostFallback = '') {
 }
 
 // Render a deterministic Xray outbound JSON object (no random/clock fields).
-function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
+// Supports xrayFormat: 'legacy' (settings.vnext/servers for Xray <=26.9) and
+// 'flat' (flat settings.{address,port,...} required by Xray >=26.12.22).
+function renderXrayOutbound(node, { tag = 'proxy', xrayFormat = 'legacy' } = {}) {
   if (node && node.error === 'duplicate-query-param') throw new Error('DUPLICATE_QUERY_PARAM');
   const f = extractNodeFeatures(node);
   if (!f.valid) throw new Error('INVALID_NODE');
+  const flat = xrayFormat === 'flat';
 
   if (f.protocol === 'vmess') {
     const vm = parseVmessPayload(node);
@@ -209,21 +212,18 @@ function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
       },
     };
     applyXrayTransport(stream, vm.transport, { path: vm.path, host: vm.httpHost, servicename: vm.path });
-    return {
-      protocol: 'vmess',
-      settings: { vnext: [{ address: vm.host, port: vm.port, users: [{ id: vm.uuid, alterId: vm.alterId, security: vm.cipher }] }] },
-      streamSettings: stream,
-      tag,
-    };
+    const settings = flat
+      ? { address: vm.host, port: vm.port, id: vm.uuid, alterId: vm.alterId, security: vm.cipher }
+      : { vnext: [{ address: vm.host, port: vm.port, users: [{ id: vm.uuid, alterId: vm.alterId, security: vm.cipher }] }] };
+    return { protocol: 'vmess', settings, streamSettings: stream, tag };
   }
 
   if (f.protocol === 'ss') {
     const ss = parseSsPayload(node);
-    return {
-      protocol: 'shadowsocks',
-      settings: { servers: [{ address: ss.host, method: ss.method, password: ss.password, port: ss.port }] },
-      tag,
-    };
+    const settings = flat
+      ? { address: ss.host, method: ss.method, password: ss.password, port: ss.port }
+      : { servers: [{ address: ss.host, method: ss.method, password: ss.password, port: ss.port }] };
+    return { protocol: 'shadowsocks', settings, tag };
   }
 
   const link = parseLink(node);
@@ -239,7 +239,7 @@ function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
       if (!link.params.pbk) throw new Error('MISSING_REALITY_KEY');
       stream.realitySettings = {
         fingerprint: link.params.fp || 'chrome',
-        publicKey: link.params.pbk,
+        [flat ? 'password' : 'publicKey']: link.params.pbk,
         serverName: sni,
         shortId: link.params.sid || '',
         spiderX: link.params.spx || '/',
@@ -257,12 +257,10 @@ function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
       ...(link.params.flow ? { flow: link.params.flow } : {}),
       id: link.user,
     };
-    return {
-      protocol: 'vless',
-      settings: { vnext: [{ address: link.host, port: link.port, users: [user] }] },
-      streamSettings: stream,
-      tag,
-    };
+    const settings = flat
+      ? { address: link.host, port: link.port, id: link.user, encryption: 'none', ...(link.params.flow ? { flow: link.params.flow } : {}) }
+      : { vnext: [{ address: link.host, port: link.port, users: [user] }] };
+    return { protocol: 'vless', settings, streamSettings: stream, tag };
   }
 
   if (f.protocol === 'trojan') {
@@ -277,12 +275,10 @@ function renderXrayOutbound(node, { tag = 'proxy' } = {}) {
       },
     };
     applyXrayTransport(stream, f.transport, link.params);
-    return {
-      protocol: 'trojan',
-      settings: { servers: [{ address: link.host, password: link.user, port: link.port }] },
-      streamSettings: stream,
-      tag,
-    };
+    const settings = flat
+      ? { address: link.host, password: link.user, port: link.port }
+      : { servers: [{ address: link.host, password: link.user, port: link.port }] };
+    return { protocol: 'trojan', settings, streamSettings: stream, tag };
   }
 
   throw new Error('UNSUPPORTED_XRAY_PROTOCOL');
