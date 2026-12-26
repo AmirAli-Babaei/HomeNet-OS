@@ -1,19 +1,20 @@
 'use strict';
 (()=>{
   const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v));
-  let key='',status=null,draft=null,tab='status',busy=false,messageTimer,sub={text:'',dns:'',preview:null,selected:0};
+  let key='',status=null,draft=null,tab='status',busy=false,messageTimer,txPreview=null,sub={text:'',dns:'',preview:null,selected:0};
   const WAN=['5G (D5H)','فیبر','DSL'];
   const i18n=globalThis.HomeNetI18n??{isolateLtr:v=>`\u2066${String(v??'')}\u2069`,formatJalali:d=>new Date(d).toLocaleString('fa-IR')};
-  const errors={BOND_UNSUPPORTED:'این مودم ترکیب سرعت خط‌ها را پشتیبانی نمی‌کند. «ترکیب سرعت» را خاموش کنید و دوباره اعمال کنید.',INTERNAL_ERROR:'روتر نتوانست این کار را کامل کند. چند ثانیه صبر کنید، وضعیت را دوباره ببینید و بعد دوباره امتحان کنید.',AUTH_REQUIRED:'کلید نشست درست نیست.',TOO_MANY_ATTEMPTS:'تلاش زیاد بود؛ یک دقیقه صبر کنید.',ADMIN_REQUIRED:'این کار کلید مدیر می‌خواهد.',REVISION_CONFLICT:'تنظیمات از جای دیگری تغییر کرده است. «لغو» را بزنید و دوباره ویرایش کنید.',CONFIRM_PENDING:'اول تغییر قبلی را نگه دارید یا برگردانید.',NOTHING_TO_CONFIRM:'تغییر معلقی برای تأیید یا بازگشت وجود ندارد.',UNKNOWN_REVISION:'نسخهٔ انتخاب‌شده پیدا نشد.',ORIGIN:'درخواست از مبدأ مجاز نیست.',INVALID_REQUEST:'ساختار درخواست معتبر نیست.',UNKNOWN_OPERATION:'این عملیات شناخته شده نیست.',INVALID_SOURCE:'آدرس مبدأ آزمایش معتبر نیست.',INVALID_WAN:'شمارهٔ خط یا وضعیت آن معتبر نیست.',INVALID_ID:'شناسهٔ انتخاب‌شده معتبر نیست یا قبلاً استفاده شده است.',INVALID_SCHEMA:'نسخهٔ فایل تنظیمات پشتیبانی نمی‌شود.',INVALID_ADDRESS:'آدرس دستگاه باید در شبکهٔ خانه یا مهمان باشد.',ZONE_MISMATCH:'آدرس‌های IPv4 و IPv6 دستگاه باید متعلق به یک شبکه باشند.',DUPLICATE_ADDRESS:'دو دستگاه یک آدرس دارند.',INVALID_LIMIT:'سرعت باید صفر یا دست‌کم ۶۴ کیلوبیت باشد و سهمیه منفی نباشد.',INVALID_SCHEDULE:'ساعت شروع و پایان درست نیست.',INVALID_NAME:'نام خالی یا خیلی بلند است.',INVALID_DOMAIN:'نام یکی از دامنه‌ها درست نیست.',INVALID_DNS:'آدرس سرور DNS درست نیست.',INVALID_BLOCK:'برای مسدودسازی، دستگاه، پورت یا مقصد را مشخص کنید.',INVALID_SERVICE:'برای پورت، پروتکل TCP یا UDP را انتخاب کنید.',INVALID_DESTINATION:'مقصد باید مثل 203.0.113.0/24 باشد.',DUPLICATE_FORWARD:'این پورت روی همین خط و پروتکل قبلاً باز شده است.',INVALID_RULE:'یکی از قواعد مسیر کامل نیست.',UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_PROFILE:'پروفایل تونل انتخاب‌شده پیدا نشد.',UNKNOWN_TUNNEL:'قاعده به تونلی اشاره می‌کند که در تنظیمات نیست.',PROFILE_IN_USE:'اول تونل را از تنظیمات بردارید و اعمال کنید.',BOND_NEEDS_VLESS:'ترکیب خط‌ها فقط با تونل VLESS کار می‌کند.',WG_HOOKS_REFUSED:'فایل WireGuard دستور اجرایی دارد و پذیرفته نشد.',WG_FULL_TUNNEL_REQUIRED:'فایل WireGuard باید 0.0.0.0/0 را در AllowedIPs داشته باشد.',WG_ONE_PEER_REQUIRED:'فایل WireGuard باید دقیقاً یک Peer داشته باشد.',INVALID_WG_CONF:'ساختار فایل WireGuard معتبر نیست.',INVALID_WG_ADDRESS:'آدرس یا محدودهٔ IP در فایل WireGuard معتبر نیست.',INVALID_ENDPOINT:'آدرس یا پورت سرور تونل معتبر نیست.',INVALID_KEY:'کلید تونل معتبر نیست.',INVALID_MTU:'مقدار MTU باید بین ۱۲۸۰ تا ۱۵۰۰ باشد.',INVALID_KEEPALIVE:'مقدار PersistentKeepalive معتبر نیست.',INVALID_VLESS_LINK:'ساختار لینک VLESS معتبر نیست.',VPN_DNS_REQUIRED:'سرور DNS تونل مشخص نیست.',ENCRYPTION_REQUIRED:'لینک VLESS باید TLS یا REALITY داشته باشد.',INSECURE_TLS_REFUSED:'این لینک بررسی گواهی را خاموش کرده و پذیرفته نشد.',EMPTY_SUBSCRIPTION:'متن اشتراک خالی است.',INVALID_SUBSCRIPTION_INDEX:'گرهٔ انتخاب‌شده از اشتراک معتبر نیست.',NO_VLESS_NODE:'هیچ گرهٔ معتبر VLESS در این اشتراک پیدا نشد.',INVALID_TUNNEL_ID:'شناسهٔ تونل معتبر نیست (باید بین ۱ تا ۸ باشد).',INVALID_ENTRIES:'ساختار فایل‌های پشتیبان معتبر نیست.',UNSAFE_PATH:'مسیر فایل داخل پشتیبان ناامن است و رد شد.',INVALID_BUNDLE:'بستهٔ پشتیبان معتبر نیست.',UNSUPPORTED_SCHEMA:'نسخهٔ بستهٔ پشتیبان پشتیبانی نمی‌شود.',INVALID_FILES:'فهرست فایل‌های پشتیبان معتبر نیست.',SHA256_MISMATCH:'امضای یکپارچگی SHA-256 پشتیبان با محتوا هم‌خوانی ندارد.',BODY_LIMIT:'حجم درخواست از حد مجاز بیشتر است.',JSON_REQUIRED:'قالب درخواست باید JSON باشد.',LIMIT:'سقف مجاز (حداکثر ۸ تونل) پر شده است.',GUEST_TIMEOUT:'سرویس به‌موقع پاسخ نداد.',SERIAL_CLOSED:'ماشین مجازی خاموش شده است.'};
-  const say=(t,ms=6000)=>{clearTimeout(messageTimer);$('message').textContent=t;if(ms)messageTimer=setTimeout(()=>{$('message').textContent='';},ms);};
+  const errors={BOND_UNSUPPORTED:'این مودم ترکیب سرعت خط‌ها را پشتیبانی نمی‌کند. «ترکیب سرعت» را خاموش کنید و دوباره اعمال کنید.',INTERNAL_ERROR:'روتر نتوانست این کار را کامل کند. چند ثانیه صبر کنید، وضعیت را دوباره ببینید و بعد دوباره امتحان کنید.',AUTH_REQUIRED:'کلید نشست درست نیست.',TOO_MANY_ATTEMPTS:'تلاش زیاد بود؛ یک دقیقه صبر کنید.',ADMIN_REQUIRED:'این کار کلید مدیر می‌خواهد.',REVISION_CONFLICT:'تنظیمات از جای دیگری تغییر کرده است. «لغو» را بزنید و دوباره ویرایش کنید.',CONFIRM_PENDING:'اول تغییر قبلی را نگه دارید یا برگردانید.',NOTHING_TO_CONFIRM:'تغییر معلقی برای تأیید یا بازگشت وجود ندارد.',UNKNOWN_REVISION:'نسخهٔ انتخاب‌شده پیدا نشد.',ORIGIN:'درخواست از مبدأ مجاز نیست.',INVALID_REQUEST:'ساختار درخواست معتبر نیست.',UNKNOWN_OPERATION:'این عملیات شناخته شده نیست.',INVALID_SOURCE:'آدرس مبدأ آزمایش معتبر نیست.',INVALID_WAN:'شمارهٔ خط یا وضعیت آن معتبر نیست.',INVALID_ID:'شناسهٔ انتخاب‌شده معتبر نیست یا قبلاً استفاده شده است.',INVALID_SCHEMA:'نسخهٔ فایل تنظیمات پشتیبانی نمی‌شود.',INVALID_ADDRESS:'آدرس دستگاه باید در شبکهٔ خانه یا مهمان باشد.',ZONE_MISMATCH:'آدرس‌های IPv4 و IPv6 دستگاه باید متعلق به یک شبکه باشند.',DUPLICATE_ADDRESS:'دو دستگاه یک آدرس دارند.',INVALID_LIMIT:'سرعت باید صفر یا دست‌کم ۶۴ کیلوبیت باشد و سهمیه منفی نباشد.',INVALID_SCHEDULE:'ساعت شروع و پایان درست نیست.',INVALID_NAME:'نام خالی یا خیلی بلند است.',INVALID_DOMAIN:'نام یکی از دامنه‌ها درست نیست.',INVALID_DNS:'آدرس سرور DNS درست نیست.',INVALID_BLOCK:'برای مسدودسازی، دستگاه، پورت یا مقصد را مشخص کنید.',INVALID_SERVICE:'برای پورت، پروتکل TCP یا UDP را انتخاب کنید.',INVALID_DESTINATION:'مقصد باید مثل 203.0.113.0/24 باشد.',DUPLICATE_FORWARD:'این پورت روی همین خط و پروتکل قبلاً باز شده است.',INVALID_RULE:'یکی از قواعد مسیر کامل نیست.',UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_PROFILE:'پروفایل تونل انتخاب‌شده پیدا نشد.',UNKNOWN_TUNNEL:'قاعده به تونلی اشاره می‌کند که در تنظیمات نیست.',PROFILE_IN_USE:'اول تونل را از تنظیمات بردارید و اعمال کنید.',BOND_NEEDS_VLESS:'ترکیب خط‌ها فقط با تونل VLESS کار می‌کند.',WG_HOOKS_REFUSED:'فایل WireGuard دستور اجرایی دارد و پذیرفته نشد.',WG_FULL_TUNNEL_REQUIRED:'فایل WireGuard باید 0.0.0.0/0 را در AllowedIPs داشته باشد.',WG_ONE_PEER_REQUIRED:'فایل WireGuard باید دقیقاً یک Peer داشته باشد.',INVALID_WG_CONF:'ساختار فایل WireGuard معتبر نیست.',INVALID_WG_ADDRESS:'آدرس یا محدودهٔ IP در فایل WireGuard معتبر نیست.',INVALID_ENDPOINT:'آدرس یا پورت سرور تونل معتبر نیست.',INVALID_KEY:'کلید تونل معتبر نیست.',INVALID_MTU:'مقدار MTU باید بین ۱۲۸۰ تا ۱۵۰۰ باشد.',INVALID_KEEPALIVE:'مقدار PersistentKeepalive معتبر نیست.',INVALID_VLESS_LINK:'ساختار لینک VLESS معتبر نیست.',VPN_DNS_REQUIRED:'سرور DNS تونل مشخص نیست.',ENCRYPTION_REQUIRED:'لینک VLESS باید TLS یا REALITY داشته باشد.',INSECURE_TLS_REFUSED:'این لینک بررسی گواهی را خاموش کرده و پذیرفته نشد.',EMPTY_SUBSCRIPTION:'متن اشتراک خالی است.',INVALID_SUBSCRIPTION_INDEX:'گرهٔ انتخاب‌شده از اشتراک معتبر نیست.',NO_VLESS_NODE:'هیچ گرهٔ معتبر VLESS در این اشتراک پیدا نشد.',INVALID_TUNNEL_ID:'شناسهٔ تونل معتبر نیست (باید بین ۱ تا ۸ باشد).',INVALID_ENTRIES:'ساختار فایل‌های پشتیبان معتبر نیست.',UNSAFE_PATH:'مسیر فایل داخل پشتیبان ناامن است و رد شد.',INVALID_BUNDLE:'بستهٔ پشتیبان معتبر نیست.',UNSUPPORTED_SCHEMA:'نسخهٔ بستهٔ پشتیبان پشتیبانی نمی‌شود.',INVALID_FILES:'فهرست فایل‌های پشتیبان معتبر نیست.',SHA256_MISMATCH:'امضای یکپارچگی SHA-256 پشتیبان با محتوا هم‌خوانی ندارد.',CLIENT_ENTRIES_NOT_ACCEPTED:'پشتیبان فقط از تنظیمات فعال روی سرور ساخته می‌شود و دادهٔ ارسالی از مرورگر پذیرفته نمی‌شود.',OPERATION_IN_PROGRESS:'عملیات دیگری در حال انجام است؛ کمی صبر کنید و دوباره تلاش کنید.',CONFIRM_REQUIRED:'برای بازگردانی پشتیبان، تأیید صریح لازم است.',VALIDATION_FAILED:'تنظیمات داخل پشتیبان معتبر نیست و بازگردانی انجام نشد.',BACKUP_STALE:'این پیش‌نمایش قدیمی شده است؛ تنظیمات از جای دیگری تغییر کرده و وضعیت تازه شد. فایل پشتیبان را دوباره بررسی کنید.',BODY_LIMIT:'حجم درخواست از حد مجاز بیشتر است.',JSON_REQUIRED:'قالب درخواست باید JSON باشد.',LIMIT:'سقف مجاز (حداکثر ۸ تونل) پر شده است.',GUEST_TIMEOUT:'سرویس به‌موقع پاسخ نداد.',SERIAL_CLOSED:'ماشین مجازی خاموش شده است.',NETWORK:'ارتباط با سرویس برقرار نشد؛ هیچ تغییری تأیید نشده است.',BAD_RESPONSE:'پاسخ سرویس خوانا نبود؛ موفقیت فرض نمی‌شود.',VERIFY_FAILED:'اعمال راستی‌آزمایی نشد؛ وضعیت واقعی سرور نمایش داده می‌شود و موفقیت اعلام نمی‌شود.',TX_STALE:'پیش‌نمایش با پیش‌نویس فعلی هم‌خوان نیست؛ دوباره «بررسی و پیش‌نمایش» را بزنید.',PREVIEW_REQUIRED:'اول «بررسی و پیش‌نمایش» را بزنید، بعد تأیید و اعمال کنید.'};
+  const say=(t,ms=6000,kind)=>{clearTimeout(messageTimer);const m=$('message');m.setAttribute('role',kind==='error'?'alert':'status');m.setAttribute('aria-live',kind==='error'?'assertive':'polite');m.textContent=t;if(ms)messageTimer=setTimeout(()=>{m.textContent='';},ms);};
+  const sayError=t=>say(t,15000,'error');
   function h(tag,props={},...kids){
     const e=document.createElement(tag);
     for(const [k,v] of Object.entries(props)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else if(k in e&&typeof v!=='string')e[k]=v;else e.setAttribute(k,v);}
     e.append(...kids.flat().filter(x=>x!==null&&x!==undefined));return e;
   }
   async function api(name,payload){
-    const r=await fetch('/api/'+name,{method:payload===undefined?'GET':'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'});
-    const v=await r.json();if(!r.ok)throw Error(v.error);return v;
+    let r;try{r=await fetch('/api/'+name,{method:payload===undefined?'GET':'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store'});}catch{throw Error('NETWORK');}
+    let v;try{v=await r.json();}catch{throw Error('BAD_RESPONSE');}if(!r.ok)throw Error(v?.error??'BAD_RESPONSE');return v;
   }
   const admin=()=>status.role==='admin',changed=()=>JSON.stringify(draft)!==JSON.stringify(status.config);
   const size=n=>{const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1000&&i<4){n/=1000;i++;}return i18n.isolateLtr(`${n.toFixed(i&&n<100?1:0)} ${u[i]}`);};
@@ -22,15 +23,67 @@
   const tunnelName=id=>status.tunnels.find(t=>t.id===id)?.name??'تونل '+id;
   async function act(fn,done){
     if(busy)return;busy=true;sync();
-    try{const v=await fn();if(v?.config){status=v;}if(done)say(done);return true;}
-    catch(e){say(errors[e.message]??'انجام نشد ('+e.message+')',12000);return false;}
+    try{const v=await fn();if(v?.config){status=v;staleDraft=false;announce();}if(done)say(done);return true;}
+    catch(e){sayError(errors[e.message]??'انجام نشد ('+e.message+') — موفقیت اعلام نمی‌شود.');return false;}
     finally{busy=false;sync();}
   }
+  const lkgRevision=()=>status?.pendingSeconds!=null&&status.history?.length?status.history[status.history.length-1].revision:status?.revision;
+  const txReady=()=>!!txPreview&&txPreview.revision===status?.revision&&txPreview.draftJson===JSON.stringify(draft)&&!txPreview.errors.length;
   function sync(){
     if(!status)return;
-    const pending=status.pendingSeconds!==null;$('bar').hidden=!changed()||pending||!admin();$('apply').disabled=$('discard').disabled=busy;
-    $('confirm').hidden=!pending;if(pending){$('confirm-text').textContent=`تنظیمات جدید فعال است. اگر تا ${status.pendingSeconds} ثانیه تأیید نکنید، خودکار به حالت قبل برمی‌گردد.`;$('confirm-yes').disabled=$('confirm-no').disabled=busy||!admin();}
-    $('badge').textContent=status.selected.length?'اینترنت وصل است':'اینترنت قطع است';$('badge').className='badge '+(status.selected.length?'ok':'bad');
+    if(txPreview&&txPreview.draftJson!==JSON.stringify(draft)){txPreview=null;renderTx();}
+    const pending=status.pendingSeconds!==null&&status.pendingSeconds!==undefined;
+    $('bar').hidden=!changed()||pending||!admin();
+    $('bar-text').textContent=staleDraft?'تعارض نسخه (REVISION_CONFLICT): تنظیمات سرور از جای دیگری عوض شده است. پیش‌نویس شما دست نخورده مانده و روی سرور نوشته نمی‌شود؛ برای ادامه «لغو پیش‌نویس» را بزنید و دوباره ویرایش کنید.':txReady()?'پیش‌نمایش معتبر است؛ با «تأیید و اعمال» تراکنش شروع می‌شود.':'تغییرات ذخیره‌نشده دارید؛ اول «بررسی و پیش‌نمایش» را بزنید.';
+    $('preview').disabled=busy||staleDraft;$('apply').disabled=busy||staleDraft||!txReady();$('discard').disabled=busy;
+    $('confirm').hidden=!pending;if(pending){$('confirm-text').textContent=`تنظیمات جدید موقتاً فعال است (نسخهٔ ${status.revision}). اگر تا ${status.pendingSeconds} ثانیه تأیید نکنید، خودکار به آخرین نسخهٔ مطمئن (LKG: ${lkgRevision()}) برمی‌گردد (Rollback).`;$('confirm-yes').disabled=$('confirm-no').disabled=busy||!admin();}
+    if(!Array.isArray(status.selected)){$('badge').textContent='وضعیت اینترنت نامشخص (UNKNOWN)';$('badge').className='badge unknown';}
+    else{$('badge').textContent=status.selected.length?'اینترنت وصل است':'اینترنت قطع است';$('badge').className='badge '+(status.selected.length?'ok':'bad');}
+  }
+  // --- Transaction UX: draft -> validate/preview -> confirm -> apply ->
+  // verify -> keep (confirm) or rollback; discard anytime. A failure at any
+  // step is shown as failure, never as success, and the draft is kept.
+  const secretKey=/pass|secret|token|key|uuid|private/i;
+  function diffDraft(a,b,path='',out=[]){
+    if(JSON.stringify(a)===JSON.stringify(b))return out;
+    if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
+      for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diffDraft(a[k],b[k],path?path+'.'+k:k,out);
+      return out;
+    }
+    const mask=(v,k)=>secretKey.test(k)?'•••':v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
+    const leaf=path.split('.').pop();out.push({path,before:mask(a,leaf),after:mask(b,leaf)});return out;
+  }
+  function validateDraft(){
+    const e=[],d=draft;if(!d||typeof d!=='object')return['پیش‌نویس وجود ندارد.'];
+    const names=new Set(),ips=new Set();
+    for(const dev of d.devices??[]){if(!String(dev.name??'').trim())e.push('نام یک دستگاه خالی است.');if(names.has(dev.name))e.push('نام دستگاه تکراری: '+dev.name);names.add(dev.name);
+      if(ips.has(dev.ipv4))e.push('IPv4 تکراری: '+dev.ipv4);ips.add(dev.ipv4);
+      for(const k of ['downKbit','upKbit'])if(!(dev[k]===0||dev[k]>=64))e.push(`سقف سرعت «${dev.name}» باید صفر یا دست‌کم ۶۴ کیلوبیت باشد.`);
+      if(!(dev.hours?.[0]>=0&&dev.hours?.[1]<=24&&dev.hours[0]<dev.hours[1]))e.push(`ساعت مجاز «${dev.name}» درست نیست.`);}
+    if(d.wan?.mode==='weighted'&&(d.wan.weights??[]).some(w=>!(w>=1)))e.push('در روش تقسیم بین خط‌ها، سهم هر خط باید دست‌کم ۱ باشد.');
+    if(d.wan&&!(d.wan.enabled??[]).some(Boolean))e.push('دست‌کم یک خط اینترنت باید فعال باشد.');
+    const fwSeen=new Set();
+    for(const p of d.firewall?.forwards??[]){if(!(p.port>=1&&p.port<=65535&&p.toPort>=1&&p.toPort<=65535))e.push('پورت بازکردن باید بین ۱ تا ۶۵۵۳۵ باشد.');
+      const id=p.wan+'/'+p.protocol+'/'+p.port;if(fwSeen.has(id))e.push('بازکردن پورت تکراری: '+id);fwSeen.add(id);}
+    if(d.dns&&!(d.dns.upstreams??[]).length)e.push('دست‌کم یک سرور DNS لازم است.');
+    return e;
+  }
+  function renderTx(){
+    const box=$('tx-preview');if(!box)return;
+    if(!txPreview){box.hidden=true;box.replaceChildren();return;}
+    box.hidden=false;
+    box.replaceChildren(
+      h('h2',{id:'tx-title',tabindex:'-1'},'پیش‌نمایش تراکنش تنظیمات'),
+      h('p',{class:'dim'},`نسخهٔ فعلی سرور: ${txPreview.revision} · آخرین نسخهٔ مطمئن (LKG): ${lkgRevision()} · ${txPreview.changes.length} تغییر · بعد از اعمال، ۶۰ ثانیه برای تأیید نهایی فرصت دارید وگرنه بازگشت خودکار (Rollback) انجام می‌شود.`),
+      txPreview.errors.length?h('div',{class:'notice',role:'alert'},h('span',{},'اعتبارسنجی محلی ناموفق بود؛ اعمال ممکن نیست: '+txPreview.errors.join(' '))):h('p',{class:'ok'},'اعتبارسنجی محلی گذشت. اعتبارسنجی نهایی با سرور است؛ اگر سرور رد کند، موفقیت اعلام نمی‌شود.'),
+      txPreview.changes.length?h('ul',{},txPreview.changes.slice(0,50).map(c=>h('li',{},codeText(c.path),' از ',h('bdi',{dir:'ltr'},c.before),' به ',h('bdi',{dir:'ltr'},c.after)))):empty('تغییری نسبت به تنظیمات فعال نیست.'),
+      txPreview.changes.length>50?h('p',{class:'dim'},`و ${txPreview.changes.length-50} تغییر دیگر…`):null);
+  }
+  function previewTx(){
+    if(staleDraft){sayError(errors.REVISION_CONFLICT);return;}
+    txPreview={revision:status.revision,draftJson:JSON.stringify(draft),errors:validateDraft(),changes:diffDraft(status.config,draft)};
+    renderTx();sync();$('tx-title')?.focus();
+    if(txPreview.errors.length)sayError('اعتبارسنجی ناموفق بود؛ چیزی اعمال نشد.');
   }
   // Form helpers bound to the draft.
   const input=(label,obj,k,o={})=>h('label',{},label,h('input',{type:o.type??'text',value:String(obj[k]===null?'':o.show?o.show(obj[k]):obj[k]),...(o.min!==undefined?{min:String(o.min)}:{}),...(o.type==='number'?{step:o.step??'1'}:{}),...(o.ltr||o.type==='number'?{dir:'ltr'}:{}),disabled:!admin(),oninput:e=>{const v=e.target.value.trim();obj[k]=o.parse?o.parse(v):o.type==='number'?(v===''?(o.empty??0):Number(v)):(v===''&&o.nullable?null:v);sync();}}));
@@ -45,14 +98,84 @@
   const service=(r)=>[choose('پروتکل',r.protocol,[[null,'همه'],['tcp','TCP'],['udp','UDP']],v=>{r.protocol=v;if(!v)r.port=null;}),input('پورت (خالی یعنی همه)',r,'port',{type:'number',min:1,empty:null})];
   const limitFields=r=>[input('سقف دانلود (Mbit/s)',r,'downKbit',{type:'number',min:0,step:'any',show:v=>v/1000,parse:v=>Math.round(Number(v)*1000)}),input('سقف آپلود (Mbit/s)',r,'upKbit',{type:'number',min:0,step:'any',show:v=>v/1000,parse:v=>Math.round(Number(v)*1000)}),
     input('سهمیهٔ روزانه (GB)',r,'dailyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)}),input('سهمیهٔ ماهانه (GB)',r,'monthlyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)})];
+  // Backup: the server builds the bundle from the ACTIVE config; the browser
+  // sends no entries. Restore needs a successful preview plus confirm().
+  let backup=null;let productState={searchQ:'',search:null,templates:null,templatePreview:null,wizard:null,capabilities:null,help:null};
+  // Multi-tab sync: other tabs announce revision changes; a clean draft
+  // follows the server, a dirty draft is kept and flagged stale (never
+  // silently overwritten).
+  let staleDraft=false;
+  const channel=('BroadcastChannel' in globalThis)?new BroadcastChannel('homenet-panel'):null;
+  const announce=()=>{try{channel?.postMessage({type:'revision',revision:status?.revision});}catch{}};
+  async function refreshFromServer(){
+    if(!status||busy)return;const dirty=changed();
+    try{const s=await api('status');if(busy)return;const moved=s.revision!==status.revision;status=s;
+      if(moved&&dirty){staleDraft=true;txPreview=null;renderTx();say('تنظیمات از تب یا کاربر دیگری تغییر کرده است (نسخهٔ '+s.revision+'). پیش‌نویس شما دست نخورده مانده؛ قبل از اعمال، «لغو» را بزنید یا با دقت بازبینی کنید.',15000);}
+      else if(moved){draft=clone(s.config);staleDraft=false;}
+      if(moved&&!dirty||tab==='status'&&!$('view').contains(document.activeElement))draw();sync();}
+    catch{$('badge').textContent='ارتباط با سرویس قطع است';$('badge').className='badge bad';}
+  }
+  if(channel)channel.onmessage=e=>{if(e.data?.type==='revision'&&status&&e.data.revision!==status.revision)refreshFromServer();};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFromServer();});
+  globalThis.addEventListener('focus',refreshFromServer);
+  const download=(obj,name)=>{const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+  const bval=v=>v===undefined?'—':typeof v==='string'?v:JSON.stringify(v);
+  const codeText=v=>h('code',{dir:'ltr'},String(v));
+  const subName=s=>({wan:'خط‌های اینترنت',devices:'دستگاه‌ها',groups:'گروه‌ها',rules:'مسیرها',vpn:'VPN',tunnels:'تونل‌ها',firewall:'فایروال',dns:'DNS',time:'زمان',unknownDevices:'دستگاه‌های ناشناس',config:'تنظیمات کلی'}[s]??String(s));
+  const warnText=w=>({SECRET_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',SECRETS_REDACTED:'مقادیر محرمانه در پیش‌نمایش پنهان شده‌اند.',OLD_BACKUP:'این پشتیبان قدیمی است.',SCHEMA_MIGRATED:'قالب پشتیبان به نسخهٔ جدید تبدیل می‌شود.'}[typeof w==='string'?w:w?.code]??String(typeof w==='string'?w:w?.message??w?.code??w));
+  const previewErr=e=>errors[typeof e==='string'?e:e?.code??e?.error]??String(typeof e==='string'?e:e?.message??e?.code??'خطای نامشخص');
+  const exportDiagnostics=()=>act(async()=>{const r=await api('diagnostics-export');download(r,'homenet-diagnostics.json');say('بستهٔ تشخیصی بدون راز دانلود شد · نسخه: '+r.revision,10000);return null;});
+  const exportBackup=()=>act(async()=>{const r=await api('backup-export',{});download(r.bundle,'homenet-backup.json');const b=r.bundle??{};say(`پشتیبان از تنظیمات فعال ساخته شد · نسخه: ${r.revision??b.revision??'؟'} · ساخته‌شده: ${fmtDate(b.createdAt??r.createdAt)} · نسخهٔ قالب: ${b.schemaVersion??b.schema??r.schemaVersion??'؟'}`,12000);return null;});
+  async function previewBackupFile(e){
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;backup=null;
+    let bundle;try{const parsed=JSON.parse(await file.text());bundle=parsed&&typeof parsed==='object'&&parsed.bundle&&typeof parsed.bundle==='object'?parsed.bundle:parsed;}
+    catch{say(errors.INVALID_BUNDLE,12000);draw();return;}
+    const ok=await act(async()=>{const preview=await api('backup-preview',{bundle});let compatibility=null;try{compatibility=await api('backup-compatibility',{bundle});}catch{}backup={bundle,preview,compatibility};return null;});
+    draw();if(ok&&backup)$('backup-preview-title')?.focus();
+  }
+  async function restoreBackup(){
+    if(!backup||busy)return;const p=backup.preview;
+    if(p.currentRevision!==undefined&&String(p.currentRevision)!==String(status.revision)){backup=null;draw();say(errors.BACKUP_STALE,12000);return;}
+    if(!confirm(`پشتیبان نسخهٔ ${p.backupRevision??'؟'}${p.createdAt?' (ساخته‌شده در '+fmtDate(p.createdAt)+')':''} جایگزین تنظیمات فعلی نسخهٔ ${status.revision} شود؟`))return;
+    const bundle=backup.bundle;
+    const ok=await act(async()=>{try{return await api('backup-restore',{bundle,expectedRevision:status.revision,confirm:true});}
+      catch(err){if(err.message==='REVISION_CONFLICT'){const dirty=changed();try{status=await api('status');if(!dirty)draft=clone(status.config);}catch{}backup=null;throw Error('BACKUP_STALE');}throw err;}});
+    if(ok){backup=null;draft=clone(status.config);sync();draw();say('پشتیبان بازگردانده شد. نسخهٔ فعلی: '+status.revision,10000);}else draw();
+  }
+  function backupPreview(){
+    if(!backup)return null;const p=backup.preview,d=p.diff??{};
+    const stale=p.currentRevision!==undefined&&String(p.currentRevision)!==String(status.revision);
+    const diffList=(title,items,row)=>[h('h4',{},`${title} (${items?.length??0})`),items?.length?h('ul',{class:'diff'},items.map(row)):empty('موردی نیست.')];
+    const valRow=it=>h('li',{},codeText(typeof it==='string'?it:it.path),typeof it==='string'||(it.value===undefined&&it.before===undefined)?null:[': ',h('bdi',{dir:'ltr'},bval(it.value??it.before))]);
+    return h('div',{class:'backup-preview','aria-live':'polite','aria-label':'نتیجهٔ پیش‌نمایش پشتیبان'},
+      h('h3',{id:'backup-preview-title',tabindex:'-1'},'پیش‌نمایش بازگردانی پشتیبان'),
+      h('p',{class:'dim'},`نسخهٔ پشتیبان: ${p.backupRevision??'؟'} · نسخهٔ فعلی هنگام پیش‌نمایش: ${p.currentRevision??status.revision} · نسخهٔ قالب بسته: ${p.schemaVersion??'؟'} · نسخهٔ قالب تنظیمات: ${p.configSchema??'؟'}${p.createdAt?' · ساخته‌شده: '+fmtDate(p.createdAt):''}`),
+      p.affectedSubsystems?.length?h('p',{},'بخش‌های درگیر: '+p.affectedSubsystems.map(subName).join('، ')):null,
+      backup.compatibility?h('p',{class:backup.compatibility.compatible?'ok':'bad'},backup.compatibility.compatible?'سازگاری پشتیبان با این Gateway تأیید شد.':'این پشتیبان با Gateway فعلی سازگار نیست: '+(backup.compatibility.errors??[]).join('، ')):null,
+      p.warnings?.length?h('div',{class:'notice',role:'alert'},h('span',{},'هشدار: '+p.warnings.map(warnText).join(' '))):null,
+      p.errors?.length?h('div',{class:'notice',role:'alert'},h('span',{},'خطا: '+p.errors.map(previewErr).join(' '))):null,
+      stale?h('p',{class:'bad'},errors.BACKUP_STALE):null,
+      ...diffList('افزوده‌شده',d.added,valRow),
+      ...diffList('حذف‌شده',d.removed,valRow),
+      ...diffList('تغییرکرده',d.modified,it=>h('li',{},codeText(it.path),' از ',h('bdi',{dir:'ltr'},bval(it.before)),' به ',h('bdi',{dir:'ltr'},bval(it.after)))),
+      h('p',{class:'dim'},`بدون تغییر: ${d.unchanged?.length??0} مورد`),
+      h('div',{class:'row'},
+        p.ok!==false&&!p.errors?.length&&!stale?h('button',{type:'button',class:'primary',disabled:busy,onclick:restoreBackup},'بازگردانی همین پشتیبان'):null,
+        h('button',{type:'button',disabled:busy,onclick:()=>{backup=null;draw();}},'بستن پیش‌نمایش')));
+  }
   const views={
     status:['وضعیت',()=>{
-      const use=(k,p)=>(status.usage[p][k]??[0,0]);
-      return [h('div',{class:'card'},h('h2',{},'خط‌های اینترنت'),table(['خط','وضعیت','تأخیر','دریافت','ارسال',''],status.wans.map(w=>{const on=status.config.wan.enabled[w.id-1];return [WAN[w.id-1],h('span',{class:on&&w.healthy?'ok':'bad'},!on?'خاموش':w.healthy?(status.uplink===w.id?'سالم، خط اصلی':'سالم'):'قطع'),w.rttMs===null||w.rttMs===undefined?'—':h('bdi',{},w.rttMs.toFixed(1)+' ms'),size(w.rxBytes),size(w.txBytes),
-          admin()?h('div',{class:'row'},h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:true}),'قطعی آزمایشی شروع شد.')},'قطع آزمایشی'),h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:false}),'خط آزاد شد.')},'وصل')):''];}))),
-        h('div',{class:'card'},h('h2',{},'تونل‌ها'),status.tunnels.length?table(['نام','نوع','وضعیت','تأخیر'],status.tunnels.map(t=>[t.name,t.type==='vless'?'VLESS':'WireGuard',h('span',{class:t.healthy?'ok':'bad'},t.healthy?'سالم':t.running?'در حال اتصال یا قطع':'خاموش'),t.rttMs?h('bdi',{},t.rttMs.toFixed(1)+' ms'):'—'])):empty('هنوز تونلی اضافه نشده است.')),
-        h('div',{class:'card'},h('h2',{},'مصرف دستگاه‌ها'),status.config.devices.length?table(['دستگاه','دانلود امروز','آپلود امروز','مجموع این ماه'],status.config.devices.map(d=>[d.name,size(use('d'+d.id,'today')[1]),size(use('d'+d.id,'today')[0]),size(use('d'+d.id,'thisMonth').reduce((a,b)=>a+b,0))])):empty('برای دیدن مصرف، دستگاه‌ها را در بخش «دستگاه‌ها» اضافه کنید.')),
-        h('div',{class:'card'},h('h2',{},'رویدادها'),table(['زمان','رویداد'],status.events.slice(-8).reverse().map(e=>[fmtDate(e.at),h('bdi',{},e.event+(e.wans?` WAN[${e.wans}] VPN[${e.tunnels}]`:''))])))];
+      const use=(k,p)=>((status.usage?.[p]?.[k])??[0,0]);
+      const unavail=t=>h('p',{class:'unknown'},t+' در دسترس نیست (UNAVAILABLE)؛ مقداری ساخته نمی‌شود.');
+      const ov=status.overview;
+      const overview=h('div',{class:'card'},h('h2',{},'نمای کلی'),
+        Array.isArray(ov?.sections)&&ov.sections.length?table(['بخش','وضعیت'],ov.sections.map(s=>[s.title??s.id??'؟',h('span',{class:s.state==='OK'?'ok':s.state==='DOWN'?'bad':'unknown'},s.state==='UNKNOWN'||s.state==null?'نامشخص (UNKNOWN)':s.state==='UNAVAILABLE'?'در دسترس نیست (UNAVAILABLE)':String(s.state))]))
+        :unavail('نمای کلی از سرویس نیامده است؛ وضعیت بخش‌ها نامشخص (UNKNOWN) است و'));
+      return [overview,h('div',{class:'card'},h('h2',{},'خط‌های اینترنت'),Array.isArray(status.wans)?table(['خط','وضعیت','تأخیر','دریافت','ارسال',''],status.wans.map(w=>{const on=status.config.wan.enabled[w.id-1];return [WAN[w.id-1]??('WAN '+w.id),h('span',{class:!on?'dim':w.healthy==null?'unknown':w.healthy?'ok':'bad'},!on?'خاموش':w.healthy==null?'نامشخص (UNKNOWN)':w.healthy?(status.uplink===w.id?'سالم، خط اصلی':'سالم'):'قطع'),w.rttMs==null?h('span',{class:'unknown'},'نامشخص (UNKNOWN)'):h('bdi',{},w.rttMs.toFixed(1)+' ms'),w.rxBytes==null?'نامشخص':size(w.rxBytes),w.txBytes==null?'نامشخص':size(w.txBytes),
+          admin()?h('div',{class:'row'},h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:true}),'قطعی آزمایشی شروع شد.')},'قطع آزمایشی'),h('button',{type:'button',onclick:()=>act(()=>api('lab-outage',{wan:w.id,on:false}),'خط آزاد شد.')},'وصل')):''];})):unavail('دادهٔ خط‌های اینترنت')),
+        h('div',{class:'card'},h('h2',{},'تونل‌ها'),!Array.isArray(status.tunnels)?unavail('دادهٔ تونل‌ها'):status.tunnels.length?table(['نام','نوع','وضعیت','تأخیر'],status.tunnels.map(t=>[t.name,t.type==='vless'?'VLESS':'WireGuard',h('span',{class:t.healthy==null?'unknown':t.healthy?'ok':'bad'},t.healthy==null?'نامشخص (UNKNOWN)':t.healthy?'سالم':t.running?'در حال اتصال یا قطع':'خاموش'),t.rttMs?h('bdi',{},t.rttMs.toFixed(1)+' ms'):h('span',{class:'unknown'},'نامشخص (UNKNOWN)')])):empty('هنوز تونلی اضافه نشده است.')),
+        h('div',{class:'card'},h('h2',{},'مصرف دستگاه‌ها'),!status.usage?unavail('دادهٔ مصرف'):status.config.devices.length?table(['دستگاه','دانلود امروز','آپلود امروز','مجموع این ماه'],status.config.devices.map(d=>[d.name,size(use('d'+d.id,'today')[1]),size(use('d'+d.id,'today')[0]),size(use('d'+d.id,'thisMonth').reduce((a,b)=>a+b,0))])):empty('برای دیدن مصرف، دستگاه‌ها را در بخش «دستگاه‌ها» اضافه کنید.')),
+        h('div',{class:'card'},h('h2',{},'رویدادها'),Array.isArray(status.events)?table(['زمان','رویداد'],status.events.slice(-8).reverse().map(e=>[fmtDate(e.at),h('bdi',{},e.event+(e.wans?` WAN[${e.wans}] VPN[${e.tunnels}]`:''))])):unavail('رویدادها'))];
     }],
     devices:['دستگاه‌ها',()=>[...draft.devices.map(d=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},d.name),removeBtn(draft.devices,d,d.name,()=>{draft.rules=draft.rules.filter(r=>r.device!==d.id);for(const k of ['blocks','forwards'])draft.firewall[k]=draft.firewall[k].filter(r=>r.device!==d.id);})),
         h('div',{class:'grid'},input('نام',d,'name'),input('IPv4',d,'ipv4',{ltr:true}),input('IPv6 (اختیاری)',d,'ipv6',{ltr:true,nullable:true}),choose('گروه',d.group,[[null,'بدون گروه'],...draft.groups.map(g=>[g.id,g.name])],v=>{d.group=v;}),...limitFields(d),input('ساعت شروع مجاز',d.hours,0,{type:'number',min:0}),input('ساعت پایان مجاز',d.hours,1,{type:'number',min:1}),tick('دسترسی کاملاً بسته',d.blocked,v=>{d.blocked=v;})))),
@@ -90,22 +213,98 @@
     security:['فایروال و DNS',()=>{const fw=draft.firewall;return [h('h2',{},'مسدودسازی'),...fw.blocks.map(b=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(b.device)),removeBtn(fw.blocks,b,'مسدودسازی')),h('div',{class:'grid'},choose('دستگاه',b.device,deviceOptions(),v=>{b.device=v;}),...service(b),input('مقصد (خالی یعنی همه)',b,'destination',{ltr:true,nullable:true})))),add('افزودن مسدودسازی',()=>fw.blocks.push({device:draft.devices[0]?.id??null,protocol:null,port:null,destination:null})),
       h('h2',{},'بازکردن پورت'),...fw.forwards.map(p=>h('div',{class:'card'},h('div',{class:'head'},h('h3',{},deviceName(p.device)),removeBtn(fw.forwards,p,'پورت')),h('div',{class:'grid'},choose('خط',p.wan,WAN.map((n,i)=>[i+1,n]),v=>{p.wan=v;}),choose('پروتکل',p.protocol,[['tcp','TCP'],['udp','UDP']],v=>{p.protocol=v;}),input('پورت بیرونی',p,'port',{type:'number',min:1}),choose('دستگاه',p.device,draft.devices.map(d=>[d.id,d.name]),v=>{p.device=v;}),input('پورت دستگاه',p,'toPort',{type:'number',min:1})))),draft.devices.length?add('افزودن پورت',()=>fw.forwards.push({wan:1,protocol:'tcp',port:8080,device:draft.devices[0].id,toPort:8080})):empty('برای بازکردن پورت، اول یک دستگاه اضافه کنید.'),
       h('div',{class:'card'},h('h2',{},'DNS'),h('div',{class:'grid'},h('label',{},'سرورهای DNS',h('input',{dir:'ltr',value:draft.dns.upstreams.join(', '),disabled:!admin(),oninput:e=>{draft.dns.upstreams=e.target.value.split(/[\s,]+/).filter(Boolean);sync();}})),tick('همهٔ درخواست‌های DNS از Gateway بگذرند',draft.dns.enforce,v=>{draft.dns.enforce=v;})),h('label',{},'دامنه‌های مسدود (هر خط یکی)',h('textarea',{dir:'ltr',disabled:!admin(),oninput:e=>{draft.dns.blocked=e.target.value.toLowerCase().split(/\s+/).filter(Boolean);sync();}},draft.dns.blocked.join('\n'))))];}],
-    history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),fmtDate(r.at),admin()?h('button',{type:'button',onclick:async()=>{if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
-      h('div',{class:'card'},h('h2',{},'پشتیبان'),h('div',{class:'row'},h('button',{type:'button',onclick:()=>{const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(status.config,null,2)],{type:'application/json'})),download:'homenet-config.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}},'دریافت تنظیمات'),admin()?h('button',{type:'button',onclick:()=>act(async()=>{const r=await api('backup-export',{entries:{'config.json':status.config},target:'lab'});const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(r.bundle,null,2)],{type:'application/json'})),download:'homenet-backup-safe.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return null;},'پشتیبان بدون رمز با SHA-256 ساخته شد.')},'پشتیبان امن بدون رمز (SHA-256)'):null,admin()?h('label',{},'بررسی و پیش‌نمایش بستهٔ پشتیبان',h('input',{type:'file',accept:'.json',onchange:async e=>{try{const b=JSON.parse(await e.target.files[0].text());const res=await api('backup-preview',{bundle:b,currentEntries:{'config.json':status.config}});say(`سالم است · جدید: ${res.diff.added.length} · تغییرداده: ${res.diff.updated.length} · بدون تغییر: ${res.diff.unchanged.length}`,10000);}catch(err){say(errors[err.message]??'این بستهٔ پشتیبان معتبر نیست.');}}})):null,admin()?h('label',{},'بازخوانی از فایل',h('input',{type:'file',accept:'.json',onchange:async e=>{try{const c=JSON.parse(await e.target.files[0].text());if(c.schema!==2||!c.wan||!Array.isArray(c.devices))throw 0;draft=c;sync();say('فایل خوانده شد. برای فعال شدن، اعمال را بزنید.');}catch{say('این فایل پشتیبان HomeNet نیست.');}}})):null)),
+    history:['تاریخچه و پشتیبان',()=>[h('div',{class:'card'},h('h2',{},'نسخه‌های قبلی'),h('p',{},'نسخهٔ فعلی: '+status.revision+(status.pendingSeconds!==null?' (در انتظار تأیید)':'')),
+        h('p',{class:'dim'},status.pendingSeconds!==null&&status.history.length?'آخرین نسخهٔ مطمئن (LKG): '+status.history[status.history.length-1].revision+' — تغییر فعلی هنوز تأیید نشده است.':'آخرین نسخهٔ مطمئن (LKG): '+status.revision+' — همین تنظیمات فعال تأییدشده است.'),status.history.length?table(['نسخه','ذخیره‌شده در',''],[...status.history].reverse().map(r=>[String(r.revision),fmtDate(r.at),admin()?h('button',{type:'button',onclick:async()=>{if(await act(()=>api('restore',{target:r.revision,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}}},'برگشت به این نسخه'):''])):empty('هنوز نسخهٔ قبلی وجود ندارد.')),
+      h('div',{class:'card'},h('h2',{},'پشتیبان'),admin()?[h('p',{class:'dim'},'پشتیبان روی سرور از تنظیمات فعال ساخته می‌شود. انتخاب فایل فقط پیش‌نمایش نشان می‌دهد و چیزی را تغییر نمی‌دهد؛ بازگردانی بعد از پیش‌نمایش و با تأیید شما انجام می‌شود.'),h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:exportBackup},'دریافت پشتیبان امن (SHA-256)'),h('label',{for:'backup-file'},'انتخاب فایل پشتیبان برای پیش‌نمایش',h('input',{id:'backup-file',type:'file',accept:'.json,application/json',disabled:busy,onchange:previewBackupFile}))),backupPreview()]:empty('پشتیبان‌گیری، پیش‌نمایش و بازگردانی فقط برای مدیر است.')),
+      admin()?h('div',{class:'card'},h('h2',{},'تشخیص و پشتیبانی'),h('p',{class:'dim'},'بستهٔ تشخیصی شامل نسخه، تاریخچه، خلاصهٔ دستگاه‌ها و لاگ حسابرسی است؛ رازها (گذرواژه، کلید، لینک اشتراک) حذف شده‌اند.'),h('button',{type:'button',disabled:busy,onclick:exportDiagnostics},'دریافت بستهٔ تشخیصی (بدون راز)')):null,
       h('div',{class:'card'},choose('منطقهٔ زمانی سهمیه و ساعت مجاز',draft.time.utcOffsetMinutes,[...new Map([[210,'تهران (+3:30)'],[0,'UTC'],[draft.time.utcOffsetMinutes,null]].map(([v,t])=>[v,t])).keys()].map(v=>[v,v===210?'تهران (+3:30)':v===0?'UTC':v+' دقیقه']),v=>{draft.time.utcOffsetMinutes=v;}))]],
+
+    setup:['راه‌اندازی و قالب‌ها',()=>{
+      const ps=productState;
+      const load=async()=>{try{
+        ps.templates=await api('templates?pageSize=50');
+        ps.capabilities=await api('capabilities/registry?pageSize=50');
+        draw();}catch(e){sayError(errors[e.message]??'بارگذاری نشد ('+e.message+')');}};
+      if(!ps.templates&&!busy){busy=true;load().finally(()=>{busy=false;});}
+      const searchCard=h('div',{class:'card'},h('h2',{},'جست‌وجوی سراسری تنظیمات'),
+        h('form',{role:'search','aria-label':'جست‌وجو در تنظیمات فعال',onsubmit:async e=>{e.preventDefault();
+          const q=ps.searchQ.trim();if(q.length<2){say('دست‌کم دو حرف بنویسید.');return;}
+          await act(async()=>{ps.search=await api('search?q='+encodeURIComponent(q)+'&pageSize=50');return null;});draw();
+          $('search-results-title')?.focus();}},
+          h('label',{for:'global-search'},'جست‌وجو در تنظیمات فعال (رازها نشان داده نمی‌شوند)',
+            h('input',{id:'global-search',type:'search',value:ps.searchQ,autocomplete:'off',
+              oninput:e=>{ps.searchQ=e.target.value;}})),
+          h('button',{type:'submit',class:'primary',disabled:busy},'جست‌وجو')),
+        ps.search?[h('h3',{id:'search-results-title',tabindex:'-1'},`نتایج (${ps.search.total})`),
+          ps.search.results.length?h('ul',{class:'diff','aria-live':'polite'},ps.search.results.map(r=>h('li',{},codeText(r.path),': ',h('bdi',{},bval(r.value))))):empty('موردی پیدا نشد.'),
+          ps.search.truncated?h('p',{class:'dim'},'نتایج بیشتر از سقف نمایش است؛ جست‌وجو را دقیق‌تر کنید.'):null]:null);
+      const wiz=h('div',{class:'card'},h('h2',{},'ویزارد راه‌اندازی'),
+        h('p',{class:'dim'},'ویزارد فقط پیش‌نویس می‌سازد و چیزی اعمال نمی‌کند؛ اعمال از مسیر تراکنش با پیش‌نمایش و تأیید شماست.'),
+        h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:async()=>{
+          await act(async()=>{ps.wizard=await api('wizard/validate',{answers:{wanMode:draft.wan?.mode??'failover',
+            enabledWans:draft.wan?.enabled??[true,false,false],dnsServers:draft.dns?.upstreams??['1.1.1.1'],
+            unknownDevices:draft.unknownDevices??'block',utcOffsetMinutes:draft.time?.utcOffsetMinutes??210}});return null;});
+          draw();}},'ساخت پیش‌نویس از تنظیمات فعلی')),
+        ps.wizard?[h('p',{class:ps.wizard.ok?'ok':'bad','aria-live':'polite'},
+            ps.wizard.ok?'پیش‌نویس ویزارد معتبر است و اعمال نشده است.':'پیش‌نویس معتبر نیست: '+ps.wizard.errors.map(e=>e.field).join('، ')),
+          ps.wizard.fragment?h('pre',{dir:'ltr','aria-label':'پیش‌نویس ویزارد'},JSON.stringify(ps.wizard.fragment,null,2)):null]:null);
+      const tpl=h('div',{class:'card'},h('h2',{},'قالب‌های تنظیمات'),
+        !ps.templates?empty('در حال بارگذاری قالب‌ها…'):
+        table(['قالب','توضیح',''],ps.templates.items.map(t=>[t.titleFa,t.descriptionFa,
+          h('button',{type:'button','aria-label':'پیش‌نمایش قالب '+t.titleFa,disabled:busy,onclick:async()=>{
+            await act(async()=>{ps.templatePreview=await api('templates/preview',{id:t.id});return null;});draw();
+            $('template-preview-title')?.focus();}},'پیش‌نمایش')])),
+        ps.templatePreview?[h('h3',{id:'template-preview-title',tabindex:'-1'},'پیش‌نمایش: '+ps.templatePreview.titleFa),
+          h('p',{class:ps.templatePreview.ok?'ok':'bad','aria-live':'polite'},
+            ps.templatePreview.ok?'قالب معتبر است؛ چیزی اعمال نشده است.':'قالب معتبر نیست.'),
+          h('pre',{dir:'ltr','aria-label':'محتوای قالب'},JSON.stringify(ps.templatePreview.fragment,null,2))]:null);
+      const caps=h('div',{class:'card'},h('h2',{},'رجیستری قابلیت‌ها'),
+        !ps.capabilities?empty('در حال بارگذاری…'):
+        [h('p',{class:'dim'},ps.capabilities.noteFa),
+         table(['قابلیت','وضعیت'],ps.capabilities.capabilities.map(c=>[c.titleFa,
+           h('span',{class:c.status==='IMPLEMENTED'?'ok':c.status==='UNKNOWN'?'unknown':'dim'},
+             c.status==='UNKNOWN'?'نامشخص (UNKNOWN)':c.status)]))]);
+      return [searchCard,wiz,tpl,caps];
+    }],
+    help:['راهنما و بازیابی',()=>{
+      const ps=productState;
+      if(!ps.help&&!busy){busy=true;api('help?pageSize=50').then(r=>{ps.help=r;draw();})
+        .catch(()=>{ps.help={items:[
+          {titleFa:'بازیابی آفلاین',bodyFa:'سرویس آزمایشگاهی را دوباره اجرا کنید، وارد شوید، از «تاریخچه و پشتیبان» نسخه مطمئن (LKG) را برگردانید یا فایل پشتیبان را اول پیش‌نمایش کنید.'},
+          {titleFa:'محیط آزمایشگاهی',bodyFa:'این پنل به مودم واقعی وصل نیست (LAB_ONLY).'}]};draw();})
+        .finally(()=>{busy=false;});}
+      return [h('div',{class:'card'},h('h2',{},'راهنما و بازیابی آفلاین'),
+        h('p',{class:'dim'},'این راهنما داخل خود پنل است و بدون اینترنت کار می‌کند.'),
+        !ps.help?empty('در حال بارگذاری…'):ps.help.items.map(t=>h('section',{'aria-label':t.titleFa},
+          h('h3',{},t.titleFa),h('p',{},t.bodyFa))))];
+    }],
   };
   function draw(){
-    $('tabs').replaceChildren(...Object.entries(views).map(([id,[t]])=>h('button',{type:'button',role:'tab','aria-selected':String(id===tab),onclick:()=>{tab=id;draw();}},t)));
+    $('tabs').replaceChildren(...Object.entries(views).map(([id,[t]])=>h('button',{type:'button',role:'tab',id:'tab-'+id,'aria-controls':'view','aria-selected':String(id===tab),tabindex:id===tab?'0':'-1',onclick:()=>{tab=id;draw();},onkeydown:e=>{const ids=Object.keys(views);let i=ids.indexOf(id);if(e.key==='ArrowLeft')i=(i+1)%ids.length;else if(e.key==='ArrowRight')i=(i-1+ids.length)%ids.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=ids.length-1;else return;e.preventDefault();tab=ids[i];draw();$('tab-'+tab)?.focus();}},t)));
+    $('view').setAttribute('aria-labelledby','tab-'+tab);
     $('view').replaceChildren(...views[tab][1]().flat().filter(Boolean));
   }
-  $('login-form').addEventListener('submit',async e=>{e.preventDefault();key=$('key').value.trim();try{status=await api('status');draft=clone(status.config);$('key').value='';$('login').hidden=true;$('app').hidden=false;say('');sync();draw();}catch(x){key='';say(errors[x.message]??'اتصال برقرار نشد.');}});
-  $('apply').addEventListener('click',async()=>{if(await act(()=>api('config',{config:draft,revision:status.revision,confirmSeconds:60}))){draft=clone(status.config);sync();draw();}});
-  $('discard').addEventListener('click',()=>{draft=clone(status.config);sync();draw();});
-  $('confirm-yes').addEventListener('click',()=>act(()=>api('confirm',{revision:status.revision}),'تنظیمات ذخیره شد.').then(draw));
-  $('confirm-no').addEventListener('click',async()=>{if(await act(()=>api('revert',{}),'به تنظیمات قبل برگشت.')){draft=clone(status.config);sync();draw();}});
-  setInterval(async()=>{
-    if(!status||busy)return;const dirty=changed();
-    try{const s=await api('status');if(busy)return;const moved=s.revision!==status.revision;status=s;if(moved&&!dirty)draft=clone(s.config);if(moved&&!dirty||tab==='status'&&!$('view').contains(document.activeElement))draw();sync();}
-    catch{$('badge').textContent='ارتباط با سرویس قطع است';$('badge').className='badge bad';}
-  },3000);
+  $('login-form').addEventListener('submit',async e=>{e.preventDefault();key=$('key').value.trim();try{const s=await api('status');if(!s||typeof s.config!=='object'||!s.config)throw Error('BAD_RESPONSE');status=s;draft=clone(status.config);$('key').value='';$('login').hidden=true;$('app').hidden=false;say('');sync();draw();}catch(x){key='';status=null;sayError(errors[x.message]??'اتصال برقرار نشد.');}});
+  $('preview').addEventListener('click',previewTx);
+  $('apply').addEventListener('click',async()=>{
+    if(!txReady()){sayError(errors.PREVIEW_REQUIRED);previewTx();return;}
+    if(staleDraft){sayError(errors.REVISION_CONFLICT);return;}
+    if(!confirm(`تراکنش اعمال شود؟ ${txPreview.changes.length} تغییر روی نسخهٔ ${status.revision}؛ بعد از اعمال و راستی‌آزمایی، ۶۰ ثانیه برای تأیید نهایی دارید وگرنه بازگشت خودکار به LKG (${lkgRevision()}) انجام می‌شود.`))return;
+    const before=status.revision,wanted=JSON.stringify(draft);
+    const ok=await act(async()=>{
+      let applied;try{applied=await api('config',{config:draft,revision:before,confirmSeconds:60});}
+      catch(err){if(err.message==='REVISION_CONFLICT'){try{status=await api('status');}catch{}staleDraft=true;txPreview=null;renderTx();}throw err;}
+      if(!applied||typeof applied.config!=='object')throw Error('VERIFY_FAILED');
+      const verified=await api('status'); // verify against server truth
+      if(verified.revision===before||JSON.stringify(verified.config)!==wanted){status=verified;throw Error('VERIFY_FAILED');}
+      return verified;
+    });
+    if(ok){txPreview=null;renderTx();draft=clone(status.config);sync();draw();say('اعمال و راستی‌آزمایی شد (نسخهٔ '+status.revision+'). برای نگه‌داشتن، «نگه‌داشتن تغییرات» را بزنید؛ وگرنه بازگشت خودکار انجام می‌شود.',15000);}
+    else{sync();draw();}
+  });
+  $('discard').addEventListener('click',()=>{if(changed()&&!confirm('پیش‌نویس ذخیره‌نشده دور انداخته شود؟ تنظیمات فعال سرور دست نخورده می‌ماند.'))return;draft=clone(status.config);staleDraft=false;txPreview=null;renderTx();sync();draw();say('پیش‌نویس لغو شد؛ تنظیمات فعال سرور نمایش داده می‌شود.');});
+  $('confirm-yes').addEventListener('click',async()=>{const ok=await act(async()=>{const r=await api('confirm',{revision:status.revision});const v=await api('status');if(v.pendingSeconds!==null&&v.pendingSeconds!==undefined)throw Error('VERIFY_FAILED');return v;});if(ok){draft=clone(status.config);say('تأیید نهایی و راستی‌آزمایی شد؛ نسخهٔ مطمئن (LKG) حالا '+status.revision+' است.',12000);}sync();draw();});
+  $('confirm-no').addEventListener('click',async()=>{const ok=await act(async()=>{await api('revert',{});const v=await api('status');if(v.pendingSeconds!==null&&v.pendingSeconds!==undefined)throw Error('VERIFY_FAILED');return v;});if(ok){draft=clone(status.config);txPreview=null;renderTx();say('بازگشت (Rollback) انجام و راستی‌آزمایی شد؛ نسخهٔ فعال: '+status.revision,12000);}sync();draw();});
+  globalThis.addEventListener('beforeunload',e=>{if(status&&draft&&changed()){e.preventDefault();e.returnValue='';}});
+  setInterval(refreshFromServer,3000);
 })();
