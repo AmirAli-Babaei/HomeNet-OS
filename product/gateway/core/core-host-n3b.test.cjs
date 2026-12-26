@@ -19,7 +19,7 @@ test('overview/bonding/vpn honest UNKNOWN',async()=>withServer(async call=>{
   const ov=await call('GET','/api/overview','viewer');assert.equal(ov.status,200);
   assert.equal(ov.json.sections.bonding.data.classification,'unknown');
   const b=await call('GET','/api/bonding','viewer');assert.equal(b.json.verifiedTrueBonding,false);
-  const v=await call('GET','/api/vpn/overview','viewer');assert.equal(v.json.status,'UNAVAILABLE');
+  const v=await call('GET','/api/vpn/overview','viewer');assert.equal(v.json.status,'PARTIAL');assert.equal(v.json.processHealth.provenance,'UNAVAILABLE');assert.equal(v.json.tunnelHealth.trafficVerified,false);
   const c=await call('GET','/api/capabilities','operator');assert.equal(c.json.labOnly,true);
   const m=await call('GET','/api/monitoring/events','viewer');assert.equal(m.json.health.overall,'UNKNOWN');
 }));
