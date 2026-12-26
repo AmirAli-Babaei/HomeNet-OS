@@ -139,7 +139,8 @@ jobs:
               product/subscription/hn-n2-security-reliability.test.cjs \
               product/subscription/hn-n2b-runtime-groups-policies.test.cjs \
               product/subscription/hn-n2b-automation-persist-contract.test.cjs \
-              product/subscription/hn-n2-runtime-production.test.cjs
+              product/subscription/hn-n2-runtime-production.test.cjs \
+              product/subscription/gateway-runtime-bridge.test.cjs
           else
             echo "product/subscription not present on this branch; skipping."
           fi
@@ -271,3 +272,9 @@ jobs:
 
       - name: Run real simultaneous multi-tunnel runtime lab (Xray + sing-box + crash recovery)
         run: node product/subscription/core-lab-multitunnel-e2e.cjs
+
+      - name: Run P1 real protocol transfers (Hysteria2/TUIC/QUIC/UDP/DNS/XHTTP/gRPC/HTTPUpgrade/IPv6)
+        run: node product/subscription/core-lab-p1-protocols.cjs
+
+      - name: Run P2 kill-switch/FD-leak check and P3 Xray vs sing-box RAM/size comparison
+        run: node product/subscription/core-lab-p2-security.cjs
