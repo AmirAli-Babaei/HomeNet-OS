@@ -18,9 +18,18 @@ for (const engine of ['xray', 'sing-box']) {
   });
 }
 
-test('without tunnels nothing is missing but the registration', async () => {
-  const start = resolveVpnRuntimeOptions({ env: { HOMENET_VPN_RUNTIME: 'real' }, createStack: () => createRealVpnStack({ xrayBin: '/nowhere/xray' }) });
-  assert.equal(start.mode, 'real');
-  assert.ok(start.prerequisites.missing.includes('registration'));
-  await start.stop();
+const start = (options) => resolveVpnRuntimeOptions({ env: { HOMENET_VPN_RUNTIME: 'real' }, createStack: (fromPanel) => createRealVpnStack({ ...fromPanel, singboxBin: '/nowhere/sing-box', ...options }) });
+
+test('without any program the runtime is unavailable, also before a tunnel is registered', async () => {
+  const s = start({ xrayBin: '/nowhere/xray' });
+  assert.deepEqual([s.mode, s.reason], ['unavailable', 'BINARY_MISSING']);
+  await s.stop();
+});
+
+test('with one program and no tunnel only the registration is missing, and stopping is clean', async () => {
+  const s = start({ xrayBin: process.execPath }); // any file that exists; it is never started
+  assert.equal(s.mode, 'real');
+  assert.ok(s.prerequisites.issues.includes('NO_TUNNEL_REGISTERED'));
+  assert.equal(s.prerequisites.budgetEnforced, true, 'the limits of the panel reach the factory');
+  assert.equal((await s.stop()).ok, true);
 });
