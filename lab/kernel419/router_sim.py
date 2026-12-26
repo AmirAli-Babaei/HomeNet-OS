@@ -98,6 +98,9 @@ exec dnsmasq --conf-file=/dev/null --no-resolv --no-hosts --bind-interfaces --li
 '''
 
 
+FIBER = {'up': False, 'addr': '10.102.1.1'}  # the second uplink, as netifd sees it
+
+
 def write_dump(wan='10.101.1.1', wan6='fd42:6:1::1', prefix=None, up=True):
     lan = {'interface': 'lan', 'up': True, 'l3_device': 'hnlan', 'ipv4-address': [{'address': '10.200.0.1', 'mask': 24}],
            'ipv6-address': [{'address': 'fd42:6:200::1', 'mask': 64}]}
@@ -106,7 +109,9 @@ def write_dump(wan='10.101.1.1', wan6='fd42:6:1::1', prefix=None, up=True):
     rows = [lan, {'interface': 'wan', 'up': up, 'l3_device': 'hnw1', 'ipv4-address': [{'address': wan, 'mask': 24}], 'dns-server': [hn_lab.DNS],
                   'route': [{'target': '0.0.0.0', 'mask': 0, 'nexthop': '10.101.1.2'}]},
             {'interface': 'wan6', 'up': up, 'l3_device': 'hnw1', 'ipv6-address': [{'address': wan6, 'mask': 64}],
-             'route': [{'target': '::', 'mask': 0, 'nexthop': 'fd42:6:1::2'}]}]
+             'route': [{'target': '::', 'mask': 0, 'nexthop': 'fd42:6:1::2'}]},
+            {'interface': 'fiber', 'up': FIBER['up'], **({'l3_device': 'hnw2', 'ipv4-address': [{'address': FIBER['addr'], 'mask': 24}],
+             'route': [{'target': '0.0.0.0', 'mask': 0, 'nexthop': '10.102.1.2'}]} if FIBER['up'] else {})}]
     tmp = DUMP.with_suffix('.new')
     tmp.write_text(json.dumps({'interface': rows}))
     tmp.replace(DUMP)
@@ -239,6 +244,41 @@ def crash_is_recovered(s):
 
 
 @test
+def second_uplink_joins_and_changes_without_cutting_the_first(s):
+    # Down at boot until now. A client keeps one TCP connection over the first uplink all the while.
+    old, log = PID.read_text(), (S / 'service.log').read_text()
+    assert 'HN_CORE_READY' in log and not FIBER['up']
+    code = "import socket,sys,time\nc=socket.create_connection(('" + hn_lab.ECHO4 + "',46000),5);c.settimeout(3);n=0\nwhile n<4000:\n c.send(b'x');assert c.recv(99);n+=1;print(n,flush=True);time.sleep(.05)"
+    client = s.l.spawn(hn_lab.LAN, 'python3', '-u', '-c', code, stdout=subprocess.PIPE, text=True)
+    seen = []
+    threading.Thread(target=lambda: seen.extend(client.stdout), daemon=True).start()
+    assert until(lambda: seen, 40), 'control: the connection works'
+    table = lambda: cmd('ip', 'route', 'show', 'table', 102)
+    for addr in ('10.102.1.1', '10.102.1.9'):
+        if addr[-1] == '9':
+            cmd('ip', 'address', 'del', '10.102.1.1/24', 'dev', 'hnw2')  # first: it would take a second one with it
+            cmd('ip', 'address', 'add', '10.102.1.9/24', 'dev', 'hnw2')
+        FIBER.update(up=True, addr=addr)
+        write_dump()
+        s.hotplug('ifup')
+        assert until(lambda: f'from {addr} lookup 102' in cmd('ip', 'rule', 'show', 'pref', 60)) and 'default via 10.102.1.2' in table(), table()
+    rules = [r.split()[2] for r in cmd('ip', 'rule', 'show', 'pref', 60).splitlines()]
+    assert sorted(rules) == ['10.101.1.1', '10.102.1.9'], rules
+    # The first uplink loses its operator: the second one takes over.
+    before = len(seen)
+    assert client.poll() is None and until(lambda: len(seen) > before + 20, 40), 'the connection was cut'
+    s.l.outage(1, True)
+    try:
+        assert until(lambda: s.l.ask() == '10.102.1.9'), 'no failover to the uplink that came later'
+    finally:
+        s.l.outage(1, False)
+    assert until(lambda: s.l.ask() == '10.101.1.1')
+    new = (S / 'service.log').read_text()[len(log):]
+    assert PID.read_text() == old and 'HN_LAYOUT_CHANGED' not in new and new.count('HN_WANS_MOVED') == 2, new
+    return {'answersOnOneConnectionMeanwhile': before}
+
+
+@test
 def new_cellular_address(s):
     cmd('ip', 'address', 'del', '10.101.1.1/24', 'dev', 'hnw1')
     cmd('ip', '-6', 'address', 'del', 'fd42:6:1::1/64', 'dev', 'hnw1')
@@ -254,7 +294,7 @@ def new_cellular_address(s):
     assert until(lambda: s.l.lookup('new.gateway.lab'))
     s.works('10.101.1.7', 'fd42:6:1::7')
     rules = [r.split()[2] for f in ('-4', '-6') for r in cmd('ip', f, 'rule', 'show', 'pref', 60).splitlines()]
-    assert rules == ['10.101.1.7', 'fd42:6:1::7'], rules
+    assert sorted(rules) == ['10.101.1.7', '10.102.1.9', 'fd42:6:1::7'], rules  # nothing of the old address
     return {'secondsUntilTraffic': took}
 
 
@@ -319,7 +359,7 @@ def main():
             d.mkdir(parents=True)
         cmd('sh', HERE / 'openwrt' / 'install-files.sh', '/')
         os.symlink(HERE / 'xray', '/usr/lib/homenet/xray')
-        Path('/etc/homenet/router.json').write_text(json.dumps({'profile': 'zlt-x28', 'lans': ['lan'], 'wans': [['wan', 'wan6']]}))
+        Path('/etc/homenet/router.json').write_text(json.dumps({'profile': 'zlt-x28', 'lans': ['lan'], 'wans': [['wan', 'wan6'], ['fiber']]}))
         script(Path('/etc/rc.common'), RC)
         (S / 'procd.py').write_text(PROCD)
         script(Path('/etc/init.d/firewall'), FIREWALL)
@@ -333,7 +373,7 @@ def main():
         (S / 'service.log').write_text('')
         write_dump()
         # The router as it was before HomeNet: a main default route, the vendor firewall and DNS.
-        cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0', 'net.ipv4.conf.hnw1.rp_filter=2')
+        cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0', 'net.ipv4.conf.hnw1.rp_filter=2', 'net.ipv4.conf.hnw2.rp_filter=2')
         cmd('ip', 'route', 'add', 'default', 'via', '10.101.1.2', 'dev', 'hnw1')
         cmd('ip', '-6', 'route', 'add', 'default', 'via', 'fd42:6:1::2', 'dev', 'hnw1')
         run('/etc/init.d/firewall', 'start')

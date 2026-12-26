@@ -60,7 +60,8 @@ class Settings(unittest.TestCase):
 
 class Service(unittest.TestCase):
     def setUp(self):
-        self.log, self.dump, self.fail = log, self.dump, self.fail = [], dump(), None
+        self.log, self.dump, self.broken = [], dump(), None
+        log = self.log
         test = self
 
         class Core:
@@ -68,10 +69,16 @@ class Service(unittest.TestCase):
                 self.p = platform
                 log.append(('new', platform.wans[0].addr4, platform.zones[0].net6))
 
+            def move_wans(self, platform):
+                log.append(('move', [w.addr4 for w in platform.wans]))
+                if test.broken == 'move':
+                    raise RuntimeError('move')
+                self.p = platform
+
             def __getattr__(self, name):
                 def call():
                     log.append(name)
-                    if test.fail == name:
+                    if test.broken == name:
                         raise RuntimeError(name)
                 return call
 
@@ -107,20 +114,44 @@ class Service(unittest.TestCase):
         self.step()
         self.assertEqual(self.step(), ['tick'])
 
-    def test_new_address_or_prefix_rebuilds_under_the_hold(self):
+    def test_new_prefix_rebuilds_under_the_hold(self):
         self.step()
-        for new in (dump(wan4='10.64.0.77'), dump(wan4='10.64.0.77', prefix='2001:db8:2::')):
-            self.dump = new
-            log = self.step()
-            self.assertEqual(log[:3], ['hold on', 'close', 'reclaim'])
-            self.assertEqual(log[4:], ['start', 'hold off', 'tick'])
+        self.dump = dump(prefix='2001:db8:2::')
+        log = self.step()
+        self.assertEqual(log[:3], ['hold on', 'close', 'reclaim'])
+        self.assertEqual(log[4:], ['start', 'hold off', 'tick'])
+
+    def test_new_address_moves_only_that_uplink(self):
+        self.step()
+        self.dump = dump(wan4='10.64.0.77')
+        self.assertEqual(self.step(), [('move', ['10.64.0.77']), 'tick'])
+        self.assertEqual(self.step(), ['tick'])
+        self.broken, self.dump = 'move', dump(wan4='10.64.0.78')
+        self.assertEqual(self.step()[:4], [('move', ['10.64.0.78']), 'hold on', 'close', 'reclaim'], 'fail closed')
+
+    def test_second_uplink_may_be_down_at_boot_and_come_later(self):
+        self.r = hn_router.Router({**SETTINGS, 'wans': [['wan', 'wan6'], ['fiber']]})
+        fiber = lambda up, addr='192.0.2.9', dev='eth0': {'interface': 'fiber', 'up': up, 'l3_device': dev, 'ipv4-address': [{'address': addr, 'mask': 24}]}
+        two = lambda row, **kw: {'interface': dump(**kw)['interface'] + [row]}
+        self.dump = two(fiber(False))
+        self.assertEqual(self.step()[-1], 'tick')
+        self.assertEqual([w.present for w in self.r.core.p.wans], [True, False])
+        for row, want in ((fiber(True), '192.0.2.9'), (fiber(True, '192.0.2.10'), '192.0.2.10')):
+            self.dump = two(row)
+            self.assertEqual(self.step(), [('move', ['10.64.0.9', want]), 'tick'])
+        self.dump = two(fiber(False))
+        self.assertEqual(self.step(), ['tick'], 'a lost link is a matter for the health checks')
+        self.dump = two(fiber(False), wan4='10.64.0.77')
+        self.assertEqual(self.step(), [('move', ['10.64.0.77', '192.0.2.10']), 'tick'], 'the other one still follows its address')
+        self.dump = two(fiber(True, dev='ccmni0'), up=False)
+        self.assertEqual(self.step(), [('move', [None, '192.0.2.9']), 'tick'], 'the lost one no longer claims that device')
 
     def test_missed_event_is_noticed_later(self):
         self.step()
         self.dump = dump(wan4='10.64.0.77')
         self.assertEqual(self.step(False), ['tick'])
         self.r.looked -= hn_router.LOOK_SECONDS
-        self.assertIn('hold on', self.step(False))
+        self.assertEqual(self.step(False)[0][0], 'move')
 
     def test_lost_ipv6_of_a_link_keeps_the_layout(self):
         six = lambda up, addr='2001:db8:9::9': {'interface': 'wan6', 'up': up, 'l3_device': 'ccmni0', 'ipv6-address': [{'address': addr, 'mask': 64}] if up else []}
@@ -135,9 +166,9 @@ class Service(unittest.TestCase):
         self.dump = both(six(True))
         self.assertEqual(self.step(), ['tick'])
         self.dump = both(six(True, '2001:db8:9::77'))
-        self.assertIn('reclaim', self.step())
+        self.assertEqual(self.step(), [('move', ['10.64.0.9']), 'tick'])
         self.dump = both(six(False), wan4='10.64.0.77')  # a new IPv4 address counts either way
-        self.assertIn('reclaim', self.step())
+        self.assertEqual(self.step(), [('move', ['10.64.0.77']), 'tick'])
 
     def test_lost_ipv6_leaves_the_own_prefix_of_the_lan(self):
         own = {'address': 'fd00:1::', 'mask': 64, 'local-address': {'address': 'fd00:1::1', 'mask': 64}}
@@ -155,7 +186,7 @@ class Service(unittest.TestCase):
         self.step()
         self.dump = dump()
         self.dump['interface'][1]['l3_device'] = 'ccmni1'
-        self.assertIn('reclaim', self.step())
+        self.assertEqual(self.step(), [('move', ['10.64.0.9']), 'tick'])
         self.assertEqual(self.r.core.p.wans[0].dev, 'ccmni1')
 
     def test_running_core_survives_a_lost_interface(self):
@@ -165,7 +196,7 @@ class Service(unittest.TestCase):
             self.assertEqual(self.step(), ['tick'])
 
     def test_failed_start_leaves_the_hold(self):
-        self.fail = 'start'
+        self.broken = 'start'
         with self.assertRaises(RuntimeError):
             self.step()
         self.assertNotIn('hold off', self.log)

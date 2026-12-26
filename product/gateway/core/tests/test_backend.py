@@ -102,8 +102,11 @@ class FakeKernel:
             if a[2] not in self.links:
                 raise RuntimeError('Cannot find device')
             self.links.remove(a[2])
+        elif a[:2] == ['rule', 'show']:
+            line = lambda r: f"{r['pref']}:\tfrom {r.get('from', 'all')} " + ' '.join(f'{k} {v}' for k, v in r.items() if k not in ('pref', 'from'))
+            return '\n'.join(line(r) for f, r in self.rules if f == fam)
         elif a[0] == 'rule':
-            row = (fam, dict(zip(a[2::2], a[3::2])))
+            row = (fam, {k: v for k, v in zip(a[2::2], a[3::2]) if v != 'all'})
             found = next((r for r in self.rules if r[0] == fam and row[1].items() <= r[1].items()), None)
             if a[1] == 'add':
                 if row in self.rules:

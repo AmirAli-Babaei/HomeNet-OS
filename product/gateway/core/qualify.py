@@ -151,6 +151,26 @@ def _(b):
     return seen
 
 
+@check('uplink_returns_with_its_old_address')
+def _(b):
+    """A link that goes down takes its routes out of every table. The same address coming back must be enough."""
+    b.set()
+    assert b.until(lambda: b.core.alive == [1, 2, 3]), b.core.rtt
+    out = [(b.lab.ask(), b.lab.ask(C6))]
+    cmd('ip', 'link', 'set', 'hnw1', 'down', ns=GW)
+    try:
+        assert b.until(lambda: b.core.alive == [2, 3]), b.core.rtt
+        out.append((b.lab.ask(), b.lab.ask(C6)))
+    finally:
+        cmd('ip', 'link', 'set', 'hnw1', 'up', ns=GW)
+        cmd('ip', '-6', 'address', 'replace', 'fd42:6:1::1/64', 'dev', 'hnw1', 'nodad', ns=GW)  # IPv6 addresses go with the link
+    back = b.until(lambda: b.core.alive == [1, 2, 3])
+    b.until(lambda: False, 3)
+    out.append((b.lab.ask(), b.lab.ask(C6)))
+    assert back and out == [(W1, 'fd42:6:1::1'), (W2, 'fd42:6:2::1'), (W1, 'fd42:6:1::1')], out
+    return out
+
+
 @check('uplink_without_ipv6_does_not_keep_it_from_others')
 def _(b):
     # The first uplink is healthy but has only IPv4, as with many mobile operators.
@@ -834,7 +854,12 @@ def kernel_state(c):
         rows += [f'{dev} {side} {re.sub("(fh|handle) [0-9a-fx:]+|index [0-9]+", "", x)}' for side in ('ingress', 'egress', 'root') for x in cmd('tc', 'filter', 'show', 'dev', dev, side, ns=GW, check=False).stdout.splitlines()]
     rows += [x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines()]
     rows += [f'dns{tid} {(hn_core.RUN / f"dns{tid}.conf").read_text()} running={p.poll() is None}' for tid, p in sorted(c.dns.items())]
-    return [x.rstrip() for x in rows]
+    # Handles from 8000: on are numbers the kernel hands out itself.
+    return [re.sub(r'\b[89a-f][0-9a-f]{3}:', 'auto:', x).rstrip() for x in rows]
+
+
+def differ(want, got):
+    return {'missing': [x for x in want if x not in got][:8], 'extra': [x for x in got if x not in want][:8], 'sameLinesInAnotherOrder': sorted(want) == sorted(got)}
 
 
 @check('failure_at_every_step_rolls_back')
@@ -883,7 +908,7 @@ def _(b):
         total = attempt(None, False)
         names = list(calls)
         b.set(**old)
-        assert b.until(lambda: c.up == [1] and kernel_state(c) == before), 'control: the way back without a failure'
+        assert b.until(lambda: c.up == [1] and kernel_state(c) == before), ('control: the way back without a failure', c.up, differ(before, kernel_state(c)))
         revision = c.revision
         for n in range(1, total + 1):
             start = time.monotonic()

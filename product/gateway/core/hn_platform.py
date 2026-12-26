@@ -31,6 +31,11 @@ class Wan:
     via6: str | None
     services: tuple = ()
 
+    @property
+    def present(self):
+        """False for an uplink that was down when the layout was read."""
+        return bool(self.addr4 or self.addr6)
+
 
 @dataclass(frozen=True)
 class Platform:
