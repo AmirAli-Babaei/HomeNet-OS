@@ -14,7 +14,7 @@ function fakeProc(pid) {
 test('Phase 4: TunnelRuntime keeps healthy LKG running on invalid config, bounds restarts, and requires connectivity probe', async () => {
   let nextPid = 100;
   let connectOk = true;
-  let exitCb = null;
+  const exitCbs = new Map();
   let now = 1000;
   const rt = new TunnelRuntime({
     id: 'tun-a',
@@ -23,7 +23,11 @@ test('Phase 4: TunnelRuntime keeps healthy LKG running on invalid config, bounds
     clock: () => now,
     policy: { maxRestartsInWindow: 2, restartWindowMs: 60_000, baseBackoffMs: 1000 },
     validateConfig: (cfg) => (cfg && cfg.valid ? { ok: true } : { ok: false, error: 'config-invalid' }),
-    spawnProcess: async (_cfg, ctx) => { exitCb = ctx.onExit; return fakeProc(nextPid++); },
+    spawnProcess: async (_cfg, ctx) => {
+      const pid = nextPid++;
+      exitCbs.set(pid, ctx.onExit);
+      return fakeProc(pid);
+    },
     checkConnectivity: async () => ({ ok: connectOk, latencyMs: 35 }),
   });
 
@@ -47,8 +51,8 @@ test('Phase 4: TunnelRuntime keeps healthy LKG running on invalid config, bounds
   assert.equal(rb.rolledBack, true);
   assert.equal(rt.activeConfig.ver, 1);
 
-  // Unexpected crash triggers bounded recovery with maxRestartsInWindow=2
-  exitCb(rt.proc, 1, 'SIGSEGV');
+  // Unexpected crash of ACTIVE handle triggers bounded recovery with maxRestartsInWindow=2
+  exitCbs.get(rt.pid)(rt.proc, 1, 'SIGSEGV');
   assert.equal(rt.state, RUNTIME_STATES.FAILED);
   assert.equal((await rt.recover()).ok, false);
   assert.equal((await rt.recover()).ok, false);

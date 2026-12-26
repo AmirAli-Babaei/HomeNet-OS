@@ -39,10 +39,11 @@ function parseXrayKeys(xrayBin) {
   let privateKey = null;
   let publicKey = null;
   for (const line of text.split(/\r?\n/)) {
-    const pm = line.match(/^Private\s*key\s*:\s*(\S+)/i);
-    const pubm = line.match(/^(?:Password|Public\s*key|PublicKey)\s*:\s*(\S+)/i);
-    if (pm) privateKey = pm[1];
-    if (pubm) publicKey = pubm[1];
+    const m = line.match(/^([^:\n]+):\s*(\S+)/);
+    if (!m) continue;
+    const norm = m[1].toLowerCase().replace(/[^a-z]/g, '');
+    if (norm.startsWith('privatekey')) privateKey = m[2];
+    if (norm.startsWith('password') || norm.startsWith('publickey')) publicKey = m[2];
   }
   if (!privateKey || !publicKey) throw new Error('XRAY_KEYGEN_FAILED');
   return { privateKey, publicKey };

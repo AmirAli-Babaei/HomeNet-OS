@@ -31,8 +31,10 @@ function getRealX25519Key(xrayBin) {
   const out = runCmd(xrayBin, ['x25519']);
   const text = `${out.stdout}\n${out.stderr}`;
   for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^(?:Password|Public\s*key|PublicKey)\s*:\s*(\S+)/i);
-    if (m) return m[1];
+    const m = line.match(/^([^:\n]+):\s*(\S+)/);
+    if (!m) continue;
+    const norm = m[1].toLowerCase().replace(/[^a-z]/g, '');
+    if (norm.startsWith('password') || norm.startsWith('publickey')) return m[2];
   }
   return null;
 }
