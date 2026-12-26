@@ -6,8 +6,10 @@ const SAMPLE_UUID='6f9619ff-8b86-4011-b42d-00c04fc964ff';
 const SAMPLE_VLESS=`vless://${SAMPLE_UUID}@edge.example.com:443?type=tcp&security=reality&pbk=${'A'.repeat(43)}&sid=ab12&sni=example.com#Tehran%0AEdge`;
 const SAMPLE_TROJAN='trojan://super-secret-pass@other.example.com:443#Other';
 const SAMPLE_SUB_B64=Buffer.from([SAMPLE_VLESS,SAMPLE_TROJAN,'not-a-valid-line'].join('\n'),'utf8').toString('base64');
-async function withServer(fn){
-  const seen=[];const server=serve(async(op,input)=>{seen.push([op,input]);return op==='confirm'?{ok:false,error:'NOTHING_TO_CONFIRM'}:{ok:true,result:{revision:1}};},tokens);
+const ACTIVE={schema:2,wan:{mode:'failover',weights:[2,1,1],enabled:[true,true,true],order:[1,2,3]},groups:[],devices:[],unknownDevices:'allow',rules:[],vpn:{tunnels:[]},
+  firewall:{blocks:[],forwards:[]},dns:{upstreams:['198.18.9.53'],blocked:[],enforce:true},time:{utcOffsetMinutes:210},password:'top-secret',token:'tok-1'};
+async function withServer(fn,result={revision:1}){
+  const seen=[];const server=serve(async(op,input)=>{seen.push([op,input]);return op==='confirm'?{ok:false,error:'NOTHING_TO_CONFIRM'}:{ok:true,result};},tokens);
   await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port,url='http://127.0.0.1:'+port;
   const call=(path,{token,body,rawBody,headers={}}={})=>fetch(url+path,{method:body===undefined&&rawBody===undefined?'GET':'POST',headers:{...(token?{authorization:'Bearer '+token}:{}),'content-type':'application/json',...headers},body:rawBody!==undefined?rawBody:body===undefined?undefined:JSON.stringify(body)});
   try{await fn(call,seen,port);}finally{server.closeAllConnections();server.close();}
@@ -27,9 +29,15 @@ test('roles: viewer reads, only admin changes',()=>withServer(async(call,seen)=>
   assert.equal((await call('/api/config',{token:tokens.admin,body:{config:{},revision:1}})).status,200);
 }));
 test('only listed fields reach the guest, and op cannot be overridden',()=>withServer(async(call,seen)=>{
-  await call('/api/config',{token:tokens.admin,body:{config:{a:1},revision:3,op:'shutdown',id:9,fault:true}});
-  await call('/api/profile-import',{token:tokens.admin,body:{id:2,name:'x',text:'vless://x',dns:['1.1.1.1'],op:'shutdown',extra:true}});
-  await call('/api/profile-remove',{token:tokens.admin,body:{id:2,op:'shutdown',extra:true}});
+  // A request with any field outside the route's list is refused as a whole and never reaches the guest.
+  for(const [p,body,field] of [['config',{config:{a:1},revision:3,op:'shutdown'},'op'],['config',{config:{a:1},revision:3,fault:true},'fault'],
+    ['profile-import',{id:2,name:'x',text:'vless://x',dns:['1.1.1.1'],op:'shutdown'},'op'],['profile-remove',{id:2,extra:true},'extra']]){
+    const r=await call('/api/'+p,{token:tokens.admin,body});assert.equal(r.status,400,p);assert.deepEqual(await r.json(),{error:'UNEXPECTED_FIELD',field});
+  }
+  assert.equal(seen.length,0);
+  await call('/api/config',{token:tokens.admin,body:{config:{a:1},revision:3}});
+  await call('/api/profile-import',{token:tokens.admin,body:{id:2,name:'x',text:'vless://x',dns:['1.1.1.1']}});
+  await call('/api/profile-remove',{token:tokens.admin,body:{id:2}});
   assert.deepEqual(seen,[
     ['apply',{config:{a:1},revision:3}],
     ['profile-import',{id:2,name:'x',text:'vless://x',dns:['1.1.1.1']}],
@@ -50,8 +58,8 @@ test('request validation: json content-type, malformed json, array body and body
   assert.equal(badJson.status,400);assert.equal((await badJson.json()).error,'INVALID_REQUEST');
   const arr=await call('/api/config',{token:tokens.admin,rawBody:'[1,2]'});
   assert.equal(arr.status,400);assert.equal((await arr.json()).error,'INVALID_REQUEST');
-  const big=await call('/api/config',{token:tokens.admin,rawBody:JSON.stringify({text:'a'.repeat(132000)})});
-  assert.equal(big.status,400);assert.equal((await big.json()).error,'BODY_LIMIT');
+  const big=await call('/api/config',{token:tokens.admin,rawBody:JSON.stringify({config:'a'.repeat(262144)})});
+  assert.equal(big.status,413);assert.equal((await big.json()).error,'BODY_LIMIT');
   assert.equal(seen.length,0);
 }));
 test('static assets serve with strict security headers',()=>withServer(async(call)=>{
@@ -94,34 +102,34 @@ test('subscription-import validates input and forwards sanitized profile-import 
   assert.equal(badId.status,400);assert.equal((await badId.json()).error,'INVALID_TUNNEL_ID');
   const badDns=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:1,dns:['not-an-ip']}});
   assert.equal(badDns.status,400);assert.equal((await badDns.json()).error,'INVALID_DNS');
+  const extra=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:3,dns:['1.1.1.1'],op:'shutdown'}});
+  assert.equal(extra.status,400);assert.equal((await extra.json()).error,'UNEXPECTED_FIELD');
   assert.equal(seen.length,0);
-  const ok=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:3,dns:['1.1.1.1','9.9.9.9'],op:'shutdown',extra:true}});
+  const ok=await call('/api/subscription-import',{token:tokens.admin,body:{text:SAMPLE_SUB_B64,index:0,id:3,dns:['1.1.1.1','9.9.9.9']}});
   assert.equal(ok.status,200);
   const body=await ok.json();assert.equal(body.role,'admin');assert.equal(body.revision,1);
   assert.deepEqual(seen,[['profile-import',{id:3,name:'Tehran Edge',text:SAMPLE_VLESS,dns:['1.1.1.1','9.9.9.9']}]]);
 }));
-test('backup-export strips secrets and backup-preview validates integrity offline',()=>withServer(async(call,seen)=>{
-  const exp=await call('/api/backup-export',{token:tokens.admin,body:{target:'d5h-ea62',entries:{'config.json':{schema:2,password:'top-secret',token:'tok-1',mode:'failover'}}}});
+test('backup-export reads the active configuration, strips secrets, and backup-preview validates integrity',()=>withServer(async(call,seen)=>{
+  for(const [p,body] of [['backup-export',{target:'d5h-ea62',entries:{'config.json':{schema:2,mode:'failover'}}}],['backup-export',{entries:{'../etc/passwd':{}}}],['backup-preview',{bundle:{},currentEntries:{}}]]){
+    const r=await call('/api/'+p,{token:tokens.admin,body});assert.equal(r.status,400,p);assert.equal((await r.json()).error,'CLIENT_ENTRIES_NOT_ACCEPTED');
+  }
+  assert.equal(seen.length,0);
+  const exp=await call('/api/backup-export',{token:tokens.admin,body:{target:'d5h-ea62'}});
   assert.equal(exp.status,200);
   const expRaw=await exp.text(),expData=JSON.parse(expRaw);
-  assert.equal(seen.length,0);
-  assert.equal(expData.bundle.removedFieldsCount,2);
+  assert.deepEqual(seen.map(([op])=>op),['status']);
   assert.ok(!expRaw.includes('top-secret'));
   assert.ok(!expRaw.includes('tok-1'));
+  assert.ok(expRaw.includes('198.18.9.53'),'control: the configuration itself is in the bundle');
 
-  const ok=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:expData.bundle,currentEntries:{'config.json':{schema:2,mode:'weighted'}}}});
+  const ok=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:expData.bundle}});
   assert.equal(ok.status,200);
-  const okData=await ok.json();
-  assert.deepEqual(okData.diff.updated,['config.json']);
-
-  const tampered=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:{...expData.bundle,files:{'config.json':{schema:2,mode:'strict'}}}}});
-  assert.equal(tampered.status,400);
-  assert.equal((await tampered.json()).error,'SHA256_MISMATCH');
-
-  const trav=await call('/api/backup-export',{token:tokens.admin,body:{entries:{'../etc/passwd':{}}}});
-  assert.equal(trav.status,400);
-  assert.equal((await trav.json()).error,'UNSAFE_PATH');
-}));
+  const broken=structuredClone(expData.bundle);broken.files[Object.keys(broken.files)[0]].tampered=true;
+  const tampered=await call('/api/backup-preview',{token:tokens.admin,body:{bundle:broken}});
+  assert.equal(tampered.status,422);
+  assert.ok(JSON.stringify(await tampered.json()).includes('SHA256_MISMATCH'));
+},{revision:1,config:ACTIVE}));
 test('guessing is throttled',()=>withServer(async(call)=>{
   for(let i=0;i<20;i++)assert.equal((await call('/api/status',{token:'bad'})).status,401);
   assert.equal((await call('/api/status',{token:'bad'})).status,429);
