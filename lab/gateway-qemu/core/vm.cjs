@@ -22,6 +22,7 @@ function tar(files){
 function payload(mode){
   const xray=fs.readFileSync(path.join(lab,'phase6b/Xray-linux-64.zip'));if(sha(xray)!==XRAY)throw Error('XRAY_HASH_MISMATCH');
   const files=fs.readdirSync(source).filter(f=>/\.(py|sh)$/.test(f)).sort().map(f=>[f,Buffer.from(fs.readFileSync(path.join(source,f),'utf8').replaceAll('\r\n','\n'))]);
+  if(mode==='bonding'||mode.startsWith('bonding '))files.push(['qualify_bonding.py',Buffer.from(fs.readFileSync(path.join(lab,'bonding','qualify_bonding.py'),'utf8').replaceAll('\r\n','\n'))]);
   files.push(['mode',Buffer.from(mode)],['Xray-linux-64.zip',xray]);
   files.push(['SHA256SUMS',Buffer.from(files.map(([n,d])=>`${sha(d)}  ${n}\n`).join(''))]);
   return tar(files);
