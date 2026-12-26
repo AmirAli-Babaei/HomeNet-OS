@@ -48,7 +48,9 @@ async function boot(mode,{persist=false,onLine=()=>{}}={}){
     child.stdout.on('data',d=>{out.write(d);pending+=d.toString('latin1');let i;while((i=pending.indexOf('\n'))>=0){onLine(pending.slice(0,i).trimEnd());pending=pending.slice(i+1);}});
     let err='';child.stderr.on('data',d=>{err+=d;out.write(d);});
     const exit=new Promise(r=>{child.once('error',e=>r({code:-1,err:e.message}));child.once('exit',code=>r({code,err}));}).then(r=>{out.end();release();return r;});
-    const serial=await Promise.race([connected,exit.then(r=>{throw Error('QEMU_EXITED '+r.err);})]);
+    let startupTimer;
+    const serial=await Promise.race([connected,exit.then(r=>{throw Error('QEMU_EXITED '+r.err);}),new Promise(resolve=>{startupTimer=setTimeout(()=>resolve(null),90000);})]).finally(()=>clearTimeout(startupTimer));
+    if(!serial){child.kill();await exit;throw Error('QEMU_SERIAL_TIMEOUT');}
     serial.on('error',()=>{});
     return {child,serial,exit,log};
   }catch(e){listener?.close();if(!child)release();throw e;}
