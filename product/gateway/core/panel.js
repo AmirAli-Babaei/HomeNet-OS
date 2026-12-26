@@ -222,7 +222,7 @@
   const isFresh=()=>!freshNow().stale;
   const markStatus=(v,keepPending=false)=>{status=v;lastOkAt=Date.now();backendDown=false;if(!keepPending)pendingUnknown=null;wasStale=false;return v;};
   const i18n=globalThis.HomeNetI18n??{isolateLtr:v=>`\u2066${String(v??'')}\u2069`,formatJalali:d=>new Date(d).toLocaleString('fa-IR')};
-  const errors={BOND_UNSUPPORTED:'این مودم ترکیب سرعت خط‌ها را پشتیبانی نمی‌کند. «ترکیب سرعت» را خاموش کنید و دوباره اعمال کنید.',INTERNAL_ERROR:'روتر نتوانست این کار را کامل کند. چند ثانیه صبر کنید، وضعیت را دوباره ببینید و بعد دوباره امتحان کنید.',AUTH_REQUIRED:'کلید نشست درست نیست.',TOO_MANY_ATTEMPTS:'تلاش زیاد بود؛ یک دقیقه صبر کنید.',ADMIN_REQUIRED:'این کار کلید مدیر می‌خواهد.',REVISION_CONFLICT:'تنظیمات از جای دیگری تغییر کرده است. «لغو» را بزنید و دوباره ویرایش کنید.',CONFIRM_PENDING:'اول تغییر قبلی را نگه دارید یا برگردانید.',NOTHING_TO_CONFIRM:'تغییر معلقی برای تأیید یا بازگشت وجود ندارد.',UNKNOWN_REVISION:'نسخهٔ انتخاب‌شده پیدا نشد.',ORIGIN:'درخواست از مبدأ مجاز نیست.',INVALID_REQUEST:'ساختار درخواست معتبر نیست.',UNKNOWN_OPERATION:'این عملیات شناخته شده نیست.',INVALID_SOURCE:'آدرس مبدأ آزمایش معتبر نیست.',INVALID_WAN:'شمارهٔ خط یا وضعیت آن معتبر نیست.',INVALID_ID:'شناسهٔ انتخاب‌شده معتبر نیست یا قبلاً استفاده شده است.',INVALID_SCHEMA:'نسخهٔ فایل تنظیمات پشتیبانی نمی‌شود.',INVALID_ADDRESS:'آدرس دستگاه باید در شبکهٔ خانه یا مهمان باشد.',ZONE_MISMATCH:'آدرس‌های IPv4 و IPv6 دستگاه باید متعلق به یک شبکه باشند.',DUPLICATE_ADDRESS:'دو دستگاه یک آدرس دارند.',INVALID_LIMIT:'سرعت باید صفر یا دست‌کم ۶۴ کیلوبیت باشد و سهمیه منفی نباشد.',INVALID_SHAPE:'سرعت خط معتبر نیست: کمینه نباید از بیشینه بزرگ‌تر باشد و هر سرعت دست‌کم ۲۵۶ کیلوبیت است.',INVALID_SCHEDULE:'ساعت شروع و پایان درست نیست.',INVALID_NAME:'نام خالی یا خیلی بلند است.',INVALID_DOMAIN:'نام یکی از دامنه‌ها درست نیست.',INVALID_DNS:'آدرس سرور DNS درست نیست.',INVALID_BLOCK:'برای مسدودسازی، دستگاه، پورت یا مقصد را مشخص کنید.',INVALID_SERVICE:'برای پورت، پروتکل TCP یا UDP را انتخاب کنید.',INVALID_DESTINATION:'مقصد باید مثل 203.0.113.0/24 باشد.',DUPLICATE_FORWARD:'این پورت روی همین خط و پروتکل قبلاً باز شده است.',INVALID_RULE:'یکی از قواعد مسیر کامل نیست.',UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_PROFILE:'پروفایل تونل انتخاب‌شده پیدا نشد.',UNKNOWN_TUNNEL:'قاعده به تونلی اشاره می‌کند که در تنظیمات نیست.',PROFILE_IN_USE:'اول تونل را از تنظیمات بردارید و اعمال کنید.',BOND_NEEDS_VLESS:'ترکیب خط‌ها فقط با تونل VLESS کار می‌کند.',WG_HOOKS_REFUSED:'فایل WireGuard دستور اجرایی دارد و پذیرفته نشد.',WG_FULL_TUNNEL_REQUIRED:'فایل WireGuard باید 0.0.0.0/0 را در AllowedIPs داشته باشد.',WG_ONE_PEER_REQUIRED:'فایل WireGuard باید دقیقاً یک Peer داشته باشد.',INVALID_WG_CONF:'ساختار فایل WireGuard معتبر نیست.',INVALID_WG_ADDRESS:'آدرس یا محدودهٔ IP در فایل WireGuard معتبر نیست.',INVALID_ENDPOINT:'آدرس یا پورت سرور تونل معتبر نیست.',INVALID_KEY:'کلید تونل معتبر نیست.',INVALID_MTU:'مقدار MTU باید بین ۱۲۸۰ تا ۱۵۰۰ باشد.',INVALID_KEEPALIVE:'مقدار PersistentKeepalive معتبر نیست.',INVALID_VLESS_LINK:'ساختار لینک VLESS معتبر نیست.',VPN_DNS_REQUIRED:'سرور DNS تونل مشخص نیست.',ENCRYPTION_REQUIRED:'لینک VLESS باید TLS یا REALITY داشته باشد.',INSECURE_TLS_REFUSED:'این لینک بررسی گواهی را خاموش کرده و پذیرفته نشد.',EMPTY_SUBSCRIPTION:'متن اشتراک خالی است.',INVALID_SUBSCRIPTION_INDEX:'گرهٔ انتخاب‌شده از اشتراک معتبر نیست.',NO_VLESS_NODE:'هیچ گرهٔ معتبر VLESS در این اشتراک پیدا نشد.',INVALID_TUNNEL_ID:'شناسهٔ تونل معتبر نیست (باید بین ۱ تا ۸ باشد).',INVALID_ENTRIES:'ساختار فایل‌های پشتیبان معتبر نیست.',UNSAFE_PATH:'مسیر فایل داخل پشتیبان ناامن است و رد شد.',INVALID_BUNDLE:'بستهٔ پشتیبان معتبر نیست.',UNSUPPORTED_SCHEMA:'نسخهٔ بستهٔ پشتیبان پشتیبانی نمی‌شود.',INVALID_FILES:'فهرست فایل‌های پشتیبان معتبر نیست.',SHA256_MISMATCH:'امضای یکپارچگی SHA-256 پشتیبان با محتوا هم‌خوانی ندارد.',CLIENT_ENTRIES_NOT_ACCEPTED:'پشتیبان فقط از تنظیمات فعال روی سرور ساخته می‌شود و دادهٔ ارسالی از مرورگر پذیرفته نمی‌شود.',OPERATION_IN_PROGRESS:'عملیات دیگری در حال انجام است؛ کمی صبر کنید و دوباره تلاش کنید.',CONFIRM_REQUIRED:'برای بازگردانی پشتیبان، تأیید صریح لازم است.',VALIDATION_FAILED:'تنظیمات داخل پشتیبان معتبر نیست و بازگردانی انجام نشد.',BACKUP_STALE:'این پیش‌نمایش قدیمی شده است؛ تنظیمات از جای دیگری تغییر کرده و وضعیت تازه شد. فایل پشتیبان را دوباره بررسی کنید.',BODY_LIMIT:'حجم درخواست از حد مجاز بیشتر است.',JSON_REQUIRED:'قالب درخواست باید JSON باشد.',LIMIT:'سقف مجاز (حداکثر ۸ تونل) پر شده است.',GUEST_TIMEOUT:'سرویس به‌موقع پاسخ نداد.',SERIAL_CLOSED:'ماشین مجازی خاموش شده است.',NETWORK:'ارتباط با سرویس برقرار نشد؛ هیچ تغییری تأیید نشده است.',BAD_RESPONSE:'پاسخ سرویس خوانا نبود؛ موفقیت فرض نمی‌شود.',VERIFY_FAILED:'اعمال راستی‌آزمایی نشد؛ وضعیت واقعی سرور نمایش داده می‌شود و موفقیت اعلام نمی‌شود.',TX_STALE:'پیش‌نمایش با پیش‌نویس فعلی هم‌خوان نیست؛ دوباره «بررسی و پیش‌نمایش» را بزنید.',PREVIEW_REQUIRED:'اول «بررسی و پیش‌نمایش» را بزنید، بعد تأیید و اعمال کنید.',ACTIVE_CONFIG_UNAVAILABLE:'تنظیمات فعال از روتر خوانده نشد. چند ثانیه بعد دوباره امتحان کنید.',INVALID_ACTIVE_CONFIG:'تنظیمات فعال روتر معتبر نیست، پس پشتیبان ساخته نشد.',EXPECTED_REVISION_REQUIRED:'شمارهٔ نسخهٔ تنظیمات همراه درخواست نیست. صفحه را تازه کنید و دوباره امتحان کنید.',INVALID_CONFIRM_SECONDS:'مهلت تأیید باید بین ۰ تا ۳۶۰۰ ثانیه باشد.',INVALID_TARGET:'نام مقصد پشتیبان معتبر نیست.',RESTORE_UNVERIFIED:'بازگردانی فرستاده شد ولی درستی آن تأیید نشد. وضعیت فعلی را بررسی کنید.',GUEST_PROTOCOL_ERROR:'پاسخ روتر قابل خواندن نبود. دوباره امتحان کنید.',OPERATOR_REQUIRED:'این کار کلید مدیر یا اپراتور می‌خواهد.',TEMPLATE_ID_REQUIRED:'یک الگو انتخاب کنید.',INVALID_PERSISTENT_STATE:'وضعیت ذخیره‌شده معتبر نیست و بازیابی انجام نشد.',LEDGER_UNAVAILABLE:'دفتر ثبت مصرف در دسترس نیست؛ کمی بعد دوباره تلاش کنید.',PERSISTENT_LEDGER_UNAVAILABLE:'دفتر ثبت پایدار در دسترس نیست و بازیابی انجام نشد.',TOO_MANY_REQUESTS:'درخواست‌ها زیاد بود؛ کمی صبر کنید و دوباره تلاش کنید.',UNEXPECTED_FIELD:'درخواست بخش ناشناخته‌ای دارد و پذیرفته نشد.',REQUEST_TIMEOUT_PENDING:'پاسخ به‌موقع نرسید؛ عملیات لغو نشده و انجام‌شدنش هم تأیید نشده است (PENDING_UNKNOWN). پیش‌نویس و تنظیمات قبلی حفظ شده‌اند؛ اول وضعیت سرور را دوباره بخوانید.',REQUEST_TIMEOUT:'خواندن وضعیت به‌موقع کامل نشد؛ دادهٔ قبلی قدیمی است و سبز نیست.'};
+  const errors={BOND_UNSUPPORTED:'این مودم ترکیب سرعت خط‌ها را پشتیبانی نمی‌کند. «ترکیب سرعت» را خاموش کنید و دوباره اعمال کنید.',INTERNAL_ERROR:'روتر نتوانست این کار را کامل کند. چند ثانیه صبر کنید، وضعیت را دوباره ببینید و بعد دوباره امتحان کنید.',AUTH_REQUIRED:'کلید نشست درست نیست.',TOO_MANY_ATTEMPTS:'تلاش زیاد بود؛ یک دقیقه صبر کنید.',ADMIN_REQUIRED:'این کار کلید مدیر می‌خواهد.',REVISION_CONFLICT:'تنظیمات از جای دیگری تغییر کرده است. «لغو» را بزنید و دوباره ویرایش کنید.',CONFIRM_PENDING:'اول تغییر قبلی را نگه دارید یا برگردانید.',NOTHING_TO_CONFIRM:'تغییر معلقی برای تأیید یا بازگشت وجود ندارد.',UNKNOWN_REVISION:'نسخهٔ انتخاب‌شده پیدا نشد.',ORIGIN:'درخواست از مبدأ مجاز نیست.',INVALID_REQUEST:'ساختار درخواست معتبر نیست.',UNKNOWN_OPERATION:'این عملیات شناخته شده نیست.',INVALID_SOURCE:'آدرس مبدأ آزمایش معتبر نیست.',INVALID_WAN:'شمارهٔ خط یا وضعیت آن معتبر نیست.',INVALID_ID:'شناسهٔ انتخاب‌شده معتبر نیست یا قبلاً استفاده شده است.',INVALID_SCHEMA:'نسخهٔ فایل تنظیمات پشتیبانی نمی‌شود.',INVALID_ADDRESS:'آدرس دستگاه باید در شبکهٔ خانه یا مهمان باشد.',ZONE_MISMATCH:'آدرس‌های IPv4 و IPv6 دستگاه باید متعلق به یک شبکه باشند.',DUPLICATE_ADDRESS:'دو دستگاه یک آدرس دارند.',INVALID_LIMIT:'سرعت باید صفر یا دست‌کم ۶۴ کیلوبیت باشد و سهمیه منفی نباشد.',INVALID_SHAPE:'سرعت خط معتبر نیست: کمینه نباید از بیشینه بزرگ‌تر باشد و هر سرعت دست‌کم ۲۵۶ کیلوبیت است.',INVALID_SCHEDULE:'ساعت شروع و پایان درست نیست.',INVALID_NAME:'نام خالی یا خیلی بلند است.',INVALID_DOMAIN:'نام یکی از دامنه‌ها درست نیست.',INVALID_DNS:'آدرس سرور DNS درست نیست.',INVALID_BLOCK:'برای مسدودسازی، دستگاه، پورت یا مقصد را مشخص کنید.',INVALID_SERVICE:'برای پورت، پروتکل TCP یا UDP را انتخاب کنید.',INVALID_DESTINATION:'مقصد باید مثل 203.0.113.0/24 باشد.',DUPLICATE_FORWARD:'این پورت روی همین خط و پروتکل قبلاً باز شده است.',INVALID_RULE:'یکی از قواعد مسیر کامل نیست.',UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات نیست.',UNKNOWN_PROFILE:'پروفایل تونل انتخاب‌شده پیدا نشد.',UNKNOWN_TUNNEL:'قاعده به تونلی اشاره می‌کند که در تنظیمات نیست.',PROFILE_IN_USE:'اول تونل را از تنظیمات بردارید و اعمال کنید.',BOND_NEEDS_VLESS:'ترکیب خط‌ها فقط با تونل VLESS کار می‌کند.',WG_HOOKS_REFUSED:'فایل WireGuard دستور اجرایی دارد و پذیرفته نشد.',WG_FULL_TUNNEL_REQUIRED:'فایل WireGuard باید 0.0.0.0/0 را در AllowedIPs داشته باشد.',WG_ONE_PEER_REQUIRED:'فایل WireGuard باید دقیقاً یک Peer داشته باشد.',INVALID_WG_CONF:'ساختار فایل WireGuard معتبر نیست.',INVALID_WG_ADDRESS:'آدرس یا محدودهٔ IP در فایل WireGuard معتبر نیست.',INVALID_ENDPOINT:'آدرس یا پورت سرور تونل معتبر نیست.',INVALID_KEY:'کلید تونل معتبر نیست.',INVALID_MTU:'مقدار MTU باید بین ۱۲۸۰ تا ۱۵۰۰ باشد.',INVALID_KEEPALIVE:'مقدار PersistentKeepalive معتبر نیست.',INVALID_VLESS_LINK:'ساختار لینک VLESS معتبر نیست.',VPN_DNS_REQUIRED:'سرور DNS تونل مشخص نیست.',ENCRYPTION_REQUIRED:'لینک VLESS باید TLS یا REALITY داشته باشد.',INSECURE_TLS_REFUSED:'این لینک بررسی گواهی را خاموش کرده و پذیرفته نشد.',EMPTY_SUBSCRIPTION:'متن اشتراک خالی است.',INVALID_SUBSCRIPTION_INDEX:'گرهٔ انتخاب‌شده از اشتراک معتبر نیست.',NO_VLESS_NODE:'هیچ گرهٔ معتبر VLESS در این اشتراک پیدا نشد.',INVALID_TUNNEL_ID:'شناسهٔ تونل معتبر نیست (باید بین ۱ تا ۸ باشد).',INVALID_ENTRIES:'ساختار فایل‌های پشتیبان معتبر نیست.',UNSAFE_PATH:'مسیر فایل داخل پشتیبان ناامن است و رد شد.',INVALID_BUNDLE:'بستهٔ پشتیبان معتبر نیست.',UNSUPPORTED_SCHEMA:'نسخهٔ بستهٔ پشتیبان پشتیبانی نمی‌شود.',INVALID_FILES:'فهرست فایل‌های پشتیبان معتبر نیست.',SHA256_MISMATCH:'امضای یکپارچگی SHA-256 پشتیبان با محتوا هم‌خوانی ندارد.',CLIENT_ENTRIES_NOT_ACCEPTED:'پشتیبان فقط از تنظیمات فعال روی سرور ساخته می‌شود و دادهٔ ارسالی از مرورگر پذیرفته نمی‌شود.',OPERATION_IN_PROGRESS:'عملیات دیگری در حال انجام است؛ کمی صبر کنید و دوباره تلاش کنید.',CONFIRM_REQUIRED:'برای بازگردانی پشتیبان، تأیید صریح لازم است.',VALIDATION_FAILED:'تنظیمات داخل پشتیبان معتبر نیست و بازگردانی انجام نشد.',BACKUP_STALE:'این پیش‌نمایش قدیمی شده است؛ تنظیمات از جای دیگری تغییر کرده و وضعیت تازه شد. فایل پشتیبان را دوباره بررسی کنید.',BODY_LIMIT:'حجم درخواست از حد مجاز بیشتر است.',JSON_REQUIRED:'قالب درخواست باید JSON باشد.',LIMIT:'سقف مجاز (حداکثر ۸ تونل) پر شده است.',GUEST_TIMEOUT:'سرویس به‌موقع پاسخ نداد.',SERIAL_CLOSED:'ماشین مجازی خاموش شده است.',NETWORK:'ارتباط با سرویس برقرار نشد؛ هیچ تغییری تأیید نشده است.',BAD_RESPONSE:'پاسخ سرویس خوانا نبود؛ موفقیت فرض نمی‌شود.',VERIFY_FAILED:'اعمال راستی‌آزمایی نشد؛ وضعیت واقعی سرور نمایش داده می‌شود و موفقیت اعلام نمی‌شود.',TX_STALE:'پیش‌نمایش با پیش‌نویس فعلی هم‌خوان نیست؛ دوباره «بررسی و پیش‌نمایش» را بزنید.',PREVIEW_REQUIRED:'اول «بررسی و پیش‌نمایش» را بزنید، بعد تأیید و اعمال کنید.',ACTIVE_CONFIG_UNAVAILABLE:'تنظیمات فعال از روتر خوانده نشد. چند ثانیه بعد دوباره امتحان کنید.',INVALID_ACTIVE_CONFIG:'تنظیمات فعال روتر معتبر نیست، پس پشتیبان ساخته نشد.',EXPECTED_REVISION_REQUIRED:'شمارهٔ نسخهٔ تنظیمات همراه درخواست نیست. صفحه را تازه کنید و دوباره امتحان کنید.',INVALID_CONFIRM_SECONDS:'مهلت تأیید باید بین ۰ تا ۳۶۰۰ ثانیه باشد.',INVALID_TARGET:'نام مقصد پشتیبان معتبر نیست.',RESTORE_UNVERIFIED:'بازگردانی فرستاده شد ولی درستی آن تأیید نشد. وضعیت فعلی را بررسی کنید.',GUEST_PROTOCOL_ERROR:'پاسخ روتر قابل خواندن نبود. دوباره امتحان کنید.',OPERATOR_REQUIRED:'این کار کلید مدیر یا اپراتور می‌خواهد.',TEMPLATE_ID_REQUIRED:'یک الگو انتخاب کنید.',INVALID_PERSISTENT_STATE:'وضعیت ذخیره‌شده معتبر نیست و بازیابی انجام نشد.',LEDGER_UNAVAILABLE:'دفتر ثبت مصرف در دسترس نیست؛ کمی بعد دوباره تلاش کنید.',PERSISTENT_LEDGER_UNAVAILABLE:'دفتر ثبت پایدار در دسترس نیست و بازیابی انجام نشد.',TOO_MANY_REQUESTS:'درخواست‌ها زیاد بود؛ کمی صبر کنید و دوباره تلاش کنید.',UNEXPECTED_FIELD:'درخواست بخش ناشناخته‌ای دارد و پذیرفته نشد.',REQUEST_TIMEOUT_PENDING:'پاسخ به‌موقع نرسید؛ عملیات لغو نشده و انجام‌شدنش هم تأیید نشده است (PENDING_UNKNOWN). پیش‌نویس و تنظیمات قبلی حفظ شده‌اند؛ اول وضعیت سرور را دوباره بخوانید.',REQUEST_TIMEOUT:'خواندن وضعیت به‌موقع کامل نشد؛ دادهٔ قبلی قدیمی است و سبز نیست.',SERVICE_UNAVAILABLE:'سرویس موقتاً در دسترس نیست؛ موفقیت فرض نمی‌شود.'};
   const say=(t,ms=6000,kind)=>{clearTimeout(messageTimer);const m=$('message');m.setAttribute('role',kind==='error'?'alert':'status');m.setAttribute('aria-live',kind==='error'?'assertive':'polite');m.textContent=t;if(ms)messageTimer=setTimeout(()=>{m.textContent='';},ms);};
   const sayError=t=>say(t,15000,'error');
   function h(tag,props={},...kids){
@@ -947,6 +947,147 @@
     return { cards, load, dispatch };
   }
 
+// --- Control centre tab (control-center/traffic-center via core-host,
+  // rendered with control-view.js). Read-only for viewer; operator/admin
+  // may dry-run a policy preview of the current draft rules. Nothing here
+  // applies config: preview returns diff + rollback plan only. Missing
+  // data stays UNAVAILABLE/UNKNOWN, never zero or green.
+  const controlView=globalThis.HomeNetControl??null;
+  const controlPanel=(()=>{
+    const bytes=v=>controlView&&Number.isFinite(v)?controlView.formatBytes(v)
+      :Number.isFinite(v)?size(v):h('span',{class:'unknown'},'در دسترس نیست (UNAVAILABLE)');
+    const metricBytes=m=>m&&Number.isFinite(m.value)?bytes(m.value)
+      :h('span',{class:'unknown'},'در دسترس نیست (UNAVAILABLE)');
+    async function load(state){
+      if(state.loading)return state;state.loading=true;
+      const jobs={internet:()=>api('control/internet'),traffic:()=>api('control/traffic')};
+      const settled=await Promise.allSettled(Object.values(jobs).map(f=>f()));
+      state.errors={};
+      Object.keys(jobs).forEach((k,i)=>{
+        if(settled[i].status==='fulfilled')state[k]=settled[i].value;
+        else{state[k]=null;state.errors[k]={code:settled[i].reason?.message??'BAD_RESPONSE',
+          messageFa:settled[i].reason?.messageFa??null};}
+      });
+      state.loading=false;state.loaded=true;
+      if(settled.some(x=>x.status==='fulfilled'))state.loadedAt=new Date().toISOString();
+      return state;
+    }
+    const section=(state,key,label)=>state[key]?null
+      :state.loading||!state.loaded?empty('در حال بارگذاری '+label+'…')
+      :h('p',{class:'unknown',role:'status'},label+' در دسترس نیست (UNAVAILABLE'
+        +(state.errors?.[key]?.messageFa?' · '+state.errors[key].messageFa:'')
+        +')؛ مقداری ساخته نمی‌شود.');
+    const draftRules=()=>(Array.isArray(draft?.rules)?draft.rules:[]).map((r,i)=>({
+      id:'rule-'+(i+1),priority:100+i*10,
+      match:{deviceId:r.device==null?null:String(r.device),
+        protocol:typeof r.protocol==='string'?r.protocol:null,
+        port:Number.isInteger(r.port)?r.port:null},
+      action:r.action==='vpn'
+        ?{vpnId:Array.isArray(r.tunnels)&&r.tunnels.length?'vpn'+r.tunnels[0]:null}
+        :{wanId:Number.isInteger(r.wan)?'wan'+r.wan:null}}));
+    function internetCard(state){
+      const body=section(state,'internet','مرکز اینترنت');
+      if(body)return h('div',{class:'card'},h('h2',{},'مرکز اینترنت'),body);
+      const c=state.internet,roleFa={primary:'اصلی',backup:'پشتیبان',disabled:'خاموش'};
+      return h('div',{class:'card'},h('h2',{},'مرکز اینترنت'),
+        h('p',{class:'dim'},'روش تنظیمات: '+(c.configuredMode??c.mode??'نامشخص')
+          +' · وضعیت داده: '+c.status+' ('+c.provenance+') · نسخهٔ تنظیمات: '+c.revision
+          +(c.pending?' · تغییر در انتظار تأیید است':'')),
+        c.warnings?.length?h('div',{class:'notice',role:'status'},
+          c.warnings.map(w=>h('span',{},(w.messageFa??w.code)+' '))):null,
+        Array.isArray(c.wans)&&c.wans.length
+          ?table(['خط','نقش','وضعیت','تأخیر','مصرف','سهم'],c.wans.map(w=>[
+            w.name,roleFa[w.role]??w.role,
+            w.status==='UNAVAILABLE'?h('span',{class:'unknown'},'در دسترس نیست (UNAVAILABLE)'):w.status+' ('+w.provenance+')',
+            Number.isFinite(w.latencyMs?.value)?h('bdi',{},w.latencyMs.value+' ms')
+              :h('span',{class:'unknown'},'نامشخص (UNKNOWN)'),
+            metricBytes(w.usage?.totalBytes),
+            Number.isFinite(w.sharePercent)?w.sharePercent+'٪':'—']))
+          :empty('خطی در تنظیمات فعال نیست (UNAVAILABLE).'),
+        h('p',{class:'dim'},'ترکیب واقعی خط‌ها (Bonding) تأیید نشده است (UNVERIFIED)؛ تقسیم بار، ترکیب سرعت نیست.'));
+    }
+    function trafficCard(state){
+      const body=section(state,'traffic','مرکز مصرف');
+      if(body)return h('div',{class:'card'},h('h2',{},'مرکز مصرف'),body);
+      const c=state.traffic;
+      return h('div',{class:'card'},h('h2',{},'مرکز مصرف'),
+        h('p',{class:'dim'},'وضعیت: '+c.status+' · منبع: '+c.provenance
+          +(c.accounting?.note?' · '+c.accounting.note:'')),
+        c.noteFa?h('p',{class:'dim'},c.noteFa):null,
+        table(['مجموع دستگاه‌ها','امروز','این ماه'],[[
+          c.totals?.status??'UNAVAILABLE',
+          bytes(c.totals?.usage?.today?.totalBytes),
+          bytes(c.totals?.usage?.thisMonth?.totalBytes)]]),
+        Array.isArray(c.devices)&&c.devices.length
+          ?table(['دستگاه','امروز','این ماه','سهمیهٔ روزانه'],c.devices.map(d=>[
+            d.name,bytes(d.usage?.today?.totalBytes),bytes(d.usage?.thisMonth?.totalBytes),
+            d.quota?.daily?.status==='unknown'
+              ?h('span',{class:'unknown'},'نامشخص (UNKNOWN)')
+              :(d.quota?.daily?.status??'—')]))
+          :empty('دستگاهی برای گزارش مصرف نیست.'),
+        c.quotaWarnings?.length?h('div',{class:'notice',role:'alert'},
+          h('span',{},'هشدار سهمیه: '+c.quotaWarnings.map(q=>q.name+' ('+q.period+': '+q.status+')').join('، '))):null);
+    }
+    function devicesCard(){
+      if(!controlView)return h('div',{class:'card'},h('h2',{},'دستگاه‌ها و سیاست مؤثر'),
+        h('p',{class:'unknown'},'نمای کنترل دستگاه در دسترس نیست (UNAVAILABLE).'));
+      const list=controlView.deviceListView(status.config,
+        {...runtimeOf(),role:status.role,disconnected:backendDown,
+          fresh:isFresh(),usage:status.usage??null});
+      return h('div',{class:'card'},h('h2',{},'دستگاه‌ها و سیاست مؤثر'),
+        h('p',{class:'dim'},controlView.roleView(status.role).detailFa),
+        list.ok&&list.rows.length
+          ?table(['دستگاه','اتصال','سیاست مؤثر'],list.rows.map(r=>[
+            r.name.display,r.connection.labelFa,r.effectivePolicy.summaryFa]))
+          :empty(list.ok?'هنوز دستگاهی اضافه نشده است.':list.labelFa),
+        h('p',{class:'dim'},list.unknownGuest.guestReasonFa));
+    }
+    function policyCard(state){
+      const canPreview=status.role==='operator'||status.role==='admin';
+      const p=state.preview;
+      return h('div',{class:'card'},h('h2',{},'پیش‌نمایش سیاست مسیر (خشک)'),
+        h('p',{class:'dim'},canPreview
+          ?'قواعد پیش‌نویس فعلی با تنظیمات فعال مقایسه می‌شود؛ چیزی اعمال یا ذخیره نمی‌شود و برنامهٔ بازگشت (Rollback) فقط طرح است.'
+          :'بیننده فقط مشاهده می‌کند؛ پیش‌نمایش سیاست دسترسی اپراتور یا مدیر می‌خواهد.'),
+        canPreview?h('button',{type:'button',disabled:busy||state.loading,onclick:async()=>{
+          const ok=await act(async()=>{
+            state.preview=await api('control/policy/preview',
+              {rules:draftRules(),revision:status.revision},{mutating:false});
+            return null;},'پیش‌نمایش سیاست آماده شد؛ چیزی اعمال نشد.',{mutating:false});
+          if(!ok)state.preview=null;draw();
+        }},'پیش‌نمایش قواعد پیش‌نویس'):null,
+        p?h('div',{'aria-live':'polite'},
+          h('p',{class:p.ok?'ok':'bad'},p.ok
+            ?'پیش‌نمایش معتبر است (اعمال نشده): افزوده '+(p.diff?.added?.length??0)
+              +' · حذف‌شده '+(p.diff?.removed?.length??0)
+              +' · تغییرکرده '+(p.diff?.changed?.length??0)
+              +' · گام‌های بازگشت '+(p.rollbackPlan?.steps?.length??0)
+            :'پیش‌نمایش معتبر نیست؛ چیزی اعمال نشد.'),
+          p.warnings?.length?h('ul',{},p.warnings.map(w=>h('li',{},w.messageFa??w.code))):null,
+          p.noteFa?h('p',{class:'dim'},p.noteFa):null):null);
+    }
+    function cards(state){
+      if(!state.loaded&&!state.loading)load(state).then(draw).catch(()=>draw());
+      const op=controlView?controlView.operationalState({
+        disconnected:backendDown,loading:state.loading,
+        hasData:Boolean(state.internet||state.traffic),
+        lastOkAt:state.loadedAt?Date.parse(state.loadedAt):null,
+        error:state.errors?.internet&&!state.internet
+          ?{code:state.errors.internet.code,messageFa:state.errors.internet.messageFa}:null})
+        :null;
+      return [
+        h('div',{class:'row','aria-live':'polite'},
+          h('button',{type:'button',disabled:state.loading||busy,
+            onclick:async()=>{await load(state);draw();
+              say('مرکز کنترل از سرور تازه خوانده شد.');}},
+            state.loading?'در حال بارگذاری…':'تازه‌سازی مرکز کنترل'),
+          op?h('span',{class:op.state==='ready'?'dim':'bad'},
+            op.labelFa+' · '+op.detailFa+' · '+op.lastUpdate.labelFa)
+            :h('span',{class:'unknown'},'وضعیت عملیاتی در دسترس نیست (UNAVAILABLE).')),
+        internetCard(state),trafficCard(state),devicesCard(),policyCard(state)];
+    }
+    return {cards,load};
+  })();
   const persistentPanel = createPersistentPanel({
     h, table, empty, api, act, admin, say, errors, fmtDate, size, i18n,
     getStatus: () => status, isBusy: () => busy, draw: () => draw(),
@@ -1076,6 +1217,7 @@
 
     integration:['یکپارچه‌سازی VPN و شبکه', () =>
       persistentPanel.cards(productState.persistent ??= {})],
+    control:['مرکز کنترل',()=>controlPanel.cards(productState.control ??= {})],
     help:['راهنما و بازیابی',()=>{
       const ps=productState;
       if(!ps.help&&!busy){busy=true;api('help?pageSize=50').then(r=>{ps.help=r;draw();})
