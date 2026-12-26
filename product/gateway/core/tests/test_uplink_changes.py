@@ -15,6 +15,8 @@ except ImportError:  # not on Windows
 import hn_core
 import hn_openwrt
 import hn_xtables
+from test_backend import Controller
+from test_core import only_own
 from test_xtables import DUMP
 
 
@@ -22,6 +24,31 @@ def dump(**fiber):
     d = copy.deepcopy(DUMP)
     next(r for r in d['interface'] if r['interface'] == 'fiber').update(fiber)
     return d
+
+
+class Busy(Controller):
+    def rounds(self, growth, most=12):
+        """How many unanswered questions until the first uplink counts as down."""
+        self.rtt['w1'] = 5.0
+        for _ in range(3):
+            self.core.tick()
+        self.assertIn(1, self.core.alive)
+        self.rtt['w1'] = None
+        for n in range(1, most):
+            self.k.bytes['hnw1'] += growth
+            self.core.tick()
+            if 1 not in self.core.alive:
+                return n
+        return None
+
+    def test_full_line_gets_a_little_more_time_but_not_forever(self):
+        self.assertEqual(self.rounds(0), 2, 'a dead line is left as fast as before')
+        self.assertEqual(self.rounds(20000), 2, 'handshakes are no proof')
+        self.assertEqual(self.rounds(40000), 2 + hn_core.Core.WAN_EXCUSES, 'data comes, but its resolver never answers')
+        self.assertEqual(self.rounds(0), 2, 'old excuses do not count')
+
+
+only_own(Busy)
 
 
 class Uplinks(unittest.TestCase):
@@ -89,7 +116,7 @@ class Uplinks(unittest.TestCase):
         self.assertEqual(routes(), [])
         c.rtt['w2'] = None
         c.reroute()
-        self.assertEqual(routes(), ['ip -4 route replace default via 192.168.1.1 dev eth0.5 table 102'])
+        self.assertEqual(routes(), ['ip -4 route replace default via 192.168.1.1 onlink dev eth0.5 table 102'])
         self.refuse = ('route replace',)
         c.rtt['w2'] = 5.0
         c.reroute()
@@ -106,6 +133,8 @@ class Uplinks(unittest.TestCase):
                  '60:\tfrom 192.0.2.77 to 192.0.2.1 lookup 101', '70:\tfrom all fwmark 0x100/0xf00 lookup 101', '71:\tfrom all fwmark 0x1 lookup 101', '70:\tfrom all fwmark 0x1 unreachable']
         self.assertEqual([hn_core.own_rule(x, [101, 102]) for x in own + other], [True] * 4 + [False] * 8)
 
+
+del Controller  # its own tests run where they live
 
 if __name__ == '__main__':
     unittest.main()

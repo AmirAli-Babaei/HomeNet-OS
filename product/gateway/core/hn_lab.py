@@ -142,6 +142,7 @@ class Lab:
         stop(getattr(self, 'dns', None))
         self.dns = self.spawn(NET, 'dnsmasq', '--keep-in-foreground', '--conf-file=/dev/null', '--no-resolv', '--no-hosts', '--bind-interfaces', '--user=root',
                    f'--listen-address={DNS}', f'--address=/gateway.lab/{ECHO4}', f'--host-record=vpn.lab.test,{VPN_IP}', '--address=/ads.lab/198.18.9.66', '--address=/rebind.lab/10.200.0.10',
+                   '--txt-record=big.lab,' + ','.join([str(i) * 200 for i in range(8)]),
                    # Like a real server: an absent AAAA is "no data", neither REFUSED nor NXDOMAIN.
                    '--local=/vpn.lab.test/',
                    *(['--dns-rr=.,2,00'] if root else []),

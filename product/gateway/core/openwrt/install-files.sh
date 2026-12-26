@@ -3,7 +3,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$1
 mkdir -p "$root/usr/lib/homenet" "$root/usr/sbin" "$root/etc/init.d" "$root/etc/hotplug.d/iface" "$root/etc/homenet" "$root/etc/uci-defaults" "$root/lib/upgrade/keep.d"
-for f in hn_backend hn_config hn_core hn_health hn_openwrt hn_platform hn_probe hn_render hn_vpn hn_xtables; do
+for f in hn_autorate hn_backend hn_config hn_core hn_health hn_openwrt hn_platform hn_probe hn_render hn_shape hn_vpn hn_xtables; do
   cp "$here/../$f.py" "$root/usr/lib/homenet/"
 done
 cp "$here/hn_router.py" "$here/hn-guard.sh" "$here/../hn-preflight.sh" "$here/files/homenet-restore" "$root/usr/lib/homenet/"

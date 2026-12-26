@@ -1,0 +1,130 @@
+"""Queues of the uplinks: configuration, commands, and a rate that settles on a line of changing capacity."""
+import copy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import hn_config as cfg
+import hn_shape
+from test_backend import Controller  # the fake kernel
+from test_core import base, only_own
+
+ROW = {'downKbit': 20000, 'upKbit': 5000, 'downMinKbit': 0, 'upMinKbit': 0}
+
+
+class Configuration(unittest.TestCase):
+    def test_optional_and_strict(self):
+        c = base()
+        self.assertNotIn('shape', cfg.validate(c)['wan'], 'a configuration from before stays as it is')
+        c['wan']['shape'] = [ROW, None, {**ROW, 'downMinKbit': 3000}]
+        self.assertEqual(cfg.validate(c)['wan']['shape'], c['wan']['shape'])
+        for bad in (None, [], [ROW], [ROW, None, {}], [ROW, None, {**ROW, 'x': 1}], [ROW, None, {**ROW, 'downKbit': 100}], [ROW, None, {**ROW, 'upKbit': True}],
+                    [ROW, None, {**ROW, 'upMinKbit': 5001}], [ROW, None, {**ROW, 'upKbit': 0, 'upMinKbit': 300}], [ROW, None, 5], [ROW, None, False]):
+            c['wan']['shape'] = bad
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'INVALID_SHAPE'):
+                cfg.validate(c)
+
+
+class Commands(unittest.TestCase):
+    def test_same_rate_with_and_without_cake(self):
+        for cake in (True, False):
+            text = ' ; '.join(hn_shape.lines(2, 'ccmni1', ROW, cake))
+            self.assertEqual('cake' in text, cake)
+            self.assertIn('5000kbit', text)
+            self.assertIn('20000kbit', text)
+            self.assertIn('redirect dev hnifbw2', text)
+        self.assertEqual(hn_shape.lines(1, 'x', {'downKbit': 0, 'upKbit': 0}, True), [])
+        self.assertNotIn('clsact', ' '.join(hn_shape.lines(1, 'x', {'downKbit': 0, 'upKbit': 900}, True)))
+
+    def test_handle_is_the_one_the_cleanup_looks_for(self):
+        guard = (Path(__file__).resolve().parents[1] / 'openwrt' / 'hn-guard.sh').read_text(encoding='utf-8')
+        self.assertIn(f"grep -q ' {hn_shape.HANDLE}: '", guard)
+        self.assertTrue(all(hn_shape.ifb(i) in guard for i in range(1, 9)))
+
+
+class Line:
+    """A line with a long queue: what exceeds its capacity waits, and the probe waits with it."""
+    def __init__(self, capacity, base_ms=40):
+        self.capacity, self.base, self.queue = capacity, base_ms, 0.0
+
+    def second(self, rate):
+        self.queue = min(3000.0, max(0.0, self.queue + rate - self.capacity))  # kbit
+        return self.base + self.queue / self.capacity * 1000, min(rate, self.capacity)
+
+
+class Settling(unittest.TestCase):
+    def run_line(self, s, line, seconds):
+        rates, delays, load = [], [], {'downKbit': 0, 'upKbit': 0}
+        for _ in range(seconds):
+            rtt, load['downKbit'] = line.second(s.now()['downKbit'])
+            s.step(rtt if rtt < 1000 else None, load)
+            rates.append(s.now()['downKbit'])
+            delays.append(rtt)
+        return rates, delays
+
+    def test_follows_a_mobile_link_without_oscillation(self):
+        s, line = hn_shape.Rates({**ROW, 'downKbit': 50000, 'downMinKbit': 2000, 'upKbit': 0}), Line(18000)
+        s.step(40, {'downKbit': 0, 'upKbit': 0})
+        for capacity in (18000, 6000, 30000):
+            line.capacity = capacity
+            rates, delays = self.run_line(s, line, 200)
+            tail = rates[80:]
+            self.assertGreater(min(tail), .6 * capacity, (capacity, tail))
+            self.assertLess(max(tail), 1.15 * capacity)
+            turns = sum((b - a) * (c - b) < 0 for a, b, c in zip(tail, tail[1:], tail[2:]))
+            self.assertLess(turns, 24, (capacity, turns))
+            self.assertLess(sorted(delays[80:])[60], 60, 'the usual delay stays near the empty line')
+
+    def test_idle_or_dead_line_keeps_its_rate(self):
+        s = hn_shape.Rates({**ROW, 'downMinKbit': 2000, 'upMinKbit': 1000})
+        before = s.now()
+        for rtt in (None, 40, 400, None):
+            self.assertEqual(s.step(rtt, {'downKbit': 0, 'upKbit': 0}), [])
+        self.assertEqual(s.now(), before)
+        self.assertEqual(s.step(None, {'downKbit': before['downKbit'], 'upKbit': 0}), ['downKbit'], 'busy and silent: the queue is full')
+
+    def test_fixed_rate_never_moves(self):
+        s = hn_shape.Rates(ROW)
+        self.assertEqual(s.step(900, {'downKbit': 20000, 'upKbit': 5000}), [])
+
+
+class Core(Controller):
+    def tc(self):
+        return [(a, t) for a, t in self.k.log if a[0] == 'tc']
+
+    def shape(self, *rows):
+        c = base(vpn={'tunnels': []})
+        c['wan']['shape'] = list(rows)
+        self.core.apply(c, self.core.revision)
+
+    def test_queue_follows_configuration_and_failure_leaves_none(self):
+        self.shape(None, ROW, None)
+        self.assertEqual((list(self.core.shapers), 'hnifbw2' in self.k.links), ([2], True))
+        old = copy.deepcopy(self.core.config)
+        self.k.fail = lambda argv, text: argv[:2] == ['tc', '-batch'] and '7000kbit' in text
+        with self.assertRaises(RuntimeError):
+            self.shape({**ROW, 'upKbit': 7000}, {**ROW, 'upKbit': 4000}, None)
+        self.k.fail = lambda *_: False
+        self.assertEqual((self.core.config, self.core.shapers[2].row, list(self.core.shapers)), (old, ROW, [2]))
+        self.assertNotIn('hnifbw1', self.k.links)
+        self.shape(None, None, None)
+        self.assertEqual((self.core.shapers, [x for x in self.k.links if 'hnifbw' in x]), ({}, []))
+
+    def test_uplink_that_returns_gets_its_queue_again(self):
+        self.shape(None, ROW, None)
+        self.rtt['w2'] = None
+        for _ in range(3):
+            self.core.tick()
+        self.k.log.clear()
+        self.rtt['w2'] = 5.0
+        for _ in range(3):
+            self.core.tick()
+        self.assertEqual(sum('hnifbw2' in (t or '') for _, t in self.tc()), 1)
+
+
+only_own(Core)
+del Controller  # its own tests run where they live
+
+if __name__ == '__main__':
+    unittest.main()

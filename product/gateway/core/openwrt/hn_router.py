@@ -132,6 +132,8 @@ class Router:
                 print('HN_WANS_MOVED', flush=True)
                 try:
                     self.core.move_wans(found)  # connections on the other uplinks go on
+                    if self.core.p != found:
+                        print('HN_WAN_NOT_ATTACHED', [e.get('error') for e in self.core.events if e['event'] == 'WAN_NOT_ATTACHED'][-1:], flush=True)
                 except NOT_READY as e:
                     print('HN_ERROR', type(e).__name__, str(e)[:300], flush=True)
                     self.replace(found)

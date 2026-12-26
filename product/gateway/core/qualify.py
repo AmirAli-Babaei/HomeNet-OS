@@ -302,6 +302,58 @@ def _(b):
     return out
 
 
+TXT = '''import socket,sys
+src,server,name,proto=sys.argv[1:5]
+q=bytes.fromhex('123401000001000000000000')+b''.join(bytes([len(x)])+x.encode() for x in name.split('.'))+b'\\0\\0\\x10\\0\\1'
+s=socket.socket(socket.AF_INET6 if ':' in server else socket.AF_INET,socket.SOCK_DGRAM if proto=='udp' else socket.SOCK_STREAM);s.settimeout(4);s.bind((src,0));s.connect((server,53))
+if proto=='udp':s.send(q);r=s.recv(4096)
+else:
+ s.sendall(len(q).to_bytes(2,'big')+q);f=s.makefile('rb');r=f.read(int.from_bytes(f.read(2),'big'))
+print(len(r),r[2]>>1&1,r[3]&15)
+'''
+
+
+@check('dns_trouble_never_leaks')
+def _(b):
+    """A device behind a tunnel asks in every way, with a working resolver, a silent one, and no tunnel at all.
+    Its questions may stay without an answer, but none may appear on an uplink."""
+    c, l = b.core, b.lab
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    b.set(devices=[device(1, 10), device(2, 11)], vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+    assert b.until(lambda: c.up == [1]), c.rtt
+    txt = lambda proto, name='big.lab', src=A, server='10.200.0.1': cmd('python3', '-c', TXT, src, server, name, proto, ns=LAN, check=False, timeout=9).stdout.split()
+    sniff = [capture(NET, f'hnx{i}', 'port 53') for i in (1, 2, 3)]
+    out, stopped = {}, None
+
+    def ask(state):
+        ways = {'router': dict(), 'public': dict(server=DNS), 'v6': dict(src=C6, server='fd42:6:200::1')}
+        got = {w: l.lookup(f'leak-{state}-{w}.gateway.lab', **kw) for w, kw in ways.items()}
+        got |= {f'tcp-{w}': txt('tcp', f'leak-{state}-tcp-{w}.gateway.lab', kw.get('src', A), kw.get('server', '10.200.0.1')) for w, kw in ways.items()}
+        return got
+    try:
+        out['truncated'] = {'udp': txt('udp'), 'tcp': txt('tcp'), 'direct': txt('tcp', src=B)}
+        out['working'] = ask('working')
+        l.dns.send_signal(19)  # the resolver takes questions but never answers
+        stopped = l.dns
+        out['silent'] = ask('silent')
+        l.lookup('control-direct.gateway.lab', B)
+        assert b.until(lambda: c.up == []), 'the tunnel without a resolver stayed in use'
+        out['tunnelDown'] = ask('down')
+    finally:
+        if stopped:
+            stopped.send_signal(18)
+        seen = [x for p in sniff for x in captured(p)]
+    assert out['truncated']['udp'][1:] == ['1', '0'] and int(out['truncated']['tcp'][0]) > 1600 and out['truncated']['tcp'][1:] == ['0', '0'] and int(out['truncated']['direct'][0]) > 1600, out
+    assert out['working']['router'] == out['working']['public'] == out['working']['v6'] == ECHO4 and all(out['working'][f'tcp-{w}'] for w in ('router', 'public', 'v6')), out
+    assert all(x in (None, 'RCODE2', 'RCODE5') or isinstance(x, list) for s in ('silent', 'tunnelDown') for x in out[s].values()), out
+    assert any('control-direct' in x for x in seen), 'control: the ear hears questions'
+    leaked = [x for x in seen if 'leak-' in x]
+    assert not leaked, leaked[:3]
+    assert b.until(lambda: c.up == [1], 40) and l.lookup('leak-after.gateway.lab') == ECHO4
+    return {'questionsWithoutAnswerNotLeaked': sum(len(v) for k, v in out.items() if k in ('silent', 'tunnelDown')), 'truncated': out['truncated']}
+
+
 @check('qos_device_group_both_directions')
 def _(b):
     l, out = b.lab, {}
@@ -320,6 +372,74 @@ def _(b):
     six = lambda: json.loads(cmd('iperf3', '-c', 'fd42:6:9::10', '-B', C6, '-p', 5203, '-t', 3, '-l', '8K', '-R', '-J', ns=LAN, timeout=20))['end']['sum_received']['bits_per_second'] / 1000
     out['down1v6'] = rate(six, lambda x: x <= 1500, lambda x: x >= 2100)
     assert out['baseline'] > 50000, out
+    return out
+
+
+PING = '''import socket,sys,time,json
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind((sys.argv[1],0));s.connect((sys.argv[2],46000));s.settimeout(3);r=[];end=time.monotonic()+float(sys.argv[3])
+while time.monotonic()<end:
+ t=time.monotonic();s.send(b'x')
+ try:s.recv(99);r.append((time.monotonic()-t)*1000)
+ except TimeoutError:r.append(3000)
+ time.sleep(.05)
+print(json.dumps(r))
+'''
+
+
+@check('uplink_queue_keeps_latency_low')
+def _(b):
+    """One device fills the line; what does another one wait? The operator's queue holds 200 packets."""
+    c, l, out = b.core, b.lab, {'cakeInThisKernel': b.core.cake}
+    line = lambda mbit: l.netem(1, 'netem', 'delay', '10ms', 'rate', f'{mbit}mbit', 'limit', 200)
+    shape = lambda **kw: {'shape': [{'downKbit': 5100, 'upKbit': 5100, 'downMinKbit': 0, 'upMinKbit': 0, **kw}, None, None]}
+
+    def load(down, seconds=7, skip=2):
+        # The core keeps running meanwhile, as it would.
+        run = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'iperf3', '-c', ECHO4, '-B', A, '-p', '5201', '-P', '4', '-t', str(seconds), '-l', '8K', *(['-R'] if down else []), '-J'], stdout=subprocess.PIPE, text=True)
+        for end in (time.monotonic() + skip,):
+            while time.monotonic() < end:
+                c.tick()
+                time.sleep(.5)
+        ping = subprocess.Popen(['ip', 'netns', 'exec', LAN, 'python3', '-c', PING, B, ECHO4, str(seconds - skip - 1)], stdout=subprocess.PIPE, text=True)
+        while ping.poll() is None:
+            c.tick()
+            time.sleep(.5)
+        ms, r = sorted(json.loads(ping.communicate()[0])), json.loads(run.communicate(timeout=30)[0])
+        assert 'sum_received' in r.get('end', {}), r.get('error')
+        return {'medianMs': round(ms[len(ms) // 2]), 'p95Ms': round(ms[len(ms) * 95 // 100]), 'kbit': round(r['end']['sum_received']['bits_per_second'] / 1000)}
+    real = c.cake
+    try:
+        line(6)
+        for name, down in (('download', True), ('upload', False)):
+            b.set()
+            row = out[name] = {'withoutQueue': load(down)}
+            for kind in ([True] if real else []) + [False]:
+                b.set()
+                c.cake = kind
+                b.set(wan=shape())
+                assert c.shapers[1].now()['downKbit'] == 5100
+                row['cake' if kind else 'htbFqCodel'] = load(down)
+        # A mobile link: the capacity falls to a third while the rate was set for all of it.
+        b.set()
+        c.cake = real
+        b.set(wan=shape(downMinKbit=1000))
+        line(2)
+        out['afterTheLineShrank'] = {'adaptive': load(True, 26, 20), 'rateKbit': c.shapers[1].now()['downKbit']}
+        b.set(wan=shape())
+        out['afterTheLineShrank']['fixed'] = load(True, 9, 4)
+    finally:
+        c.cake = real
+        l.netem(1)
+        b.set()
+        l.speed_servers()
+    assert not c.shapers and 'hnifbw1' not in cmd('ip', 'link', 'show', ns=GW) and 'cake' not in cmd('tc', 'qdisc', 'show', 'dev', 'hnw1', ns=GW), 'the queue stayed'
+    for row in (out['download'], out['upload']):
+        bad = row.pop('withoutQueue')
+        assert bad['medianMs'] > 150, ('control: the line has a long queue', out, bad)
+        assert all(r['medianMs'] < bad['medianMs'] / 3 and r['kbit'] > .6 * 5100 for r in row.values()), (out, bad)
+        row['withoutQueue'] = bad
+    a = out['afterTheLineShrank']
+    assert a['adaptive']['medianMs'] < a['fixed']['medianMs'] / 2 and a['adaptive']['kbit'] > 1000, out
     return out
 
 
