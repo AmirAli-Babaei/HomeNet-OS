@@ -145,13 +145,20 @@ async function main(argv = process.argv.slice(2), { env = process.env, log = con
 
   return await new Promise((resolve) => {
     let closing = false;
+    let secondSignal = false;
     const end = (signal) => {
-      if (closing) { error('lab-start: second signal, exiting now.'); resolve(130); return; }
+      if (closing) {
+        // Never abandon the close()/stopAll await: report 130 only once
+        // shutdown has actually settled.
+        secondSignal = true;
+        error('lab-start: second signal, waiting for shutdown to finish…');
+        return;
+      }
       closing = true;
       log(`lab-start: ${signal} received, shutting down gracefully…`);
       Promise.resolve(session.close()).then(
-        () => { log('lab-start: stopped cleanly.'); resolve(0); },
-        (e) => { error(`lab-start: shutdown error: ${e.message}`); resolve(1); },
+        () => { log('lab-start: stopped cleanly.'); resolve(secondSignal ? 130 : 0); },
+        (e) => { error(`lab-start: shutdown error: ${e.message}`); resolve(secondSignal ? 130 : 1); },
       );
     };
     process.once('SIGINT', () => end('SIGINT'));

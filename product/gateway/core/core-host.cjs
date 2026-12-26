@@ -666,9 +666,12 @@ function rpc(serial){
   };
 }
 async function start({port=0,options={}}={}){
-  const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
+  // Resolve HOMENET_VPN_RUNTIME first: a bad flag / bad sources config
+  // fails fast, before the guest boots, instead of serving a fake state.
+  // options.createVpnStack is a test seam; production uses the factory.
   const vpn=resolveVpnRuntimeOptions({env:options.env??process.env,existingOptions:options,createStack:options.createVpnStack});
   const serveOptions={...options,...vpn.options};
+  const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
   let vm,request;
   try{
     vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});

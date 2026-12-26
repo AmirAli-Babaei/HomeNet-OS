@@ -132,9 +132,23 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
     err.code = 'VPN_RUNTIME_STACK_INVALID';
     throw err;
   }
-  let stopped = false;
+  // Registered tunnel whose engine binary is missing: the real stack
+  // cannot run it, so report UNAVAILABLE (bridge removed) instead of
+  // claiming mode 'real'. Fetcher/registration gaps stay per-op honest
+  // (501 FETCHER_REQUIRED / UNKNOWN_TUNNEL) inside real mode.
+  const prerequisites = typeof stack.checkPrerequisites === 'function'
+    ? stack.checkPrerequisites() : null;
+  if (prerequisites && prerequisites.missing.some((m) => m.startsWith('binary:'))) {
+    return {
+      mode: 'unavailable', requestedMode: mode, reason: 'BINARY_MISSING',
+      prerequisites, options: { vpnGateway: null }, stack,
+      stop: async () => { if (typeof stack.stopAll === 'function') await stack.stopAll(); },
+    };
+  }
+  let stopPromise = null;
   return {
     mode,
+    prerequisites,
     // The one and only gateway/runtime/fetcher. vpnFetcher may be null
     // (no sources configured): refresh then stays 501, honestly.
     // Deliberately NOT vpnRuntime: core-host's vpnAdapter seam would
@@ -145,10 +159,15 @@ function resolveVpnRuntimeOptions({ env = process.env, existingOptions = {}, cre
       vpnFetcher: stack.fetcher ?? null,
     },
     stack,
-    stop: async () => {
-      if (stopped) return;
-      stopped = true;
-      if (typeof stack.stopAll === 'function') await stack.stopAll();
+    // Concurrent callers share (and await) the same stopAll; a failed
+    // stopAll is not latched, so shutdown can be retried.
+    stop: () => {
+      if (!stopPromise) {
+        stopPromise = (async () => {
+          if (typeof stack.stopAll === 'function') await stack.stopAll();
+        })().catch((e) => { stopPromise = null; throw e; });
+      }
+      return stopPromise;
     },
   };
 }
