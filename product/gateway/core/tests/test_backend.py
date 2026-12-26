@@ -281,6 +281,36 @@ class Driver(unittest.TestCase):
 
 
 class Nftables(unittest.TestCase):
+    def test_counters_outlive_a_change_of_the_rules(self):
+        sent, fail = [], [False]
+
+        def cmd(*_a, input='', **_k):
+            if fail[0]:
+                raise RuntimeError('LAB')
+            sent.append(input)
+        x = hn_backend.Nftables(hn_platform.LAB, cmd)
+        one = cfg.validate({**base(), 'vpn': {'tunnels': []}, 'rules': []})
+        limits = {'downKbit': 0, 'upKbit': 0, 'dailyBytes': 10 ** 9, 'monthlyBytes': 0}
+        two = cfg.validate({**one, 'groups': [{'id': 1, 'name': 'g', **limits}], 'devices': [{**one['devices'][0], 'group': 1}, *one['devices'][1:]]})
+        go = lambda c: x.install(c, {4: [1], 6: [1]}, [], {}, lambda *_: 0, 5, lambda: None)
+        go(one)
+        self.assertTrue(sent[-1].startswith(hn_render.NEW_TABLE), 'nobody knows what an earlier run left')
+        go(two)
+        self.assertNotIn('delete table', sent[-1])
+        self.assertTrue(sent[-1].startswith('flush table inet hn_core\ndelete chain '))
+        self.assertNotIn('delete counter', sent[-1])
+        # Those there already are not declared again; the new ones are, and every chain is made anew.
+        self.assertEqual([r for r in sent[-1].splitlines() if r.startswith('counter ')], ['counter g1_up { }', 'counter g1_down { }'])
+        fail[0] = True
+        with self.assertRaises(RuntimeError):
+            go(one)
+        fail[0] = False
+        go(one)
+        self.assertEqual([r for r in sent[-1].splitlines() if 'delete counter' in r or 'delete quota' in r and 'g1' in r],
+                         ['delete quota inet hn_core g1_day', 'delete counter inet hn_core g1_up', 'delete counter inet hn_core g1_down'])
+        chains = lambda text, word: {r.split()[-1 if word == 'delete' else 1] for r in text.splitlines() if r.startswith('delete chain ' if word == 'delete' else 'chain ')}
+        self.assertEqual(chains(sent[-1], 'delete'), chains(sent[-2], 'make'))
+
     def test_removed_table_is_installed_again(self):
         state = {'error': None}
 
@@ -719,6 +749,26 @@ class Controller(unittest.TestCase):
             self.assertIn(['conntrack', '-F'], [argv for argv, _ in self.k.log])
             hn_service.tick(self.core)
             self.assertEqual(started, [1, 1])
+
+    def test_only_a_change_of_the_way_cuts_connections(self):
+        first = cfg.validate({**base(), 'vpn': {'tunnels': []}, 'rules': [{'device': 1, 'action': 'preferred', 'wan': 2, 'tunnels': [], 'protocol': None, 'port': None}]})
+        d, others = first['devices'][0], first['devices'][1:]
+        one = lambda **kw: {'devices': [{**d, **kw}, *others]}
+        flush = ['conntrack', '-F']
+        names = [['conntrack', '-D', '-f', f, '-p', p, '--orig-port-dst', '53'] for f in ('ipv4', 'ipv6') for p in ('udp', 'tcp')]
+        with mock.patch.object(hn_core.Core, 'tunnel_start'), mock.patch.object(hn_core.Core, 'dns_start'):
+            for name, change, want in (
+                    ('speed', one(downKbit=3000), []), ('quota', one(dailyBytes=9 ** 9), []), ('hours', one(hours=[1, 5]), []), ('name', one(name='other'), []),
+                    ('group', {**one(group=1), 'groups': [{'id': 1, 'name': 'g', 'downKbit': 9000, 'upKbit': 0, 'dailyBytes': 0, 'monthlyBytes': 0}]}, []),
+                    ('names', {'dns': {**first['dns'], 'blocked': ['ads.lab']}}, names),
+                    ('blocked', one(blocked=True), [flush]), ('address', one(ipv4='10.200.0.77'), [flush]), ('unknown', {'unknownDevices': 'block'}, [flush]),
+                    ('way', {'rules': []}, [flush]),
+                    ('firewall', {'firewall': {'blocks': [{'device': 1, 'protocol': 'tcp', 'port': 25, 'destination': None}], 'forwards': []}}, [flush])):
+                with self.subTest(name):
+                    self.core.apply(first, self.core.revision)
+                    self.k.log.clear()
+                    self.core.apply({**first, **change}, self.core.revision)
+                    self.assertEqual([[str(x) for x in a] for a, _t in self.k.log if a[0] == 'conntrack'], want)
 
     def broken_tunnel(self):
         """A clock moved by hand and a tunnel that starts only when self.works is set."""

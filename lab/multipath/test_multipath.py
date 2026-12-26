@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hn_multipath as mp
@@ -226,6 +227,8 @@ class Streams(Base):
 
         async def during():
             await asyncio.sleep(1)
+            while len(self.session(client).paths) < 2:  # on a busy machine they need longer
+                await asyncio.sleep(.05)
             lines[0].frozen = True
             last[0], got = time.monotonic(), self.server.stats['deliveredBytes']
             while client.sessions:
@@ -236,6 +239,22 @@ class Streams(Base):
         await self.stream(client, 3 << 20, 0, during)
         self.assertGreater(client.stats['pathsStalled'], 0)
         self.assertLess(max(gaps), 2.5, 'long before the path counts as dead')
+
+    async def test_lost_confirmation_at_a_full_window(self):
+        """A path died with the confirmation of a full window on it: nothing is left to send that could bring another."""
+        client = await self.client([x.port for x in await self.lines(5e6)])
+        real, lost, start = mp.Session.next_frame, [], time.monotonic()
+
+        def next_frame(session, path):
+            frame = real(session, path)
+            if frame and frame[0] == b'A' and session.owner and time.monotonic() - start < .7:
+                lost.append(frame[1])
+                return real(session, path)
+            return frame
+        with mock.patch.object(mp.Session, 'next_frame', next_frame):
+            seconds = await asyncio.wait_for(self.stream(client, 1 << 20), 15)
+        self.assertEqual(max(lost), mp.LEAST_WINDOW, 'control: the window was full')
+        self.assertLess(seconds, 5)
 
     async def test_slow_reader_fills_no_memory(self):
         line, = await self.lines(200e6)
@@ -318,6 +337,20 @@ class Servers(Base):
         self.assertGreater(self.server.stats['refused:FULL'], 1)
         for _, w in held:
             w.close()
+
+    async def test_application_that_vanishes_leaves_no_session(self):
+        client = await self.client([x.port for x in await self.lines(20e6)])
+        _, w = await asyncio.open_connection(LOCAL, client.port)
+        w.write((1 << 20).to_bytes(8, 'big') + b'x' * 65536)
+        while not self.server.stats['deliveredBytes']:
+            await asyncio.sleep(.05)
+        session, = self.server.sessions.values()
+        session.writer.transport.abort()
+        await asyncio.sleep(.1)  # its socket is closed now
+        session.close('application')
+        await asyncio.sleep(1)
+        self.assertEqual((self.server.sessions, self.server.budget.sessions, client.sessions), ({}, 0, {}))
+        w.close()
 
     async def test_memory_is_shared_by_all_sessions(self):
         b = mp.Budget(64)
