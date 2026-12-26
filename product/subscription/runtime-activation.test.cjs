@@ -109,3 +109,68 @@ test('runtime-factory wires MultiTunnelManager into vpn-runtime-host with honest
 
   await stack.stopAll();
 });
+
+test('fail-closed prerequisites, registerTunnel validation, stopAll isolation, and restart stopFirst safety', async () => {
+  // Missing binaries, fetcher, and tunnels -> UNAVAILABLE (fail-closed)
+  const bare = createRealVpnStack({
+    xrayBin: '/nonexistent/homenet-missing-xray',
+    singboxBin: '/nonexistent/homenet-missing-singbox',
+  });
+  const pre = bare.checkPrerequisites();
+  assert.equal(pre.status, 'UNAVAILABLE');
+  assert.equal(pre.binaries.xray.available, false);
+  assert.equal(pre.binaries.singbox.available, false);
+  assert.equal(pre.fetcherConfigured, false);
+  assert.equal(pre.registeredTunnels, 0);
+  assert.ok(pre.issues.includes('NO_VPN_BINARY_AVAILABLE'));
+  assert.ok(pre.issues.includes('FETCHER_UNCONFIGURED'));
+  assert.ok(pre.issues.includes('NO_TUNNEL_REGISTERED'));
+  const valMissing = await bare.processRuntime.validate({ engine: 'xray', config: {} });
+  assert.equal(valMissing.ok, false);
+  assert.deepEqual(valMissing.errors, ['binary-missing']);
+
+  // registerTunnel rejects bad id / engine / port
+  assert.equal(bare.registerTunnel({ id: '', engine: 'xray', localPort: 10880 }).error, 'INVALID_TUNNEL_ID');
+  assert.equal(bare.registerTunnel({ id: 'x1', engine: 'openvpn', localPort: 10880 }).error, 'UNSUPPORTED_ENGINE');
+  assert.equal(bare.registerTunnel({ id: 'x1', engine: 'xray', localPort: 70000 }).error, 'INVALID_PORT');
+
+  // stopAll isolates stop failure so remaining tunnels still stop cleanly
+  const stoppedIds = [];
+  const stack = createRealVpnStack({
+    validateConfig: (c) => (c && c.valid ? { ok: true } : { ok: false, error: 'config-invalid' }),
+    spawnProcess: async (_cfg, ctx) => ({
+      pid: ctx.id === 'a' ? 1001 : 1002,
+      async stop() {
+        stoppedIds.push(ctx.id);
+        if (ctx.id === 'a') throw new Error('stop-boom');
+      },
+    }),
+    checkConnectivityFactory: () => async () => ({ ok: true }),
+    tunnels: [
+      { id: 'a', engine: 'xray', localPort: 10891 },
+      { id: 'b', engine: 'singbox', localPort: 10892 },
+    ],
+  });
+  await stack.runtimeManager.get('a').start({ valid: true });
+  await stack.runtimeManager.get('b').start({ valid: true });
+
+  // restart({ stopFirst: true }) validates BEFORE stopping so invalid config keeps tunnel alive
+  const badRestart = await stack.runtimeManager.get('b').restart({ valid: false }, { stopFirst: true });
+  assert.equal(badRestart.ok, false);
+  assert.equal(badRestart.keptRunning, true);
+  assert.equal(stack.runtimeManager.get('b').state, 'CONNECTED');
+  assert.equal(stoppedIds.length, 0);
+
+  // Valid stopFirst restart stops old handle before starting new one
+  const goodRestart = await stack.runtimeManager.get('b').restart({ valid: true }, { stopFirst: true });
+  assert.equal(goodRestart.ok, true);
+  assert.deepEqual(stoppedIds, ['b']);
+
+  // stopAll stops both even when 'a' throws
+  const stopRes = await stack.stopAll();
+  assert.equal(stopRes.ok, false);
+  assert.equal(stopRes.stopped, 1);
+  assert.deepEqual(stopRes.failed, ['a']);
+  assert.equal(stack.runtimeManager.get('a').state, 'STOPPED');
+  assert.equal(stack.runtimeManager.get('b').state, 'STOPPED');
+});

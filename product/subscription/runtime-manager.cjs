@@ -246,9 +246,19 @@ class TunnelRuntime {
     return { ...res, backoffMs };
   }
 
-  async restart(newConfig = null) {
+  async restart(newConfig = null, { stopFirst = false } = {}) {
     const target = newConfig ?? this.activeConfig ?? this.lastKnownGoodConfig;
     if (!target) return { ok: false, error: 'no-config' };
+    if (!stopFirst) return this.start(target);
+    // Validate BEFORE stopping so an invalid config never kills a healthy tunnel.
+    const validation = await Promise.resolve().then(() => this.validateConfig(target));
+    if (!validation || validation.ok !== true) {
+      const errCode = (validation && validation.error) || 'config-invalid';
+      this.lastError = errCode;
+      this._event('VALIDATION_FAILED_KEPT_STATE', errCode);
+      return { ok: false, error: errCode, keptRunning: this.state === RUNTIME_STATES.CONNECTED || this.state === RUNTIME_STATES.DEGRADED };
+    }
+    if (this.proc) await this.stop();
     return this.start(target);
   }
 
@@ -328,8 +338,12 @@ class MultiTunnelManager {
 
   async stopAll() {
     const ids = [...this.tunnels.keys()];
-    await Promise.all(ids.map((id) => this.tunnels.get(id).stop()));
-    return { ok: true, stopped: ids.length };
+    const settled = await Promise.allSettled(ids.map((id) => this.tunnels.get(id).stop()));
+    const failed = [];
+    settled.forEach((r, idx) => {
+      if (r.status === 'rejected') failed.push(ids[idx]);
+    });
+    return { ok: failed.length === 0, stopped: ids.length - failed.length, failed };
   }
 
   statusAll() {
