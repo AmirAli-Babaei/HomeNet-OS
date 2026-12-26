@@ -4,6 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const m = require('./reliability.cjs');
 
+// The timers of withTimeout() keep no process alive; a server does. Without this Node 22 ends the run while one is pending.
+const alive = setInterval(() => {}, 1000);
+test.after(() => clearInterval(alive));
+
 test('token bucket: burst, exhaustion, refill, retryAfterMs, per-key', () => {
   let t = 1_000_000;
   const rl = m.createRateLimiter({ capacity: 3, refillPerSecond: 1, now: () => t });
