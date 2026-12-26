@@ -38,6 +38,9 @@ function createLedger(nowMs = 0, utcOffsetMinutes = 0) {
     monthKey,
     devices: {},
     lastSeen: {},
+    seenSampleIds: [], // per-device scoped "len:id:sampleId", capped
+    bootIds: {},
+    seenFields: {},
   };
 }
 
@@ -78,26 +81,63 @@ function rollover(ledger, nowMs) {
 function recordSample(inputLedger, deviceId, counters, opts = {}) {
   const id = validateDeviceId(deviceId);
   const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
-  const isReboot = opts.reboot === true;
   const ledger = cloneLedger(inputLedger);
+  // Tolerate ledgers serialized before dedupe/boot tracking existed.
+  if (!Array.isArray(ledger.seenSampleIds)) ledger.seenSampleIds = [];
+  if (!ledger.bootIds || typeof ledger.bootIds !== 'object') ledger.bootIds = {};
+  if (!ledger.seenFields || typeof ledger.seenFields !== 'object') ledger.seenFields = {};
+  // Duplicate delivery (retry/replay) must never double-count, reboot
+  // flag included: same sampleId for the same device is a no-op.
+  const sampleId = typeof opts.sampleId === 'string' && opts.sampleId && opts.sampleId.length <= 128
+    ? opts.sampleId : null;
+  const seenKey = sampleId ? `${id.length}:${id}:${sampleId}` : null;
+  if (seenKey && ledger.seenSampleIds.includes(seenKey)) {
+    const rec = Object.hasOwn(ledger.devices, id) ? ledger.devices[id] : emptyRecord();
+    return { ledger, delta: emptyUsage(), record: rec, duplicate: true, counted: false };
+  }
   rollover(ledger, nowMs);
+  const bootId = typeof opts.bootId === 'string' && opts.bootId && opts.bootId.length <= 128
+    ? opts.bootId : null;
+  const bootChanged = Boolean(bootId && ledger.bootIds[id] && bootId !== ledger.bootIds[id]);
+  const isReboot = opts.reboot === true || bootChanged;
+  // countInitial defaults true (legacy direct callers count the first
+  // snapshot); the bridge passes false so in-memory accounting matches the
+  // persistent ledger baseline and a restart/mode-switch cannot recount
+  // lifetime kernel counters already attributed elsewhere.
+  const countInitial = opts.countInitial !== false;
 
   const rec = Object.hasOwn(ledger.devices, id) ? ledger.devices[id] : (ledger.devices[id] = emptyRecord());
   const prev = Object.hasOwn(ledger.lastSeen, id) ? ledger.lastSeen[id] : emptyUsage();
+  const seen = new Set(Array.isArray(ledger.seenFields[id]) ? ledger.seenFields[id]
+    : (Object.hasOwn(ledger.lastSeen, id) ? ['down4', 'up4', 'down6', 'up6'] : []));
   const nextSeen = {};
   const delta = {};
 
   for (const field of ['down4', 'up4', 'down6', 'up6']) {
-    const val = counters && Object.hasOwn(counters, field) ? counters[field] : prev[field];
+    const present = Boolean(counters && Object.hasOwn(counters, field));
+    const val = present ? counters[field] : prev[field];
     assertNonNegInt(val, field.toUpperCase());
-    const d = (isReboot || val < prev[field]) ? val : (val - prev[field]);
+    const firstSeen = present && !seen.has(field);
+    const d = !present ? 0
+      : (isReboot || val < prev[field]) ? val
+      : firstSeen && !countInitial ? 0
+      : (val - prev[field]);
     delta[field] = d;
     rec.day[field] += d;
     rec.month[field] += d;
     nextSeen[field] = val;
+    if (present) seen.add(field);
   }
   ledger.lastSeen[id] = nextSeen;
-  return { ledger, delta, record: rec };
+  ledger.seenFields[id] = [...seen];
+  if (bootId) ledger.bootIds[id] = bootId;
+  if (seenKey) {
+    ledger.seenSampleIds.push(seenKey);
+    if (ledger.seenSampleIds.length > 4096) {
+      ledger.seenSampleIds = ledger.seenSampleIds.slice(-4096);
+    }
+  }
+  return { ledger, delta, record: rec, duplicate: false, counted: true, resetDetected: isReboot };
 }
 
 function summarizeDevice(ledger, deviceId) {

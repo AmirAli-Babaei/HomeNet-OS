@@ -125,8 +125,12 @@ test('failure injection: hanging bridge times out, guest down stays honest', asy
 
 test('accounting ledger is in-memory and resets on restart', async (t) => {
   const a = await start(); t.after(() => a.srv.close());
+  // First snapshot is a baseline (same as persistent ledger): lifetime
+  // counters are not recounted; the delta to the next snapshot counts.
   await a.call('POST', '/api/accounting/record', 'admin',
-    { deviceId: 'dev1', counters: { down4: 1000, up4: 200, down6: 500, up6: 100 } });
+    { deviceId: 'dev1', counters: { down4: 1000, up4: 200, down6: 500, up6: 100 }, sampleId: 'v1' });
+  await a.call('POST', '/api/accounting/record', 'admin',
+    { deviceId: 'dev1', counters: { down4: 2000, up4: 400, down6: 1000, up6: 200 }, sampleId: 'v2' });
   const acct = await a.call('GET', '/api/accounting?deviceId=dev1', 'viewer');
   assert.equal(acct.body.data.day.totalBytes, 1800);
   assert.equal(acct.body.ledger.resetsOnRestart, true);

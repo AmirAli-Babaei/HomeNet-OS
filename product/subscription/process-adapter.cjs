@@ -11,6 +11,10 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { redactText } = require('./security-guard.cjs');
 
+// Engine names: startup env/registration use 'sing-box', config render
+// uses 'singbox'; both must reach the same binary.
+const isSingbox = (engine) => engine === 'singbox' || engine === 'sing-box';
+
 function createBinaryValidator({ xrayBin = 'xray', singboxBin = 'sing-box', timeoutMs = 10_000 } = {}) {
   return function validateConfig(cfg) {
     if (!cfg || !cfg.engine || !cfg.config || typeof cfg.config !== 'object') {
@@ -22,10 +26,15 @@ function createBinaryValidator({ xrayBin = 'xray', singboxBin = 'sing-box', time
       fs.writeFileSync(file, JSON.stringify(cfg.config, null, 2), { mode: 0o600 });
       const res = cfg.engine === 'xray'
         ? spawnSync(xrayBin, ['run', '-test', '-config', file], { encoding: 'utf8', timeout: timeoutMs })
-        : cfg.engine === 'singbox'
+        : isSingbox(cfg.engine)
           ? spawnSync(singboxBin, ['check', '-c', file], { encoding: 'utf8', timeout: timeoutMs })
           : null;
       if (!res) return { ok: false, error: 'unsupported-engine' };
+      // spawnSync does NOT throw on ENOENT: it returns {error, status:null}.
+      // A missing binary is UNAVAILABLE, never a config verdict.
+      if (res.error) {
+        return { ok: false, error: res.error.code === 'ENOENT' ? 'binary-missing' : 'config-invalid' };
+      }
       if (res.status === 0) return { ok: true };
       return { ok: false, error: 'config-invalid', detail: redactText((res.stderr || res.stdout || '').slice(-300)) };
     } catch (err) {
@@ -38,7 +47,7 @@ function createBinaryValidator({ xrayBin = 'xray', singboxBin = 'sing-box', time
 
 function createRealProcessSpawner({ xrayBin = 'xray', singboxBin = 'sing-box', stopGraceMs = 1500 } = {}) {
   return async function spawnProcess(cfg, ctx) {
-    const bin = cfg.engine === 'xray' ? xrayBin : cfg.engine === 'singbox' ? singboxBin : null;
+    const bin = cfg.engine === 'xray' ? xrayBin : isSingbox(cfg.engine) ? singboxBin : null;
     if (!bin) throw Object.assign(new Error('unsupported-engine'), { code: 'unsupported-engine' });
 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `hn-rt-${ctx.id.replace(/[^a-z0-9_-]/gi, '')}-`));
@@ -61,13 +70,15 @@ function createRealProcessSpawner({ xrayBin = 'xray', singboxBin = 'sing-box', s
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
     };
 
+    let spawnError = null;
     const exited = new Promise((resolve) => {
       child.once('exit', (code, signal) => {
         cleanupDir();
         if (typeof ctx.onExit === 'function') ctx.onExit(code, signal);
         resolve({ code, signal });
       });
-      child.once('error', () => {
+      child.once('error', (err) => {
+        spawnError = err;
         cleanupDir();
         if (typeof ctx.onExit === 'function') ctx.onExit(-1, 'SPAWN_ERROR');
         resolve({ code: -1, signal: 'SPAWN_ERROR' });
@@ -76,6 +87,13 @@ function createRealProcessSpawner({ xrayBin = 'xray', singboxBin = 'sing-box', s
 
     // Give the process a brief moment to fail immediately if port is busy/invalid.
     await new Promise((r) => setTimeout(r, 150));
+    // Missing binary: spawn 'error' (ENOENT), not a crash of a real process.
+    if (spawnError) {
+      throw Object.assign(
+        new Error(spawnError.code === 'ENOENT' ? 'binary-missing' : `process-crash:${stderrTail.slice(-120)}`),
+        { code: spawnError.code === 'ENOENT' ? 'binary-missing' : 'process-crash' },
+      );
+    }
     if (child.exitCode !== null) {
       throw Object.assign(new Error(`process-crash:${stderrTail.slice(-120)}`), { code: 'process-crash' });
     }

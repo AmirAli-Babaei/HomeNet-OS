@@ -6,6 +6,11 @@
 const { createVpnIntegrationAdapter } = require('./muse-contract.cjs');
 const { getModemProfile } = require('./proxy-protocols.cjs');
 const { resolveTrafficPolicy } = require('./groups-policies.cjs');
+const {
+  detectPolicyConflicts,
+  evaluateEffectivePolicy,
+  compilePolicyRouting,
+} = require('./policy-compiler.cjs');
 const { createLedger, recordSample, summarizeDevice } = require('../quota/ledger.cjs');
 
 const BRIDGE_CONTRACT_VERSION = '1.1.0';
@@ -19,6 +24,10 @@ const BRIDGE_NATIVE_RBAC = Object.freeze({
   recordTraffic: 'admin',
   getTrafficAccounting: 'viewer',
   evaluatePolicy: 'viewer',
+  getPolicyConflicts: 'viewer',
+  compilePolicy: 'viewer',
+  getGroupStatus: 'viewer',
+  getRuntimeTelemetry: 'viewer',
 });
 
 const ACCOUNTING_CONTRACT = Object.freeze({
@@ -51,6 +60,9 @@ function createUnifiedVpnGateway({
   deviceRules = [],
   serviceRules = [],
   defaultGroupId = null,
+  sharedCoreManager = null,
+  budgetGuard = null,
+  refreshScheduler = null,
 } = {}) {
   const baseAdapter = createVpnIntegrationAdapter({ manager, groupManager, runtimeManager });
   const resourceProfile = selectModemProfileByRam(confirmedRamMb);
@@ -104,9 +116,16 @@ function createUnifiedVpnGateway({
           return res.ok ? bridgeOk(op, rt.status()) : { ...bridgeFail(op, res.error), data: rt.status() };
         }
         if (op === 'recordTraffic') {
-          const out = recordSample(ledger, safeInput.deviceId, safeInput.counters, { nowMs, reboot: safeInput.reboot === true });
+          const out = recordSample(ledger, safeInput.deviceId, safeInput.counters, {
+            nowMs, reboot: safeInput.reboot === true, countInitial: false,
+            bootId: typeof safeInput.bootId === 'string' ? safeInput.bootId : undefined,
+            sampleId: typeof safeInput.sampleId === 'string' ? safeInput.sampleId : undefined,
+          });
           ledger = out.ledger;
-          return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId), persistence: 'in_memory', authoritative: false });
+          return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId),
+            delta: out.delta, duplicate: out.duplicate === true,
+            resetDetected: out.resetDetected === true,
+            persistence: 'in_memory', authoritative: false, resetsOnRestart: true });
         }
         if (op === 'getTrafficAccounting') {
           return bridgeOk(op, { ...summarizeDevice(ledger, safeInput.deviceId), persistence: 'in_memory', authoritative: false });
@@ -114,26 +133,87 @@ function createUnifiedVpnGateway({
         if (op === 'evaluatePolicy') {
           const evaluated = manager.getEvaluatedCandidates({ nowMs });
           const byId = new Map(evaluated.map((c) => [c.profile.profileId, c]));
-          const domainCheck = geoRouter && safeInput.domain ? geoRouter.matchDomain(safeInput.domain) : null;
-          if (domainCheck && domainCheck.action === 'direct') {
-            return bridgeOk(op, { action: 'direct', reason: `geo:${domainCheck.reason}`, profileId: null });
-          }
-          if (domainCheck && domainCheck.action === 'block') {
-            return bridgeOk(op, { action: 'block', reason: `geo:${domainCheck.reason}`, profileId: null });
-          }
-          const decision = resolveTrafficPolicy({
+          const decision = evaluateEffectivePolicy({
             deviceId: safeInput.deviceId,
             deviceGroupId: safeInput.deviceGroupId,
             isGuest: safeInput.isGuest === true,
             isUnknown: safeInput.isUnknown === true,
             service: safeInput.service || 'general',
+            domain: safeInput.domain || null,
+            ip: safeInput.ip || null,
+            geoRouter,
             deviceRules,
             serviceRules,
             groupManager,
             candidatesById: byId,
             defaultGroupId,
+            killSwitch: safeInput.killSwitch !== false,
+            blockUdp443: safeInput.blockUdp443 === true,
+            blockIpv6Leak: safeInput.blockIpv6Leak !== false,
+            failPolicy: safeInput.failPolicy === 'fail_open' ? 'fail_open' : 'fail_closed',
           });
           return bridgeOk(op, decision);
+        }
+        if (op === 'getPolicyConflicts') {
+          const knownGroupIds = groupManager ? new Set(groupManager.groups.keys()) : new Set();
+          return bridgeOk(op, detectPolicyConflicts({ deviceRules, serviceRules, geoRouter, knownGroupIds }));
+        }
+        if (op === 'getGroupStatus') {
+          const groups = groupManager ? groupManager.listGroups() : [];
+          return bridgeOk(op, groups.map((g) => ({
+            ...g,
+            countryVerified: false,
+            fallbackState: g.manualOverrideId ? 'manual_override' : (g.activeProfileId ? 'active' : 'unavailable'),
+          })));
+        }
+        if (op === 'compilePolicy') {
+          const evaluated = manager.getEvaluatedCandidates({ nowMs });
+          const byId = new Map(evaluated.map((c) => [c.profile.profileId, c]));
+          const eff = evaluateEffectivePolicy({
+            deviceId: safeInput.deviceId,
+            deviceGroupId: safeInput.deviceGroupId,
+            isGuest: safeInput.isGuest === true,
+            isUnknown: safeInput.isUnknown === true,
+            service: safeInput.service || 'general',
+            domain: safeInput.domain || null,
+            ip: safeInput.ip || null,
+            geoRouter,
+            deviceRules,
+            serviceRules,
+            groupManager,
+            candidatesById: byId,
+            defaultGroupId,
+            killSwitch: safeInput.killSwitch !== false,
+            blockUdp443: safeInput.blockUdp443 === true,
+            blockIpv6Leak: safeInput.blockIpv6Leak !== false,
+            failPolicy: safeInput.failPolicy === 'fail_open' ? 'fail_open' : 'fail_closed',
+          });
+          const compiled = compilePolicyRouting(eff, {
+            engine: safeInput.engine || 'xray',
+            geoRouter,
+          });
+          return compiled.ok ? bridgeOk(op, compiled) : bridgeFail(op, compiled.error);
+        }
+        if (op === 'getRuntimeTelemetry') {
+          const runtime = sharedCoreManager
+            ? sharedCoreManager.telemetry()
+            : {
+              activeCores: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              activeOutbounds: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              architecture: 'dedicated',
+              budget: budgetGuard ? budgetGuard.snapshot({
+                pids: runtimeManager ? runtimeManager.statusAll().map((t) => t.pid).filter(Boolean) : [],
+                activeProcesses: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+                activeOutbounds: runtimeManager ? runtimeManager.statusAll().filter((t) => t.pid !== null).length : 0,
+              }) : null,
+              outbounds: runtimeManager ? runtimeManager.statusAll().map((t) => ({
+                tag: t.id, engine: t.engine, mode: 'dedicated', active: t.pid !== null, healthState: t.state, blastRadius: 1,
+              })) : [],
+              policyStatus: null,
+              lastError: null,
+            };
+          const refresh = refreshScheduler ? refreshScheduler.status() : null;
+          return bridgeOk(op, { runtime, refresh });
         }
         if (op === 'safeConfigUpdate') {
           const rt = runtimeManager.get(safeInput.tunnelId);

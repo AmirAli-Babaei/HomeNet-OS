@@ -131,7 +131,9 @@ class TunnelRuntime {
     } catch (err) {
       this.lastError = classifyRuntimeError(err);
       this.consecutiveFailures += 1;
-      this.state = prevProc && prevState === RUNTIME_STATES.CONNECTED ? RUNTIME_STATES.CONNECTED : RUNTIME_STATES.FAILED;
+      this.state = prevProc && (prevState === RUNTIME_STATES.CONNECTED || prevState === RUNTIME_STATES.DEGRADED)
+        ? prevState
+        : RUNTIME_STATES.FAILED;
       this._event('SPAWN_FAILED', this.lastError);
       return { ok: false, error: this.lastError, state: this.state };
     }
@@ -163,7 +165,8 @@ class TunnelRuntime {
         this.proc = prevProc;
         this.pid = prevProc.pid ?? null;
         this.activeConfig = prevConfig;
-        this.state = RUNTIME_STATES.CONNECTED;
+        // Preserve prior state honestly; never promote DEGRADED to CONNECTED on rollback.
+        this.state = prevState === RUNTIME_STATES.DEGRADED ? RUNTIME_STATES.DEGRADED : RUNTIME_STATES.CONNECTED;
         this._event('ROLLBACK_TO_LKG', this.lastError);
         return { ok: false, error: this.lastError, rolledBack: true, state: this.state };
       }
@@ -246,10 +249,37 @@ class TunnelRuntime {
     return { ...res, backoffMs };
   }
 
-  async restart(newConfig = null) {
+  async restart(newConfig = null, { stopFirst = false } = {}) {
     const target = newConfig ?? this.activeConfig ?? this.lastKnownGoodConfig;
     if (!target) return { ok: false, error: 'no-config' };
-    return this.start(target);
+    if (!stopFirst) return this.start(target);
+    // Validate BEFORE stopping so an invalid config never kills a healthy tunnel.
+    const validation = await Promise.resolve().then(() => this.validateConfig(target));
+    if (!validation || validation.ok !== true) {
+      const errCode = (validation && validation.error) || 'config-invalid';
+      this.lastError = errCode;
+      this._event('VALIDATION_FAILED_KEPT_STATE', errCode);
+      return { ok: false, error: errCode, keptRunning: this.state === RUNTIME_STATES.CONNECTED || this.state === RUNTIME_STATES.DEGRADED };
+    }
+    const prevLkg = this.lastKnownGoodConfig;
+    if (this.proc) await this.stop();
+    const res = await this.start(target);
+    if (res.ok) return res;
+    // Candidate failed after stop: attempt one automatic LKG recovery so we never stay silently down.
+    if (prevLkg && prevLkg !== target) {
+      const lkgRes = await this.start(prevLkg);
+      if (lkgRes.ok) {
+        return { ok: false, error: res.error, recoveredLkg: true, state: this.state, pid: this.pid };
+      }
+      this.state = RUNTIME_STATES.FAILED;
+      this.proc = null;
+      this.pid = null;
+      return { ok: false, error: res.error, recoveredLkg: false, lkgError: lkgRes.error, state: this.state };
+    }
+    this.state = RUNTIME_STATES.FAILED;
+    this.proc = null;
+    this.pid = null;
+    return { ok: false, error: res.error, recoveredLkg: false, state: this.state };
   }
 
   async stop() {
@@ -328,8 +358,12 @@ class MultiTunnelManager {
 
   async stopAll() {
     const ids = [...this.tunnels.keys()];
-    await Promise.all(ids.map((id) => this.tunnels.get(id).stop()));
-    return { ok: true, stopped: ids.length };
+    const settled = await Promise.allSettled(ids.map((id) => this.tunnels.get(id).stop()));
+    const failed = [];
+    settled.forEach((r, idx) => {
+      if (r.status === 'rejected') failed.push(ids[idx]);
+    });
+    return { ok: failed.length === 0, stopped: ids.length - failed.length, failed };
   }
 
   statusAll() {

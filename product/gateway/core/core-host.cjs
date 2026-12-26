@@ -5,11 +5,16 @@ const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
 const {stripSecrets,containsSecretMaterial,canonicalString,sha256Hex}=require('../backup.cjs');
 const {createVpnRuntimeHost}=require('../vpn-runtime-host.cjs');
+const {resolveVpnRuntimeOptions}=require('../vpn-runtime-startup.cjs');
 const {createPersistentLedger,validateState:validateLedgerState}=require('../persistent-ledger.cjs');
 const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary,SCOPE_FIELDS}=require('../config-backup.cjs');
 const {buildOverview}=require('../overview.cjs');
+const {buildInternetCenter,validatePolicySet,previewPolicyChange}=require('../control-center.cjs');
+const {buildTrafficCenter}=require('../traffic-center.cjs');
+const contractInt=require('../contract-integration.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
 const {validateBondingStatus,createUnknownBondingStatus}=require('../bonding-contract.cjs');
+const {bondingDisplay}=require('../observer-bonding.cjs');
 const {validateDevicesConfig}=require('../devices.cjs');
 const {validateQosConfig}=require('../qos.cjs');
 const {validateQuotaConfig}=require('../quota.cjs');
@@ -31,7 +36,7 @@ const {VpnGroupManager}=require('../../subscription/groups-policies.cjs');
 const {MultiTunnelManager}=require('../../subscription/runtime-manager.cjs');
 const {IranGeoRouter}=require('../../subscription/iran-router.cjs');
 // AGY bridge ops beyond muse-contract 1.0.0 (gateway-runtime-bridge 1.1.0).
-const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer'};
+const BRIDGE_RBAC={startTunnel:'admin',stopTunnel:'admin',restartTunnel:'admin',safeConfigUpdate:'admin',rollbackTunnel:'admin',recordTraffic:'admin',getTrafficAccounting:'viewer',evaluatePolicy:'viewer',getRuntimeTelemetry:'viewer',getPolicyConflicts:'viewer',compilePolicy:'viewer',getGroupStatus:'viewer'};
 const VPN_OPS={...OPERATION_RBAC,...BRIDGE_RBAC};
 // Real AGY managers, in-memory only: no tunnel process is registered or
 // spawned by default, so runtime ops honestly return UNKNOWN_TUNNEL.
@@ -85,7 +90,7 @@ function validatePersistentState(ps){
   if(digest!==ps.sha256&&rawDigest!==ps.sha256)return bad(['PERSISTENT_DIGEST_MISMATCH']);
   return {ok:true,errors:[],state,seq:state.seq,devices:Object.keys(state.devices).length};
 }
-const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
+const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/usability-view.js':['usability-view.js','text/javascript; charset=utf-8'],'/control-view.js':['control-view.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
   'GET /api/status':['status','viewer',[]],
@@ -140,7 +145,85 @@ const routes={
   'GET /api/health':['health','viewer',[]],
   'GET /api/modem':['modem','viewer',[]],
   'GET /api/errors':['errors','viewer',[]],
+  'GET /api/control/internet':['control-internet','viewer',[]],
+  'GET /api/control/traffic':['control-traffic','viewer',[]],
+  'POST /api/control/policy/preview':['control-policy-preview','operator',['rules','revision']],
+  'POST /api/control/policy/validate':['control-policy-validate','operator',['rules','revision']],
+  'GET /api/control/contracts':['control-contracts','viewer',[]],
+  'POST /api/control/policy/evaluate':['control-policy-evaluate','operator',['deviceId','deviceGroupId','service','domain','engine']],
 };
+// --- Control centre adapters (control-center.cjs / traffic-center.cjs) ---
+// No parallel state: internet/traffic/policy views are built per-request
+// from the SAME active config (backend status) and the SAME persistent
+// ledger the accounting endpoints use. Schema-2 ids are numeric; the
+// control modules use string ids, mapped once here: WAN n -> "wan<n>",
+// device/group id -> "<id>", tunnel n -> "vpn<n>". The mapping is returned
+// as `refs` so clients never have to guess it.
+const plainObj=v=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
+const WAN_VIEW=[['5G (D5H)','cellular'],['فیبر','fiber'],['DSL','dsl']];
+function controlRefs(config){
+  const ids=(list,prefix='')=>Array.isArray(list)?list.filter(x=>plainObj(x)&&(typeof x.id==='number'||typeof x.id==='string')).map(x=>prefix+x.id):[];
+  const wan=config?.wan;const count=plainObj(wan)?Math.max(...['order','enabled','weights'].map(k=>Array.isArray(wan[k])?wan[k].length:0),0):0;
+  return {wanIds:Array.from({length:count},(_,i)=>'wan'+(i+1)),
+    deviceIds:ids(config?.devices),groupIds:ids(config?.groups),
+    vpnIds:ids(config?.vpn?.tunnels,'vpn')};
+}
+// Schema-2 wan{mode,order,enabled,weights} -> control-center multiwan
+// input, plus the guest's WAN observations. Guest status carries no
+// observedAt, so observations stay STALE (never LIVE); a missing wans
+// array leaves every metric UNAVAILABLE. Modes the centre cannot
+// represent (latency/strict) are mapped for ordering only and flagged:
+// configuredMode stays authoritative, the mapped mode is a view.
+function internetCenterInput(config,statusResult){
+  const wan=config?.wan;if(!plainObj(wan))return null;
+  const order=Array.isArray(wan.order)?wan.order:[];
+  const enabled=Array.isArray(wan.enabled)?wan.enabled:[];
+  const weights=Array.isArray(wan.weights)?wan.weights:[];
+  const count=Math.max(order.length,enabled.length,weights.length);
+  if(!count)return null;
+  const configuredMode=typeof wan.mode==='string'?wan.mode:null;
+  const mode=configuredMode==='strict'?'single':configuredMode==='latency'?'failover':configuredMode;
+  const wans=Array.from({length:count},(_,i)=>{
+    const n=i+1,rank=order.indexOf(n);
+    return {id:'wan'+n,name:WAN_VIEW[i]?.[0]??('WAN '+n),type:WAN_VIEW[i]?.[1]??'other',
+      enabled:enabled[i]!==false,priority:rank>=0?rank+1:n,
+      weight:Number.isInteger(weights[i])&&weights[i]>0?weights[i]:1,
+      preferred:rank===0||(rank<0&&i===0)};
+  });
+  const observed=Array.isArray(statusResult?.wans)?statusResult.wans.filter(w=>plainObj(w)&&Number.isInteger(w.id)).map(w=>({
+    id:'wan'+w.id,linkUp:typeof w.healthy==='boolean'?w.healthy:null,
+    ipv4:w.ipv4??null,ipv6:w.ipv6??null,shapedKbit:w.shapedKbit??null,
+    health:w.healthy==null?'UNKNOWN':w.healthy?'HEALTHY':'DOWN',
+    latencyMs:Number.isFinite(w.rttMs)?w.rttMs:null,
+    counters:{rxBytes:Number.isSafeInteger(w.rxBytes)?w.rxBytes:null,
+      txBytes:Number.isSafeInteger(w.txBytes)?w.txBytes:null}})):undefined;
+  return {input:{multiwan:{mode,wans},wanStates:observed},configuredMode,
+    modeApproximated:mode!==configuredMode};
+}
+// Current policy rules derived from the active config's schema-2 rules
+// ({device,action,wan,tunnels,protocol,port}); preview diffs/rollback
+// are always against this server truth, never client-supplied "current".
+function currentPolicyRules(config){
+  if(!Array.isArray(config?.rules))return [];
+  return config.rules.filter(plainObj).map((r,i)=>({
+    id:'rule-'+(i+1),priority:100+i*10,
+    match:{deviceId:r.device==null?null:String(r.device),
+      protocol:typeof r.protocol==='string'?r.protocol:null,
+      port:Number.isInteger(r.port)?r.port:null},
+    action:r.action==='vpn'
+      ?{vpnId:Array.isArray(r.tunnels)&&r.tunnels.length?'vpn'+r.tunnels[0]:null}
+      :{wanId:Number.isInteger(r.wan)?'wan'+r.wan:null}}));
+}
+const POLICY_ERROR_FA={
+  INVALID_RULES:'قواعد سیاست باید یک فهرست باشند.',TOO_MANY_RULES:'تعداد قواعد از سقف مجاز بیشتر است.',
+  DUPLICATE_RULE_ID:'دو قاعده شناسهٔ یکسان دارند.',SAME_PRIORITY_CONTRADICTION:'دو قاعده با اولویت یکسان برای یک مقصد، اقدام متناقض دارند.',
+  FIREWALL_CONFLICT:'قواعد با فایروال تعارض دارند.',SHADOWED:'این قاعده زیر سایهٔ قاعدهٔ دیگری است و هرگز اجرا نمی‌شود.',DUPLICATE_RULE:'این قاعده تکراری است.',REDUNDANT:'این قاعده زائد است و اثری اضافه نمی‌کند.',
+  UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات فعال نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات فعال نیست.',
+  UNKNOWN_WAN:'خط انتخاب‌شده در تنظیمات فعال نیست.',UNKNOWN_VPN:'تونل انتخاب‌شده در تنظیمات فعال نیست.',
+  EMPTY_ACTION:'قاعده باید دست‌کم یکی از خط، VPN، DNS، QoS یا فایروال را مشخص کند.',
+  INVALID_ID:'شناسهٔ قاعده معتبر نیست.',DEVICE_GROUP_MISMATCH:'دستگاه عضو گروه دیگری است.'};
+const faIssues=list=>(Array.isArray(list)?list:[]).map(e=>({...e,
+  messageFa:POLICY_ERROR_FA[e.code??e.kind]??'این مورد معتبر نیست و چیزی اعمال نشد.'}));
 const same=(a,b)=>{const h=x=>crypto.createHash('sha256').update(x).digest();return crypto.timingSafeEqual(h(a),h(b));};
 function role(header,tokens){
   const value=/^Bearer (\S+)$/.exec(header??'')?.[1]??'';let found=null;
@@ -186,6 +269,17 @@ function serve(request,tokens,options={}){
       note:'دفتر پایدار پیکربندی شده ولی در دسترس نیست؛ مصرفی به‌عنوان پایدار ثبت نمی‌شود.'};
     return {persistence:'in-memory',resetsOnRestart:true,degraded:false,
       note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'};
+  };
+  // Bonding display consumes the Codex MPTCP observer contract
+  // (hn_mptcp_observer.observe_socket payload) via observer-bonding.cjs.
+  // Injection only (options.bondingObserver / options.bondingStatus, value
+  // or fn); default is no observer. Status stays UNVERIFIED until a
+  // per-path payload observer proves traffic on distinct WANs.
+  const bondingNow=async()=>{
+    let observer=null,engineStatus=null;
+    try{observer=typeof options.bondingObserver==='function'?await options.bondingObserver():options.bondingObserver??null;}catch{observer={status:'UNVERIFIED',mptcp:null,subflowCount:null,paths:[],reason:'OBSERVER_UNAVAILABLE'};}
+    try{engineStatus=typeof options.bondingStatus==='function'?await options.bondingStatus():options.bondingStatus??null;}catch{engineStatus=null;}
+    return bondingDisplay({engineStatus,observer});
   };
   // --- VPN bridge hosted by vpn-runtime-host (DI fetcher/runtime) ---
   const bridgeOpt=Object.hasOwn(options,'vpnGateway')?options.vpnGateway
@@ -375,7 +469,10 @@ function serve(request,tokens,options={}){
         if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
         try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(isPending(a)&&Array.isArray(prev.warnings))prev.warnings.push('CONFIRM_PENDING_ACTIVE');
           const ps=Object.hasOwn(input,'persistentState')&&input.persistentState!==null?validatePersistentState(input.persistentState):null;
+          const seqRegression=Boolean(ps&&ps.ok&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
           const persistentState=ps?{included:true,valid:ps.ok,seq:ps.seq,devices:ps.devices,errors:ps.errors,
+            currentSeq:ledger?.seq??null,seqRegression,
+            ...(seqRegression?{warning:'PERSISTENT_SEQ_REGRESSION: restoring an older ledger snapshot; replaying counters recorded after it will recount that interval unless sampleIds are reused'}:{}),
             ledgerAvailable:Boolean(ledger),confidentiality:'local-only',shareable:false}:{included:false};
           if(ps&&!ps.ok){prev.ok=false;prev.errors=[...(prev.errors??[]),...ps.errors];}
           if(ps&&ps.ok&&!ledger&&Array.isArray(prev.warnings))prev.warnings.push('PERSISTENT_LEDGER_UNAVAILABLE');
@@ -429,7 +526,7 @@ function serve(request,tokens,options={}){
         }
         // Config verified; now the persistent ledger. A failure here is
         // a partial restore and is reported as such, never as success.
-        let persistentRestored=false,persistentSeq=null;
+        let persistentRestored=false,persistentSeq=null;const persistentSeqRegression=Boolean(ps&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
         if(ps){
           const pr=restorePersistentState(ps);
           if(!pr.ok){
@@ -440,7 +537,7 @@ function serve(request,tokens,options={}){
           persistentRestored=true;persistentSeq=pr.seq;
         }
         logAudit('backup-restore',who,{revision:after.revision,restoredFromRevision:prev.backupRevision,recoveryScope:prev.recoveryScope,secretsPreservedFromActive,persistentRestored,persistentSeq});
-        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
+        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,persistentSeqRegression,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
       }
 
       if(op==='overview'){
@@ -449,12 +546,96 @@ function serve(request,tokens,options={}){
         const ov=await buildOverview({
           system:st?{revision:st.revision,pending:Boolean(st.pending),uptimeSec:st.uptimeSec??'UNKNOWN',cpuPct:st.cpuPct??'UNKNOWN',ramPct:st.ramPct??'UNKNOWN',storagePct:st.storagePct??'UNKNOWN'}:null,
           multiwan:Array.isArray(st?.wans)?redactSecrets(st.wans):null,
-          bonding:createUnknownBondingStatus(),
+          bonding:await bondingNow(),
           devices:st?.config?devicePolicySummary(st.config):null,
           vpn:Array.isArray(st?.tunnels)?st.tunnels.map(t=>({id:t.id??null,name:t.name??null,type:t.type??null,healthy:t.healthy??null})) :null,
           cellular:defaultCellularStatus(),
         });
         return reply(200,{...ov,role:who});
+      }
+
+// --- Control centre: internet / traffic / policy preview ---
+      // Viewer reads, operator previews/validates; preview is a dry run
+      // (applied:false) against the active config and never mutates it
+      // or the ledger. Backend unreachable -> 503 FA, never fake data.
+      if(op==='control-internet'||op==='control-traffic'
+        ||op==='control-policy-preview'||op==='control-policy-validate'){
+        let a;try{a=await activeConfig();}catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+        const refs=controlRefs(a.config);
+        if(op==='control-internet'){
+          const built=internetCenterInput(a.config,a);
+          if(!built)return reply(200,{ok:false,status:'UNAVAILABLE',provenance:'UNAVAILABLE',
+            labOnly:true,wans:[],bonding:{status:'UNVERIFIED',verified:false},
+            errors:[{code:'WAN_CONFIG_UNAVAILABLE',messageFa:'پیکربندی خط‌های اینترنت در تنظیمات فعال نیست؛ مقداری ساخته نمی‌شود.'}],
+            messageFa:'مرکز اینترنت در دسترس نیست (UNAVAILABLE)؛ پیکربندی خط‌ها در تنظیمات فعال پیدا نشد.',
+            revision:a.revision,pending:isPending(a),refs,role:who});
+          const center=buildInternetCenter(built.input,{now:nowMs()});
+          const enabledWans=center.wans.filter(w=>w.enabled);
+          const provenance=!center.ok||!enabledWans.length?'UNAVAILABLE'
+            :enabledWans.every(w=>w.provenance==='UNAVAILABLE')?'UNAVAILABLE'
+            :enabledWans.some(w=>w.provenance==='UNAVAILABLE')?'PARTIAL':'STALE';
+          return reply(200,{...center,errors:faIssues(center.errors),
+            warnings:[...faIssues(center.warnings),
+              ...(built.modeApproximated?[{code:'MODE_VIEW_APPROXIMATION',
+                messageFa:'روش فعلی خط‌ها در مرکز کنترل معادل دقیق ندارد؛ ترتیب خط‌ها نمایشی است و روش واقعی همان روش تنظیمات است.'}]:[])],
+            status:!center.ok?'UNAVAILABLE':provenance==='UNAVAILABLE'?'UNAVAILABLE':provenance==='PARTIAL'?'PARTIAL':'OK',
+            provenance,configuredMode:built.configuredMode,
+            revision:a.revision,pending:isPending(a),refs,role:who});
+        }
+        if(op==='control-traffic'){
+          const dailyDays=query.dailyDays===undefined?14:Number(query.dailyDays);
+          const monthlyMonths=query.monthlyMonths===undefined?12:Number(query.monthlyMonths);
+          if(!Number.isSafeInteger(dailyDays)||dailyDays<1||dailyDays>366
+            ||!Number.isSafeInteger(monthlyMonths)||monthlyMonths<1||monthlyMonths>36)
+            return reply(400,{error:'INVALID_REQUEST',
+              messageFa:'بازهٔ گزارش مصرف معتبر نیست؛ روزهای روزانه ۱ تا ۳۶۶ و ماه‌های ماهانه ۱ تا ۳۶ است.'});
+          // Whitelisted config subset only; WAN/VPN counter planes have
+          // no accounted source here, so they stay UNAVAILABLE rather
+          // than reusing raw guest counters as period usage.
+          const pick=(list,fields)=>Array.isArray(list)?list.filter(plainObj)
+            .map(x=>Object.fromEntries(fields.filter(f=>x[f]!==undefined).map(f=>[f,x[f]]))):[];
+          const center=buildTrafficCenter({config:{
+              devices:pick(a.config.devices,['id','name','group','dailyBytes','monthlyBytes']),
+              groups:pick(a.config.groups,['id','name','dailyBytes','monthlyBytes']),
+              wan:plainObj(a.config.wan)?{mode:a.config.wan.mode,order:a.config.wan.order,
+                weights:a.config.wan.weights,enabled:a.config.wan.enabled}:undefined,
+              vpn:{tunnels:pick(a.config.vpn?.tunnels,['id','enabled','bond'])}},
+            ledger:ledger??null,nowMs:nowMs(),dailyDays,monthlyMonths});
+          if(!center.ok)return reply(503,{error:center.error??'SERVICE_UNAVAILABLE',
+            status:'UNAVAILABLE',degraded:true,accounting:ledgerInfo(who),
+            messageFa:'مرکز مصرف در دسترس نیست (UNAVAILABLE)؛ مصرفی ساخته یا صفر فرض نمی‌شود.',
+            revision:a.revision,role:who});
+          return reply(200,{...center,accounting:ledgerInfo(who),
+            provenance:ledger?'persistent-ledger':'UNAVAILABLE',
+            noteFa:ledger?'مصرف از دفتر حسابداری پایدار خوانده شده است؛ خط و VPN صفحهٔ جدا هستند و به مجموع دستگاه‌ها اضافه نمی‌شوند.'
+              :'دفتر حسابداری پایدار پیکربندی نشده است؛ مصرف در دسترس نیست (UNAVAILABLE) و صفر فرض نمی‌شود.',
+            revision:a.revision,pending:isPending(a),refs,role:who});
+        }
+        // Policy preview/validate (operator+; viewer already refused).
+        if(!Array.isArray(input.rules))return reply(400,{error:'INVALID_REQUEST',
+          messageFa:'قواعد سیاست باید به‌صورت فهرست (rules) ارسال شوند؛ چیزی اعمال نشد.'});
+        if(Object.hasOwn(input,'revision')){
+          if(!Number.isInteger(input.revision)||input.revision<0)
+            return reply(400,{error:'INVALID_REQUEST',messageFa:'شمارهٔ نسخهٔ تنظیمات معتبر نیست؛ چیزی اعمال نشد.'});
+          if(input.revision!==a.revision)return reply(409,{error:'REVISION_CONFLICT',currentRevision:a.revision});
+        }
+        const ctx={...refs,primaryWanId:refs.wanIds[0]??null};
+        if(op==='control-policy-validate'){
+          const v=validatePolicySet(input.rules,ctx);
+          logAudit('control-policy-validate',who,{revision:a.revision,ok:v.ok});
+          return reply(v.ok?200:422,{...(v.ok?{}:{error:'VALIDATION_FAILED'}),
+            ok:v.ok,applied:false,dryRun:true,errors:faIssues(v.errors),
+            warnings:faIssues(v.warnings),conflicts:faIssues(v.conflicts),
+            value:v.value,revision:a.revision,refs,role:who});
+        }
+        const current=currentPolicyRules(a.config);
+        const prev=previewPolicyChange(current,input.rules,ctx);
+        logAudit('control-policy-preview',who,{revision:a.revision,ok:prev.ok});
+        return reply(prev.ok?200:422,{...(prev.ok?{}:{error:'VALIDATION_FAILED'}),
+          ...prev,errors:faIssues(prev.errors),warnings:faIssues(prev.warnings),
+          conflicts:faIssues(prev.conflicts),currentRules:current,
+          noteFa:'پیش‌نمایش خشک است؛ چیزی اعمال یا ذخیره نشد و برنامهٔ بازگشت (Rollback) فقط طرح است.',
+          revision:a.revision,pending:isPending(a),refs,role:who});
       }
 
       // --- HN-N3 VPN integration: AGY bridge via vpn-runtime-host ---
@@ -473,6 +654,40 @@ function serve(request,tokens,options={}){
             messageFa:'دفتر حسابداری پایدار در دسترس نیست؛ نمونه ثبت نشد.'}};
         return vpnHost.dispatch(op,input??{},{role:who});
       };
+      const contractsSection=async(op,input={})=>{
+        const r=await dispatchVpn(op,input);
+        return r.http===200&&r.body?.ok!==false?{ok:true,data:r.body.data??null}
+          :{ok:false,code:r.body?.code??r.body?.error??'UNAVAILABLE'};
+      };
+      if(op==='control-contracts'||op==='control-policy-evaluate'){
+        if(op==='control-policy-evaluate'){
+          const input2={deviceId:input.deviceId,deviceGroupId:input.deviceGroupId,
+            service:input.service,domain:input.domain,engine:input.engine};
+          const [ev,comp]=await Promise.all([contractsSection('evaluatePolicy',input2),
+            contractsSection('compilePolicy',input2)]);
+          if(!ev.ok&&!comp.ok)return reply(503,{error:'RUNTIME_UNAVAILABLE',status:'UNAVAILABLE',
+            evaluate:ev,compile:comp,planes:contractInt.policyPlanes(null),role:who});
+          return reply(200,{ok:true,evaluate:ev.ok?redactSecrets(ev.data):ev,
+            compile:comp.ok?redactSecrets(comp.data):comp,
+            planes:contractInt.policyPlanes(comp.ok?comp.data:ev.data),role:who});
+        }
+        const st=await request('status',{}).catch(()=>({ok:false}));
+        const [tel,conf,groups]=await Promise.all([
+          contractsSection('getRuntimeTelemetry'),contractsSection('getPolicyConflicts'),
+          contractsSection('getGroupStatus')]);
+        return reply(200,{ok:true,labOnly:true,installable:false,
+          telemetry:tel.ok?contractInt.normalizeTelemetry(tel.data)
+            :{status:'UNAVAILABLE',provenance:'UNAVAILABLE',code:tel.code,
+              dependency:'AGY #153 getRuntimeTelemetry در Bridge ثبت‌شده نیست.'},
+          conflicts:conf.ok?contractInt.normalizeConflicts(conf.data)
+            :{status:'UNAVAILABLE',code:conf.code,conflicts:[],errors:[]},
+          groups:groups.ok?contractInt.normalizeGroups(groups.data)
+            :{status:'UNAVAILABLE',code:groups.code,groups:[]},
+          family:contractInt.familyHealth(st.ok?st.result:null),
+          backup:{encrypted:false,containsSecrets:false,fullRecovery:false,
+            noteFa:'پشتیبان رمزنگاری‌شده وجود ندارد؛ فایل JSON بدون راز و فقط تنظیمات است، بازیابی کامل نیست.'},
+          role:who});
+      }
       if(op==='vpn-dispatch'){
         if(typeof input.op!=='string'||!input.op)return reply(400,{error:'UNKNOWN_OPERATION'});
         if(input.input!==undefined&&(!input.input||typeof input.input!=='object'||Array.isArray(input.input)))return reply(400,{error:'INVALID_REQUEST'});
@@ -526,7 +741,7 @@ function serve(request,tokens,options={}){
       }
       if(op==='bonding'){
         const ks=await wanAdapter.getKernelSupport();
-        return reply(200,{...validateBondingStatus(null).value,kernel:ks.kernel??null,
+        return reply(200,{...await bondingNow(),kernel:ks.kernel??null,
           kernelProvenance:ks.provenance??'UNAVAILABLE',
           modes:Object.keys(wanInt.BONDING_MODE_INFO??{}),role:who});
       }
@@ -650,17 +865,25 @@ function rpc(serial){
   };
 }
 async function start({port=0,options={}}={}){
+  // Resolve HOMENET_VPN_RUNTIME first: a bad flag / bad sources config
+  // fails fast, before the guest boots, instead of serving a fake state.
+  // options.createVpnStack is a test seam; production uses the factory.
+  const vpn=resolveVpnRuntimeOptions({env:options.env??process.env,existingOptions:options,createStack:options.createVpnStack});
+  const serveOptions={...options,...vpn.options};
   const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
-  const vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
-  const request=rpc(vm.serial);
-  await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  let vm,request;
+  try{
+    vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
+    request=rpc(vm.serial);
+    await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  }catch(e){try{await vpn.stop();}catch{}throw e;}
   const tokens={admin:crypto.randomBytes(24).toString('hex'),operator:crypto.randomBytes(24).toString('hex'),viewer:crypto.randomBytes(24).toString('hex')};
-  const server=serve(request,tokens,options);await new Promise(r=>server.listen(port,'127.0.0.1',r));
-  const close=async()=>{server.closeAllConnections();server.close();try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
-  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log};
+  const server=serve(request,tokens,serveOptions);await new Promise(r=>server.listen(port,'127.0.0.1',r));
+  const close=async()=>{server.closeAllConnections();server.close();try{await vpn.stop();}catch(e){console.error('VPN shutdown partial failure:',e.code||e.message,JSON.stringify(e.report?.failures??[]));}try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
+  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log,vpnRuntime:{mode:vpn.mode,budgetEnforced:vpn.prerequisites?.budgetEnforced??null,schedulerRestored:vpn.schedulerRestored??null}};
 }
 if(require.main===module)start({port:Number(process.env.HN_PORT??0)}).then(s=>{
-  console.log('Panel:',s.url);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
+  console.log('Panel:',s.url);console.log('VPN runtime:',s.vpnRuntime.mode);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
   let closing=false;const end=()=>{if(!closing){closing=true;s.close().then(()=>process.exit(0));}};process.on('SIGINT',end);process.on('SIGTERM',end);
   if(process.env.HN_STDIN_QUIT){process.stdin.on('data',end);}
   s.exit.then(()=>{if(!closing)process.exit(1);});

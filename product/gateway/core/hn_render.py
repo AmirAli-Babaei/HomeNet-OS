@@ -89,6 +89,9 @@ def remaining(row, used_day, used_month):
     return out
 
 
+NEW_TABLE = 'table inet hn_core\ndelete table inet hn_core\n'
+
+
 def nft(config, alive, up, profiles, usage, hour, platform=LAB):
     """alive: healthy WANs in preference order, see reachable(). up: healthy tunnel ids.
     usage(key, period) returns the bytes already used, e.g. usage('d1', 'day')."""
@@ -104,7 +107,7 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
         L.extend('  ' + r for r in rows)
         L.append('}')
 
-    L += ['table inet hn_core', 'delete table inet hn_core', 'table inet hn_core {']
+    L.append(NEW_TABLE + 'table inet hn_core {')
     entities = [('d', d) for d in c['devices']] + [('g', g) for g in c['groups']]
     for kind, row in entities:
         k = f'{kind}{row["id"]}'

@@ -3,12 +3,13 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>هسته HomeNet</title><link rel="stylesheet" href="/panel.css"></head>
 <body>
 <a class="skip" href="#main">پرش به محتوای اصلی</a>
-<header><h1>HomeNet</h1><span id="badge" class="badge" role="status" aria-live="polite">وضعیت نامشخص (UNKNOWN)</span><span class="lab">محیط آزمایشگاهی؛ به مودم واقعی وصل نیست</span></header>
+<header><h1>HomeNet</h1><span id="badge" class="badge unknown" role="status" aria-live="polite">وضعیت تأیید نشده (UNVERIFIED)</span><span id="freshness" class="freshness" role="status" aria-live="polite">هنوز داده‌ای از سرویس خوانده نشده است.</span><span class="lab">محیط آزمایشگاهی؛ به مودم واقعی وصل نیست</span></header>
 <main id="main" tabindex="-1">
 <section id="login" class="card narrow"><h2>ورود</h2><p>کلید نشست را از پنجره‌ای که سرویس را اجرا کرده وارد کنید.</p>
 <form id="login-form"><label for="key">کلید نشست<input id="key" type="password" autocomplete="off" dir="ltr" required></label><button class="primary">ورود</button></form></section>
 <div id="app" hidden>
 <div id="confirm" class="notice" role="alert" aria-live="assertive" hidden><span id="confirm-text"></span><button type="button" id="confirm-yes" class="primary">نگه‌داشتن تغییرات (تأیید نهایی)</button><button type="button" id="confirm-no">بازگشت به قبل (Rollback)</button></div>
+<div id="pending" class="notice" role="alert" aria-live="assertive" hidden><span id="pending-text"></span><button type="button" id="pending-recheck" class="primary">خواندن دوبارهٔ وضعیت سرور</button></div>
 <nav id="tabs" role="tablist" aria-label="بخش‌ها"></nav>
 <section id="view" role="tabpanel" tabindex="-1" aria-label="محتوای بخش انتخاب‌شده"></section>
 <section id="tx-preview" class="card tx-preview" aria-live="polite" aria-label="پیش‌نمایش تراکنش تنظیمات" hidden></section>
@@ -16,4 +17,4 @@
 </div>
 <p id="message" role="status" aria-live="polite"></p>
 <noscript><p class="notice">این پنل برای کار به JavaScript نیاز دارد؛ بدون آن هیچ تنظیمی تغییر نمی‌کند.</p></noscript>
-</main><script src="/panel-i18n.js"></script><script src="/panel.js"></script></body></html>
+</main><script src="/panel-i18n.js"></script><script src="/usability-view.js"></script><script src="/control-view.js"></script><script src="/panel.js"></script></body></html>

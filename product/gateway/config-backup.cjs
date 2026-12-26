@@ -14,6 +14,7 @@ const {
   SECRET_MASK,
   MAX_DEPTH,
 } = require('./backup.cjs');
+const usability = require('./core/usability-view.js');
 
 const MASK = SECRET_MASK;
 // 'strict' is offered by the panel (first WAN only); rejecting it here
@@ -585,10 +586,36 @@ function devicePolicySummary(config) {
     }
   }
   const countFor = (map, id) => map.get(marker(id)) ?? 0;
+  // Effective (device vs shared-group) limits + whole-traffic route, linear:
+  // group lookup map and first whole-traffic rule per device/global.
+  const groupById = new Map(groups.filter(isPlainObject).map((g) => [marker(g.id), g]));
+  const wholeRule = new Map();
+  for (const r of usability.orderedRules(rules)) {
+    if (r.port != null || r.protocol != null) continue;
+    const key = marker(r.device ?? null);
+    if (!wholeRule.has(key)) wholeRule.set(key, r);
+  }
+  const routeFor = (d) => {
+    const r = wholeRule.get(marker(d.id)) ?? wholeRule.get(marker(null));
+    return r
+      ? { action: r.action ?? null, wan: r.wan ?? null, tunnels: Array.isArray(r.tunnels) ? r.tunnels.slice() : [], scope: r.device == null ? 'all-devices' : 'device' }
+      : { action: 'default', wan: null, tunnels: [], scope: 'default' };
+  };
+  const effectiveLimits = (d) => {
+    const g = d.group != null ? groupById.get(marker(d.group)) ?? null : null;
+    return {
+      downKbit: usability.capOf(d, g, 'downKbit'), upKbit: usability.capOf(d, g, 'upKbit'),
+      dailyBytes: usability.capOf(d, g, 'dailyBytes'), monthlyBytes: usability.capOf(d, g, 'monthlyBytes'),
+    };
+  };
   return {
     source: 'active-configuration',
     liveStatus: 'UNAVAILABLE',
     unknownDevicesPolicy: typeof cfg.unknownDevices === 'string' ? cfg.unknownDevices : 'UNKNOWN',
+    // Guest is a zone, not a policy object; group route does not exist in
+    // the schema-2 backend. Both are UNAVAILABLE, never implied.
+    guestPolicy: 'UNAVAILABLE',
+    groupRoutePolicy: 'UNAVAILABLE',
     devices: devices.filter(isPlainObject).map((d) => ({
       id: d.id ?? null,
       name: typeof d.name === 'string' ? redactCredentialString(d.name) : null,
@@ -599,6 +626,8 @@ function devicePolicySummary(config) {
         dailyBytes: d.dailyBytes ?? null, monthlyBytes: d.monthlyBytes ?? null,
       },
       hours: Array.isArray(d.hours) ? d.hours : null,
+      effectiveLimits: effectiveLimits(d),
+      route: routeFor(d),
       policy: {
         rules: countFor(ruleCounts, d.id),
         blocks: countFor(blockCounts, d.id),
@@ -609,6 +638,11 @@ function devicePolicySummary(config) {
       id: g.id ?? null,
       name: typeof g.name === 'string' ? redactCredentialString(g.name) : null,
       members: countFor(memberCounts, g.id),
+      sharedLimits: {
+        downKbit: g.downKbit ?? null, upKbit: g.upKbit ?? null,
+        dailyBytes: g.dailyBytes ?? null, monthlyBytes: g.monthlyBytes ?? null,
+      },
+      routePolicy: 'UNAVAILABLE',
     })),
   };
 }
