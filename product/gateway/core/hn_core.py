@@ -619,7 +619,11 @@ class Core:
         # encrypted or dropped either way.
         judge = self.uplink is None or self.rtt[f'w{self.uplink}'] is not None
         for tid, h in self.tunnel_health.items() if judge else ():
-            alive = self.rtt.get(f't{tid}') is not None or h.ok and self.receiving(tid)
+            alive = self.rtt.get(f't{tid}') is not None
+            if alive:
+                self.tunnels[tid].pop('received', None)
+            elif h.ok:
+                alive = self.receiving(tid)
             if not h.update(alive) and self.uplink:
                 self.tunnel_unhealthy(tid)
         day, _, hour = self.periods()
@@ -637,8 +641,9 @@ class Core:
             self.save()
 
     def receiving(self, tid):
-        """Whether bulk data came out of this Xray tunnel just now. On a full link the probe is late while
-        the tunnel works. The size excludes handshakes: a server without internet completes those as well."""
+        """Whether an Xray tunnel delivered bulk data between two unanswered probes. On a full link the
+        probe is late while the tunnel works. One connection must have grown by 32 KiB: handshakes and
+        headers are smaller, and a server that lost its own internet still sends those."""
         run = self.tunnels[tid]
         if run['process'] is None:
             return False
@@ -646,11 +651,13 @@ class Core:
             r = cmd('ss', '-HtnpiO', 'state', 'established', 'dport', '=', f':{self.profiles[tid]["port"]}', ns=self.ns, check=False, timeout=2)
         except (OSError, subprocess.TimeoutExpired):  # no such program: only the probe counts
             return False
+        now = {}
         for line in r.stdout.splitlines():
-            size, age = re.search(r'\bbytes_received:(\d+)', line), re.search(r'\blastrcv:(\d+)', line)
-            if f'pid={run["process"].pid},' in line and size and int(size[1]) >= 65536 and (not age or int(age[1]) < 1500):
-                return True
-        return False
+            size = re.search(r'\bbytes_received:(\d+)', line)
+            if f'pid={run["process"].pid},' in line and size:
+                now[tuple(line.split()[2:4])] = int(size[1])
+        before, run['received'] = run.get('received'), now
+        return before is not None and any(n - before.get(k, 0) >= 32768 for k, n in now.items())
 
     def tunnel_unhealthy(self, tid, now=None):
         run = self.tunnels.get(tid)
