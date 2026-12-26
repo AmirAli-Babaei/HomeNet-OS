@@ -13,7 +13,9 @@ echo '--- flash map (name size)'
 awk '/^mtd/{gsub(/"/,"",$4); print $4, $2}' /proc/mtd 2>/dev/null
 echo '--- kernel options'
 config=$(zcat /proc/config.gz 2>/dev/null)
-for o in NF_TABLES NAMESPACES IP_NF_MANGLE IP6_NF_MANGLE IP6_NF_NAT NETFILTER_XT_CONNMARK NETFILTER_XT_SET NETFILTER_XT_MATCH_STATISTIC \
+for o in NF_TABLES NF_TABLES_INET NFT_TPROXY NFT_QUOTA NAMESPACES NET_NS IP_MULTIPLE_TABLES IPV6_MULTIPLE_TABLES NF_CONNTRACK NF_CONNTRACK_MARK \
+  IP_NF_FILTER IP_NF_NAT IP6_NF_FILTER IP_NF_TARGET_MASQUERADE NETFILTER_XT_TARGET_REDIRECT NET_CLS_FLOWER NET_SCH_CAKE MPTCP INET_DIAG \
+  IP_NF_MANGLE IP6_NF_MANGLE IP6_NF_NAT NETFILTER_XT_CONNMARK NETFILTER_XT_SET NETFILTER_XT_MATCH_STATISTIC \
   NETFILTER_XT_MATCH_ADDRTYPE NETFILTER_XT_TARGET_TCPMSS IP_SET_LIST_SET IP_SET_BITMAP_PORT IFB NET_CLS_U32 NET_CLS_MATCHALL NET_ACT_MIRRED \
   NET_SCH_INGRESS NET_SCH_HTB NET_SCH_FQ_CODEL TUN WIREGUARD NETFILTER_XT_TARGET_TPROXY; do
   v=$(printf '%s\n' "$config" | sed -n "s/^CONFIG_$o=//p")
@@ -21,7 +23,7 @@ for o in NF_TABLES NAMESPACES IP_NF_MANGLE IP6_NF_MANGLE IP6_NF_NAT NETFILTER_XT
   row "$o" "${v:-off}"
 done
 echo '--- extra modules'
-for m in xt_TPROXY wireguard hw_nat mtk_warp mt_wifi; do row "$m" "$(grep -q "^$m " /proc/modules && echo loaded || echo not_loaded)"; done
+for m in xt_TPROXY wireguard sch_cake hw_nat mtk_warp mt_wifi; do row "$m" "$(grep -q "^$m " /proc/modules && echo loaded || echo not_loaded)"; done
 row note 'not_loaded does not prove that hw_nat is off: it may be built into the kernel'
 echo '--- programs'
-for p in iptables-legacy iptables ip6tables ipset tc ip conntrack wg xray dnsmasq python3 setpriv ubus swconfig; do row "$p" "$(command -v "$p" >/dev/null && echo yes || echo no)"; done
+for p in nft ss iptables-legacy iptables ip6tables ipset tc ip conntrack wg xray dnsmasq python3 setpriv ubus swconfig; do row "$p" "$(command -v "$p" >/dev/null && echo yes || echo no)"; done
