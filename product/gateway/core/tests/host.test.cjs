@@ -32,7 +32,7 @@ test('only listed fields reach the guest, and op cannot be overridden',()=>withS
   // A request with any field outside the route's list is refused as a whole and never reaches the guest.
   for(const [p,body,field] of [['config',{config:{a:1},revision:3,op:'shutdown'},'op'],['config',{config:{a:1},revision:3,fault:true},'fault'],
     ['profile-import',{id:2,name:'x',text:'vless://x',dns:['1.1.1.1'],op:'shutdown'},'op'],['profile-remove',{id:2,extra:true},'extra']]){
-    const r=await call('/api/'+p,{token:tokens.admin,body});assert.equal(r.status,400,p);assert.deepEqual(await r.json(),{error:'UNEXPECTED_FIELD',field});
+    const r=await call('/api/'+p,{token:tokens.admin,body});assert.equal(r.status,400,p);assert.deepEqual(await r.json(),{error:'UNEXPECTED_FIELD',field,code:'UNEXPECTED_FIELD',messageFa:'فیلد غیرمنتظره‌ای در درخواست ارسال شده است.',retryable:false});
   }
   assert.equal(seen.length,0);
   await call('/api/config',{token:tokens.admin,body:{config:{a:1},revision:3}});

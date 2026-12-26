@@ -417,6 +417,14 @@ function createPersistentPanel(deps) {
             ' · MPTCP: ' + (b.mptcp?.capable === true ? 'پشتیبانی می‌شود'
               : b.mptcp?.capable === false ? 'پشتیبانی نمی‌شود' : 'نامشخص (UNKNOWN)'),
             b.verifiedTrueBonding ? ' · ترکیب واقعی تأیید شده است.' : ' · ترکیب واقعی تأیید نشده است.'));
+      // Observer contract (hn_mptcp_observer): subflow paths never prove
+      // per-path payload, so the label stays UNVERIFIED.
+      body.push(h('p', { class: 'unknown' },
+        'مشاهده‌گر MPTCP: ', ltr(b.observer?.status ?? 'UNVERIFIED'),
+        b.observer?.reason ? ' · ' + '' : '', b.observer?.reason ? ltr(b.observer.reason) : '',
+        Array.isArray(b.observer?.paths) && b.observer.paths.length
+          ? ' · مسیرها: ' + b.observer.paths.map((x) => x.wanId).join('، ') : '',
+        ' — عبور داده از هر خط ثابت نشده است.'));
       body.push(h('p', { class: 'dim' },
         'کرنل: ', b.kernel?.version ? ltr(b.kernel.version) : unknown(),
         ' · منشأ کرنل: ' + provFa(b.kernelProvenance),
