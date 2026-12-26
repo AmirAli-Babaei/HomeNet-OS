@@ -6,6 +6,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createVpnRuntimeHost, mapError, scrubSecrets, VPN_OPS } = require('./vpn-runtime-host.cjs');
 
+// The timers of withTimeout() keep no process alive; a server does. Without this Node 22 ends the run while one is pending.
+const alive = setInterval(() => {}, 1000);
+test.after(() => clearInterval(alive));
+
 const SECRET_UUID = '88888888-9999-4000-8000-222222222222';
 const SECRET_LINK = `vless://${SECRET_UUID}@edge.example.com:443?pbk=SECRETKEY#US-Main`;
 

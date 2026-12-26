@@ -49,8 +49,8 @@ def multipath_exchange():
     """Use the already isolated N1 topology, observing the sender's own fd."""
     created = []
     program = lab.CLIENT_PROGRAM
-    original = "'cookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()}"
-    instrumented = "'cookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()," \
+    original = "'socketCookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()}"
+    instrumented = "'socketCookie':s.getsockopt(socket.SOL_SOCKET,57,8).hex()," \
         "'observation':observe_socket(s,lambda a: {'10.253.1.1':'wan1','10.253.2.1':'wan2','10.253.3.1':'wan3'}.get(a))}"
     try:
         lab.guard()

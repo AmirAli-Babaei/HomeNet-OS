@@ -60,6 +60,10 @@ jobs:
             echo "tests/test_device_evidence.py not present on this branch; skipping."
           fi
 
+      - name: Run the userspace multipath proof of concept on loopback
+        timeout-minutes: 5
+        run: python -B lab/multipath/test_multipath.py
+
       - name: Run gateway core Python tests when present
         run: |
           if [ -d product/gateway/core/tests ]; then
@@ -168,6 +172,9 @@ jobs:
             echo "product/gateway/core/tests/host.test.cjs not present on this branch; skipping."
           fi
 
+      - name: Run every product test file that the steps above do not name
+        run: node scripts/run_unlisted_node_tests.cjs
+
   nft-syntax-check:
     name: nftables syntax check (nft -c)
     runs-on: ubuntu-latest
@@ -234,7 +241,11 @@ jobs:
             lab/kernel419/build-image.sh \
             lab/kernel419/guest-init.sh \
             lab/kernel419/lab.sh \
-            lab/kernel419/run.sh
+            lab/kernel419/run.sh \
+            lab/gateway-qemu/bonding/lab.sh \
+            product/gateway/core/openwrt/homenet-setup \
+            product/gateway/core/openwrt/hn-guard.sh \
+            product/gateway/core/openwrt/install-files.sh
 
   vpn-core-lab:
     name: Xray & sing-box binary validation + local E2E lab
