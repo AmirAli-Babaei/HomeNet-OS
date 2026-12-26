@@ -352,3 +352,5 @@ test('security & reliability gate: binary integrity/version, stopFirst LKG recov
   assert.equal(host.isBusy(), false);
   assert.equal((await host.dispatch('stopTunnel', { tunnelId: 't1' }, { role: 'admin' })).http, 200);
 });
+
+require('./policy-routing-tests.cjs').registerPolicyRoutingTests(test);

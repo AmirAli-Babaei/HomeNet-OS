@@ -161,6 +161,34 @@ async function main() {
     if (sbRt.state !== RUNTIME_STATES.STOPPED) throw new Error('SB_NOT_STOPPED');
     if (fdDelta !== null && fdDelta > 4) throw new Error(`FD_LEAK_DETECTED:${fdDelta}`);
 
+    // Validate compiled WP4 Xray & sing-box routing configs against real pinned binaries
+    const { IranGeoRouter } = require('./iran-router.cjs');
+    const { evaluateEffectivePolicy, compilePolicyRouting } = require('./policy-compiler.cjs');
+    const geo = new IranGeoRouter();
+    const eff = evaluateEffectivePolicy({ service: 'gemini', geoRouter: geo, killSwitch: true, blockUdp443: true, blockIpv6Leak: true });
+    const xrPol = compilePolicyRouting(eff, { engine: 'xray', geoRouter: geo });
+    const sbPol = compilePolicyRouting(eff, { engine: 'singbox', geoRouter: geo });
+    const xrPolVal = validateConfig({
+      engine: 'xray',
+      config: {
+        log: { loglevel: 'warning' },
+        inbounds: [{ listen: '127.0.0.1', port: 10930, protocol: 'socks', settings: { auth: 'noauth' } }],
+        outbounds: [{ protocol: 'freedom', tag: 'proxy' }, { protocol: 'freedom', tag: 'direct' }, { protocol: 'blackhole', tag: 'block' }],
+        routing: xrPol.compiledRouting,
+      },
+    });
+    const sbPolVal = validateConfig({
+      engine: 'singbox',
+      config: {
+        log: { level: 'warn' },
+        inbounds: [{ type: 'socks', tag: 's', listen: '127.0.0.1', listen_port: 10931 }],
+        outbounds: [{ type: 'direct', tag: 'proxy' }, { type: 'direct', tag: 'direct' }, { type: 'block', tag: 'block' }],
+        route: sbPol.compiledRouting,
+      },
+    });
+    if (!xrPolVal.ok) throw new Error(`WP4_XRAY_ROUTING_INVALID:${xrPolVal.detail || xrPolVal.error}`);
+    if (!sbPolVal.ok) throw new Error(`WP4_SINGBOX_ROUTING_INVALID:${sbPolVal.detail || sbPolVal.error}`);
+
     console.log(JSON.stringify({
       p2: {
         killSwitchFailClosed: true,
@@ -175,6 +203,7 @@ async function main() {
         xray: { binaryMb: fileSizeMb(XRAY_BIN), rssMb: xrayRssMb, restartMs: xrayStartMs },
         singbox: { binaryMb: fileSizeMb(SINGBOX_BIN), rssMb: sbRssMb, startMs: sbStartMs },
       },
+      wp4CompiledRoutingValidated: { xray: true, singbox: true },
       ok: true,
     }, null, 2));
   } finally {
