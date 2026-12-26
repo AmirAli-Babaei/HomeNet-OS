@@ -186,15 +186,16 @@ class HealthTracker {
 
     const norm = normalizeProbeResult(rawProbe);
     const isFreshUpdate = norm && Number.isFinite(norm.atMs) && norm.atMs <= nowMs + this.policy.futureSkewToleranceMs;
+    const isNonRegressing = isFreshUpdate && (!prev.lastProbe || !Number.isFinite(prev.lastProbe.atMs) || norm.atMs >= prev.lastProbe.atMs);
     let consecutiveFailures = prev.consecutiveFailures;
     let consecutiveSuccesses = prev.consecutiveSuccesses;
     let lastSuccessAtMs = prev.lastSuccessAtMs;
 
-    if (isFreshUpdate) {
+    if (isNonRegressing) {
       if (norm.ok && norm.lossPct < this.policy.unreachableLossPct) {
         consecutiveSuccesses += 1;
         consecutiveFailures = 0;
-        lastSuccessAtMs = norm.atMs;
+        if (lastSuccessAtMs === null || norm.atMs >= lastSuccessAtMs) lastSuccessAtMs = norm.atMs;
       } else {
         consecutiveFailures += 1;
         consecutiveSuccesses = 0;
@@ -209,7 +210,7 @@ class HealthTracker {
     });
 
     const history = [...prev.history];
-    if (norm && isFreshUpdate) {
+    if (norm && isNonRegressing) {
       history.push({
         atMs: norm.atMs,
         ok: norm.ok,
@@ -257,6 +258,7 @@ class HealthTracker {
       reason: classified.reason,
       ageMs: classified.ageMs,
       recentSuccessRate: Math.round(recentSuccessRate * 1000) / 1000,
+      stabilityPenalty,
       qualityScore: scored.score,
       scoreBreakdown: scored.breakdown,
     };
@@ -297,6 +299,7 @@ class HealthTracker {
         scoringProfile,
         consecutiveFailures: prev.consecutiveFailures,
         recentSuccessRate: prev.recentSuccessRate ?? 1,
+        stabilityPenalty: prev.stabilityPenalty ?? 0,
         priority: profile.priority,
       })
       : { score: null, breakdown: null, reason: classified.reason };

@@ -13,6 +13,9 @@ const SECRET_KEY_RE = /^(?:uuid|id|password|passwd|pass|private[_-]?key|preshare
 const RAW_LINK_RE = /\b(?:vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wg|wireguard):\/\/\S+/gi;
 const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const LONG_SECRET_RE = /\b[A-Za-z0-9+/_-]{32,}={0,2}\b/g;
+// Non-global regexes for stateless .test() checks (avoids lastIndex alternation bug!).
+const RAW_LINK_TEST_RE = /\b(?:vless|vmess|trojan|ss|ssr|hysteria2|hy2|tuic|wg|wireguard):\/\/\S+/i;
+const UUID_TEST_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 
 function guardInputSize(text, maxBytes = DEFAULT_MAX_INPUT_BYTES) {
   if (typeof text !== 'string') return { ok: false, error: 'INVALID_INPUT_TYPE' };
@@ -47,9 +50,19 @@ function inCidr4(ipInt, baseStr, prefix) {
 
 function isInternalOrUnsafeIp(host) {
   if (typeof host !== 'string') return true;
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  let h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (!h || h.includes('%')) return true;
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  // Normalize decimal/hex/octal encoded IPv4 forms (e.g. 2130706433, 0x7f000001, 0177.0.0.1).
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(h) || /^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){1,3}$/i.test(h)) {
+    try {
+      const normalized = new URL(`http://${h}/`).hostname.replace(/^\[|\]$/g, '');
+      if (net.isIP(normalized)) h = normalized;
+      else return true;
+    } catch {
+      return true;
+    }
+  }
 
   const fam = net.isIP(h);
   if (fam === 4) {
@@ -141,7 +154,7 @@ function redactObject(value, depth = 0) {
 
 function containsPotentialSecret(text) {
   if (typeof text !== 'string') return false;
-  return RAW_LINK_RE.test(text) || UUID_RE.test(text) || /private[_-]?key|preshared[_-]?key/i.test(text);
+  return RAW_LINK_TEST_RE.test(text) || UUID_TEST_RE.test(text) || /private[_-]?key|preshared[_-]?key/i.test(text);
 }
 
 function sanitizeLabel(value, fallback = 'profile', maxLen = 64) {
