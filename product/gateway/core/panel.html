@@ -2,8 +2,9 @@
 <html lang="fa" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>هسته HomeNet</title><link rel="stylesheet" href="/panel.css"></head>
 <body>
+<a class="skip" href="#main">پرش به محتوای اصلی</a>
 <header><h1>HomeNet</h1><span id="badge" class="badge" role="status" aria-live="polite">وضعیت نامشخص (UNKNOWN)</span><span class="lab">محیط آزمایشگاهی؛ به مودم واقعی وصل نیست</span></header>
-<main>
+<main id="main" tabindex="-1">
 <section id="login" class="card narrow"><h2>ورود</h2><p>کلید نشست را از پنجره‌ای که سرویس را اجرا کرده وارد کنید.</p>
 <form id="login-form"><label for="key">کلید نشست<input id="key" type="password" autocomplete="off" dir="ltr" required></label><button class="primary">ورود</button></form></section>
 <div id="app" hidden>
@@ -14,4 +15,5 @@
 <footer id="bar" role="region" aria-label="تراکنش تغییرات ذخیره‌نشده" hidden><span id="bar-text">تغییرات ذخیره‌نشده دارید.</span><button type="button" id="preview">بررسی و پیش‌نمایش</button><button type="button" id="apply" class="primary" disabled>تأیید و اعمال</button><button type="button" id="discard">لغو پیش‌نویس (Discard)</button></footer>
 </div>
 <p id="message" role="status" aria-live="polite"></p>
+<noscript><p class="notice">این پنل برای کار به JavaScript نیاز دارد؛ بدون آن هیچ تنظیمی تغییر نمی‌کند.</p></noscript>
 </main><script src="/panel-i18n.js"></script><script src="/panel.js"></script></body></html>

@@ -43,3 +43,11 @@
 - پنل: Transaction UX کامل (draft/validate/preview/confirm/apply/verify/rollback/LKG)، UNKNOWN/UNAVAILABLE صادقانه، RTL/aria.
 - تست: `node --test product/gateway/*.test.cjs product/gateway/core/*.test.cjs` → 132 pass / 0 fail. Browser E2E اجرا نشد (PARTIAL). مهمان QEMU در این درخت نیست؛ lab-start --check صادقانه exit 2 می‌دهد.
 - LAB_ONLY؛ merge فقط با تأیید انسانی.
+
+## HN-N3B stretch (2026-12-26)
+- ماژول `product/gateway/product.cjs`: جست‌وجوی سراسری روی کانفیگ فعالِ راز-حذف‌شده (تاخوردگی فارسی/عربی، سقف نتیجه، فیلد راز هرگز)، ۹ قالب QoS/DNS/فایروال/سیاست دستگاه با اعتبارسنجی واقعی ماژول‌های موجود (فقط پیش‌نمایش، `applied:false`)، رجیستری قابلیت صادقانه (سخت‌افزار UNKNOWN)، ویزارد راه‌اندازی (پاسخ ← پیش‌نویس معتبر، هرگز apply نمی‌کند)، راهنمای آفلاین/بازیابی، pagination با سقف pageSize=200.
+- API: `GET /api/search|templates|capabilities/registry|wizard|help` (viewer+)، `POST /api/templates/preview|wizard/validate` (operator+)، pagination روی `/api/devices` و `/api/monitoring/events`، مسیریابی query-string.
+- پنل: تب «راه‌اندازی و قالب‌ها» (جست‌وجو، ویزارد، قالب‌ها، رجیستری) و تب «راهنما و بازیابی» آفلاین؛ دسترسی‌پذیری: skip-link، noscript، `prefers-reduced-motion`، برچسب/فوکوس نتایج، موبایل.
+- Smoke آفلاین: `node product/gateway/smoke.cjs` (۱۴ بررسی HTTP روی 127.0.0.1 با مهمان جعلی، بدون مودم/QEMU).
+- تست: `node --test product/gateway/*.test.cjs product/gateway/core/*.test.cjs` → 140 pass / 0 fail. Browser E2E اجرا نشد (PARTIAL).
+- LAB_ONLY؛ Draft PR #120؛ merge فقط با تأیید انسانی.

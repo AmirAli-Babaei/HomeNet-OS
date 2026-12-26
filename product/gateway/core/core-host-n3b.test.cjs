@@ -35,3 +35,28 @@ test('validate endpoints operator-only, never apply',async()=>withServer(async c
   const wifi=await call('POST','/api/validate/wifi','operator',{config:{ssid:'Home',operational:true}});
   assert.equal(wifi.status,422);
 }));
+
+test('HN-N3B stretch: search/templates/wizard/registry/help/pagination',async()=>withServer(async call=>{
+  const reg=await call('GET','/api/capabilities/registry?pageSize=5','viewer');
+  assert.equal(reg.status,200);assert.equal(reg.json.capabilities.length,5);
+  assert.equal(reg.json.hardware.d5h,'UNKNOWN');assert.ok(reg.json.total>=20);
+  const tpl=await call('GET','/api/templates?kind=qos','viewer');
+  assert.equal(tpl.json.total,2);
+  const prev=await call('POST','/api/templates/preview','operator',{id:'dns-family-safe'});
+  assert.equal(prev.status,200);assert.equal(prev.json.applied,false);assert.equal(prev.json.ok,true);
+  assert.equal((await call('POST','/api/templates/preview','viewer',{id:'dns-plain'})).status,403);
+  assert.equal((await call('POST','/api/templates/preview','operator',{id:'nope'})).status,404);
+  const wiz=await call('GET','/api/wizard','viewer');assert.equal(wiz.json.steps.length,5);
+  const wv=await call('POST','/api/wizard/validate','operator',{answers:{wanMode:'weighted'}});
+  assert.equal(wv.json.ok,true);assert.equal(wv.json.applied,false);
+  const wb=await call('POST','/api/wizard/validate','operator',{answers:{wanMode:'magic'}});
+  assert.equal(wb.status,422);
+  const help=await call('GET','/api/help','viewer');
+  assert.ok(help.json.items.some(t=>t.id==='offline-recovery'));
+  const dev=await call('GET','/api/devices?page=1&pageSize=10','viewer');
+  assert.equal(dev.json.pagination.pageSize,10);
+  const ev=await call('GET','/api/monitoring/events?pageSize=2','viewer');
+  assert.equal(ev.json.pagination.pageSize,2);
+  const short=await call('GET','/api/search?q=x','viewer');
+  assert.equal(short.status,400);assert.equal(short.json.error,'QUERY_TOO_SHORT');
+}));

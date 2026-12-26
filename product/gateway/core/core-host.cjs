@@ -16,6 +16,7 @@ const {validateDnsConfig,leakStatus}=require('../dns-policy.cjs');
 const {validateWifiConfig,defaultCellularStatus}=require('../wifi-cellular.cjs');
 const {createEventRing,healthSummary}=require('../monitoring.cjs');
 const rbac=require('../rbac.cjs');
+const product=require('../product.cjs');
 const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
@@ -52,6 +53,13 @@ const routes={
   'POST /api/validate/firewall':['validate-firewall','operator',['rules','ctx']],
   'POST /api/validate/dns':['validate-dns','operator',['config','ctx']],
   'POST /api/validate/wifi':['validate-wifi','operator',['config']],
+  'GET /api/search':['search','viewer',[]],
+  'GET /api/templates':['templates','viewer',[]],
+  'POST /api/templates/preview':['template-preview','operator',['id']],
+  'GET /api/capabilities/registry':['capability-registry','viewer',[]],
+  'GET /api/wizard':['wizard','viewer',[]],
+  'POST /api/wizard/validate':['wizard-validate','operator',['answers']],
+  'GET /api/help':['help','viewer',[]],
 };
 const same=(a,b)=>{const h=x=>crypto.createHash('sha256').update(x).digest();return crypto.timingSafeEqual(h(a),h(b));};
 function role(header,tokens){
@@ -74,8 +82,9 @@ function serve(request,tokens){
     try{
       // Host and Origin checks stop DNS rebinding and other local pages.
       const host=req.headers.host??'';if(!/^127\.0\.0\.1:\d+$/.test(host)||(req.headers.origin&&req.headers.origin!==`http://${host}`))return reply(403,{error:'ORIGIN'});
-      if(req.method==='GET'&&Object.hasOwn(assets,req.url)){const [file,type]=assets[req.url];return res.writeHead(200,{...headers,'Content-Type':type}).end(fs.readFileSync(path.join(__dirname,file)));}
-      const key=`${req.method} ${req.url}`;if(!Object.hasOwn(routes,key))return reply(404,{error:'UNKNOWN_OPERATION'});
+      const url=new URL(req.url,'http://127.0.0.1');const query=Object.fromEntries(url.searchParams);
+      if(req.method==='GET'&&Object.hasOwn(assets,url.pathname)){const [file,type]=assets[url.pathname];return res.writeHead(200,{...headers,'Content-Type':type}).end(fs.readFileSync(path.join(__dirname,file)));}
+      const key=`${req.method} ${url.pathname}`;if(!Object.hasOwn(routes,key))return reply(404,{error:'UNKNOWN_OPERATION'});
       const now=Date.now();while(failures.length&&failures[0]<now-60000)failures.shift();
       if(failures.length>=20)return reply(429,{error:'TOO_MANY_ATTEMPTS'});
       const who=role(req.headers.authorization,tokens);if(!who){failures.push(now);return reply(401,{error:'AUTH_REQUIRED'});}failures.length=0;
@@ -127,7 +136,10 @@ function serve(request,tokens){
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='devices'){
-        try{const a=await activeConfig();return reply(200,{revision:a.revision,...devicePolicySummary(a.config),role:who});}
+        try{const a=await activeConfig();const summary=devicePolicySummary(a.config);
+          const page=product.paginate(summary.devices??[],query);
+          return reply(200,{revision:a.revision,...summary,devices:page.items,
+            pagination:{total:page.total,page:page.page,pageSize:page.pageSize,totalPages:page.totalPages,hasNext:page.hasNext,hasPrev:page.hasPrev},role:who});}
         catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
       }
       if(op==='backup-compatibility'){
@@ -220,8 +232,29 @@ function serve(request,tokens){
       }
       if(op==='bonding')return reply(200,{...validateBondingStatus(null).value,role:who});
       if(op==='vpn-overview')return reply(200,{status:'UNAVAILABLE',reason:'AGY_ADAPTER_NOT_WIRED',profiles:'UNAVAILABLE',health:'UNKNOWN',selection:'UNKNOWN',role:who});
-      if(op==='monitoring-events')return reply(200,{events:events.list({limit:100}),health:healthSummary({ring:events}),role:who});
+      if(op==='monitoring-events'){const page=product.paginate(events.list({limit:500}),query);return reply(200,{events:page.items,pagination:{total:page.total,page:page.page,pageSize:page.pageSize,totalPages:page.totalPages,hasNext:page.hasNext,hasPrev:page.hasPrev},health:healthSummary({ring:events}),role:who});}
       if(op==='capabilities')return reply(200,{role:who,permissions:rbac.listPermissions(who),hardware:{d5h:'UNKNOWN',x28:'UNKNOWN'},labOnly:true});
+      if(op==='search'){
+        try{const a=await activeConfig();const found=product.searchConfig(a.config,query.q??'');
+          if(!found.ok)return reply(400,{error:found.error,role:who});
+          const page=product.paginate(found.results,query);
+          return reply(200,{query:found.query,results:page.items,total:found.total,truncated:found.truncated,
+            secretsExcluded:true,pagination:{page:page.page,pageSize:page.pageSize,totalPages:page.totalPages,hasNext:page.hasNext,hasPrev:page.hasPrev},role:who});}
+        catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+      }
+      if(op==='templates')return reply(200,{...product.listTemplates(query),role:who});
+      if(op==='template-preview'){
+        if(typeof input.id!=='string')return reply(400,{error:'TEMPLATE_ID_REQUIRED'});
+        const prev=product.previewTemplate(input.id);
+        return reply(prev.error?404:prev.ok?200:422,{...prev,role:who});
+      }
+      if(op==='capability-registry')return reply(200,{...product.capabilityRegistry(query),role:who});
+      if(op==='wizard')return reply(200,{steps:product.WIZARD_STEPS,applied:false,role:who});
+      if(op==='wizard-validate'){
+        const v=product.validateWizard(input.answers);
+        return reply(v.ok?200:422,{...v,role:who});
+      }
+      if(op==='help')return reply(200,{...product.helpTopics(query),offline:true,role:who});
       if(op.startsWith('validate-')){
         const cfg=input.config;
         let result;

@@ -100,7 +100,7 @@
     input('سهمیهٔ روزانه (GB)',r,'dailyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)}),input('سهمیهٔ ماهانه (GB)',r,'monthlyBytes',{type:'number',min:0,step:'any',show:v=>v/1e9,parse:v=>Math.round(Number(v)*1e9)})];
   // Backup: the server builds the bundle from the ACTIVE config; the browser
   // sends no entries. Restore needs a successful preview plus confirm().
-  let backup=null;
+  let backup=null;let productState={searchQ:'',search:null,templates:null,templatePreview:null,wizard:null,capabilities:null,help:null};
   // Multi-tab sync: other tabs announce revision changes; a clean draft
   // follows the server, a dirty draft is kept and flagged stale (never
   // silently overwritten).
@@ -218,6 +218,66 @@
       h('div',{class:'card'},h('h2',{},'پشتیبان'),admin()?[h('p',{class:'dim'},'پشتیبان روی سرور از تنظیمات فعال ساخته می‌شود. انتخاب فایل فقط پیش‌نمایش نشان می‌دهد و چیزی را تغییر نمی‌دهد؛ بازگردانی بعد از پیش‌نمایش و با تأیید شما انجام می‌شود.'),h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:exportBackup},'دریافت پشتیبان امن (SHA-256)'),h('label',{for:'backup-file'},'انتخاب فایل پشتیبان برای پیش‌نمایش',h('input',{id:'backup-file',type:'file',accept:'.json,application/json',disabled:busy,onchange:previewBackupFile}))),backupPreview()]:empty('پشتیبان‌گیری، پیش‌نمایش و بازگردانی فقط برای مدیر است.')),
       admin()?h('div',{class:'card'},h('h2',{},'تشخیص و پشتیبانی'),h('p',{class:'dim'},'بستهٔ تشخیصی شامل نسخه، تاریخچه، خلاصهٔ دستگاه‌ها و لاگ حسابرسی است؛ رازها (گذرواژه، کلید، لینک اشتراک) حذف شده‌اند.'),h('button',{type:'button',disabled:busy,onclick:exportDiagnostics},'دریافت بستهٔ تشخیصی (بدون راز)')):null,
       h('div',{class:'card'},choose('منطقهٔ زمانی سهمیه و ساعت مجاز',draft.time.utcOffsetMinutes,[...new Map([[210,'تهران (+3:30)'],[0,'UTC'],[draft.time.utcOffsetMinutes,null]].map(([v,t])=>[v,t])).keys()].map(v=>[v,v===210?'تهران (+3:30)':v===0?'UTC':v+' دقیقه']),v=>{draft.time.utcOffsetMinutes=v;}))]],
+
+    setup:['راه‌اندازی و قالب‌ها',()=>{
+      const ps=productState;
+      const load=async()=>{try{
+        ps.templates=await api('templates?pageSize=50');
+        ps.capabilities=await api('capabilities/registry?pageSize=50');
+        draw();}catch(e){sayError(errors[e.message]??'بارگذاری نشد ('+e.message+')');}};
+      if(!ps.templates&&!busy){busy=true;load().finally(()=>{busy=false;});}
+      const searchCard=h('div',{class:'card'},h('h2',{},'جست‌وجوی سراسری تنظیمات'),
+        h('form',{role:'search','aria-label':'جست‌وجو در تنظیمات فعال',onsubmit:async e=>{e.preventDefault();
+          const q=ps.searchQ.trim();if(q.length<2){say('دست‌کم دو حرف بنویسید.');return;}
+          await act(async()=>{ps.search=await api('search?q='+encodeURIComponent(q)+'&pageSize=50');return null;});draw();
+          $('search-results-title')?.focus();}},
+          h('label',{for:'global-search'},'جست‌وجو در تنظیمات فعال (رازها نشان داده نمی‌شوند)',
+            h('input',{id:'global-search',type:'search',value:ps.searchQ,autocomplete:'off',
+              oninput:e=>{ps.searchQ=e.target.value;}})),
+          h('button',{type:'submit',class:'primary',disabled:busy},'جست‌وجو')),
+        ps.search?[h('h3',{id:'search-results-title',tabindex:'-1'},`نتایج (${ps.search.total})`),
+          ps.search.results.length?h('ul',{class:'diff','aria-live':'polite'},ps.search.results.map(r=>h('li',{},codeText(r.path),': ',h('bdi',{},bval(r.value))))):empty('موردی پیدا نشد.'),
+          ps.search.truncated?h('p',{class:'dim'},'نتایج بیشتر از سقف نمایش است؛ جست‌وجو را دقیق‌تر کنید.'):null]:null);
+      const wiz=h('div',{class:'card'},h('h2',{},'ویزارد راه‌اندازی'),
+        h('p',{class:'dim'},'ویزارد فقط پیش‌نویس می‌سازد و چیزی اعمال نمی‌کند؛ اعمال از مسیر تراکنش با پیش‌نمایش و تأیید شماست.'),
+        h('div',{class:'row'},h('button',{type:'button',disabled:busy,onclick:async()=>{
+          await act(async()=>{ps.wizard=await api('wizard/validate',{answers:{wanMode:draft.wan?.mode??'failover',
+            enabledWans:draft.wan?.enabled??[true,false,false],dnsServers:draft.dns?.upstreams??['1.1.1.1'],
+            unknownDevices:draft.unknownDevices??'block',utcOffsetMinutes:draft.time?.utcOffsetMinutes??210}});return null;});
+          draw();}},'ساخت پیش‌نویس از تنظیمات فعلی')),
+        ps.wizard?[h('p',{class:ps.wizard.ok?'ok':'bad','aria-live':'polite'},
+            ps.wizard.ok?'پیش‌نویس ویزارد معتبر است و اعمال نشده است.':'پیش‌نویس معتبر نیست: '+ps.wizard.errors.map(e=>e.field).join('، ')),
+          ps.wizard.fragment?h('pre',{dir:'ltr','aria-label':'پیش‌نویس ویزارد'},JSON.stringify(ps.wizard.fragment,null,2)):null]:null);
+      const tpl=h('div',{class:'card'},h('h2',{},'قالب‌های تنظیمات'),
+        !ps.templates?empty('در حال بارگذاری قالب‌ها…'):
+        table(['قالب','توضیح',''],ps.templates.items.map(t=>[t.titleFa,t.descriptionFa,
+          h('button',{type:'button','aria-label':'پیش‌نمایش قالب '+t.titleFa,disabled:busy,onclick:async()=>{
+            await act(async()=>{ps.templatePreview=await api('templates/preview',{id:t.id});return null;});draw();
+            $('template-preview-title')?.focus();}},'پیش‌نمایش')])),
+        ps.templatePreview?[h('h3',{id:'template-preview-title',tabindex:'-1'},'پیش‌نمایش: '+ps.templatePreview.titleFa),
+          h('p',{class:ps.templatePreview.ok?'ok':'bad','aria-live':'polite'},
+            ps.templatePreview.ok?'قالب معتبر است؛ چیزی اعمال نشده است.':'قالب معتبر نیست.'),
+          h('pre',{dir:'ltr','aria-label':'محتوای قالب'},JSON.stringify(ps.templatePreview.fragment,null,2))]:null);
+      const caps=h('div',{class:'card'},h('h2',{},'رجیستری قابلیت‌ها'),
+        !ps.capabilities?empty('در حال بارگذاری…'):
+        [h('p',{class:'dim'},ps.capabilities.noteFa),
+         table(['قابلیت','وضعیت'],ps.capabilities.capabilities.map(c=>[c.titleFa,
+           h('span',{class:c.status==='IMPLEMENTED'?'ok':c.status==='UNKNOWN'?'unknown':'dim'},
+             c.status==='UNKNOWN'?'نامشخص (UNKNOWN)':c.status)]))]);
+      return [searchCard,wiz,tpl,caps];
+    }],
+    help:['راهنما و بازیابی',()=>{
+      const ps=productState;
+      if(!ps.help&&!busy){busy=true;api('help?pageSize=50').then(r=>{ps.help=r;draw();})
+        .catch(()=>{ps.help={items:[
+          {titleFa:'بازیابی آفلاین',bodyFa:'سرویس آزمایشگاهی را دوباره اجرا کنید، وارد شوید، از «تاریخچه و پشتیبان» نسخه مطمئن (LKG) را برگردانید یا فایل پشتیبان را اول پیش‌نمایش کنید.'},
+          {titleFa:'محیط آزمایشگاهی',bodyFa:'این پنل به مودم واقعی وصل نیست (LAB_ONLY).'}]};draw();})
+        .finally(()=>{busy=false;});}
+      return [h('div',{class:'card'},h('h2',{},'راهنما و بازیابی آفلاین'),
+        h('p',{class:'dim'},'این راهنما داخل خود پنل است و بدون اینترنت کار می‌کند.'),
+        !ps.help?empty('در حال بارگذاری…'):ps.help.items.map(t=>h('section',{'aria-label':t.titleFa},
+          h('h3',{},t.titleFa),h('p',{},t.bodyFa))))];
+    }],
   };
   function draw(){
     $('tabs').replaceChildren(...Object.entries(views).map(([id,[t]])=>h('button',{type:'button',role:'tab',id:'tab-'+id,'aria-controls':'view','aria-selected':String(id===tab),tabindex:id===tab?'0':'-1',onclick:()=>{tab=id;draw();},onkeydown:e=>{const ids=Object.keys(views);let i=ids.indexOf(id);if(e.key==='ArrowLeft')i=(i+1)%ids.length;else if(e.key==='ArrowRight')i=(i-1+ids.length)%ids.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=ids.length-1;else return;e.preventDefault();tab=ids[i];draw();$('tab-'+tab)?.focus();}},t)));
