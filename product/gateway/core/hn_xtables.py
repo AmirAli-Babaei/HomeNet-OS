@@ -13,7 +13,7 @@ import re
 import hn_render
 from hn_config import in_hours, need
 from hn_platform import LAB
-from hn_render import VPN, dns_tunnel, forward_allowed, ordered_rules, remaining, restricted
+from hn_render import VPN, dns_tunnel, forward_allowed, ordered_rules, reachable, remaining, restricted
 from hn_vpn import DNS_OUT, TPROXY
 
 HOOKS = {'mangle': (('PREROUTING', 'HN_PRE'), ('POSTROUTING', 'HN_POST')),
@@ -63,7 +63,7 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     seen: current byte count of each quota set, read before usage was."""
     c, v4 = config, fam == 4
     zones, wans = platform.zones, platform.wans
-    wg = [t for t in up if profiles[t]['type'] == 'wireguard']
+    wg, healthy = [t for t in up if profiles[t]['type'] == 'wireguard'], alive
     xr = [t for t in up if profiles[t]['type'] == 'vless']
     ip = {d['id']: d['ipv4'] if v4 else d['ipv6'] for d in c['devices']}
     M = {}
@@ -78,10 +78,14 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
     rows = []
     for z in zones:
         if v4:
-            rows += [f'-i {z.dev} -s 0.0.0.0/32 -p udp --dport 67 -j RETURN', f'-i {z.dev} ! -s {z.net4} -j DROP']
+            rows += [f'-i {z.dev} -s 0.0.0.0/32 -d 255.255.255.255/32 -p udp --sport 68 --dport 67 -j RETURN', f'-i {z.dev} ! -s {z.net4} -j DROP']
         else:
             M[f'HN_SRC_{z.name}'] = [f'-s {s} -j RETURN' for s in (*z.nets6, 'fe80::/10', '::/128')] + ['-j DROP']
             rows.append(f'-i {z.dev} -j HN_SRC_{z.name}')
+    if not v4:
+        # Link-local and unspecified sources are for ND and DHCPv6, never for DNS (AUDIT F4): such
+        # a source hides which device asks, so it could be the VPN-only one.
+        rows += [r for a in ('fe80::/10', '::/128') for r in dns(f'-s {a} ', 'DROP')]
     if c['unknownDevices'] == 'block' or not v4 and restricted(c):
         M['HN_KNOWN'] = [f'-s {a} -j RETURN' for a in [x for x in ip.values() if x] + ([] if v4 else ['fe80::/10', '::/128'])] + ['-j DROP']
         rows.append('-j HN_KNOWN')
@@ -95,9 +99,6 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
         # Global VPN kill switch for unregistered clients; registered/exempt return.
         M['HN_DNS_DOWN'] = [f'-s {a} -j RETURN' for a in ip.values() if a] + dns('', 'DROP')
         rows.append('-j HN_DNS_DOWN')
-    if not v4 and restricted(c) and not dns_tunnel(c, None, up):
-        # A link-local source hides which device asks, so it could be the VPN-only one.
-        rows += dns('-s fe80::/10 ', 'DROP')
     for b in c['firewall']['blocks']:
         m, dest = match(b['device']), b['destination']
         if m is not None and not (dest and (':' in dest) == v4):
@@ -106,6 +107,7 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
 
     # 2. Route selection, pinned to the connection. "-g HN_M<mark>" sets the mark and
     # returns to HN_LAN.
+    alive = reachable(alive, platform, fam)
     rows = ['-m connmark ! --mark 0 -j RETURN']
     for r in ordered_rules(c):
         m = match(r['device'])
@@ -173,10 +175,9 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
 
     # 4. DNS steering and port forwards.
     rows = []
-    if v4:
-        for f in c['firewall']['forwards']:
-            if forward_allowed(c, f, alive, up):
-                rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
+    forwards = [f for f in c['firewall']['forwards'] if v4 and forward_allowed(c, f, healthy, up)]
+    for f in forwards:
+        rows.append(f'-i {wans[f["wan"] - 1].dev} -p {f["protocol"]} --dport {f["port"]} -j DNAT --to-destination {ip[f["device"]]}:{f["toPort"]}')
     gt = dns_tunnel(c, None, up)
     for z in zones:
         for d in c['devices']:
@@ -200,17 +201,19 @@ def tables(fam, config, alive, up, profiles, usage, hour, seen, platform=LAB):
         for z in zones:
             rows += [f'-i {z.dev} -o {dev} -m connmark --mark {mark} -j ACCEPT',
                      f'-i {dev} -o {z.dev} -m conntrack --ctstate RELATED,ESTABLISHED -m connmark --mark {mark} -j ACCEPT']
-    rows += [f'-i {w.dev} -o {z.dev} -m conntrack --ctstate DNAT -j ACCEPT' for w in wans for z in zones]
+    # Only what a forward of this policy names: other programs may translate addresses as well.
+    rows += [f'-i {wans[f["wan"] - 1].dev} -d {ip[f["device"]]} -p {f["protocol"]} --dport {f["toPort"]} -m conntrack --ctstate DNAT -j ACCEPT' for f in forwards]
     F = {'HN_FWD': rows + ['-j DROP']}
     rows = ['-i lo -j ACCEPT', '-m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT', '-m conntrack --ctstate INVALID -j DROP']
     for z in zones:
         rows += [f'-i {z.dev} -m mark --mark {VPN + t} -j ACCEPT' for t in xr]
-        rows += [f'-i {z.dev} -p {p} --dport 53 -j ACCEPT' for p in ('udp', 'tcp')]
+        rows += [f'-i {z.dev} -s {net} -p {p} --dport 53 -j ACCEPT' for net in ([z.net4] if v4 else z.nets6) for p in ('udp', 'tcp')]
         rows += [f'-i {z.dev} -m conntrack --ctstate DNAT -p {p} --dport {DNS_OUT + 1}:{DNS_OUT + 8} -j ACCEPT' for p in ('udp', 'tcp')]
         rows.append(f'-i {z.dev} -p {"icmp --icmp-type" if v4 else "ipv6-icmp --icmpv6-type"} echo-request -m limit --limit 20/second -j ACCEPT')
     rows += own_services(platform)
     if not v4:
-        rows += [f'-p ipv6-icmp --icmpv6-type {t} -j ACCEPT' for t in (133, 134, 135, 136)]
+        # Solicitations and advertisements of neighbours; routers are asked from a LAN and answer from a WAN.
+        rows += [f'-i {x.dev} -p ipv6-icmp --icmpv6-type {t} -j ACCEPT' for xs, first in ((zones, 133), (wans, 134)) for x in xs for t in (first, 135, 136)]
     F['HN_IN'] = rows + ['-j DROP']
     return {'mangle': M, 'nat': N, 'filter': F}
 

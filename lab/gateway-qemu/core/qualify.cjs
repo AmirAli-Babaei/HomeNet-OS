@@ -3,10 +3,10 @@
 // Without names, independent groups run at the same time in separate throwaway VMs.
 const fs=require('node:fs'),path=require('node:path'),{boot}=require('./vm.cjs');
 const groups=[
-  ['routing_and_failover','established_connection_leaves_dead_wan','weighted_and_latency','transaction_rollback','firewall_and_zones','dns',
+  ['routing_and_failover','established_connection_leaves_dead_wan','uplink_without_ipv6_does_not_keep_it_from_others','weighted_and_latency','transaction_rollback','firewall_and_zones','dns',
    'port_forwards_follow_device_policy','path_needs_a_resolver_that_answers','link_local_source_stays_on_the_lan','tunnel_ports_are_closed_to_every_zone'],
   ['qos_device_group_both_directions','quota_accounting_schedule','vpn_xray','bonding_mptcp'],
-  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery','internal_dns_ports_are_private','tunnel_that_cannot_start_leaves_other_connections'],
+  ['vpn_xray_survives_wan_loss','vpn_wireguard','policy_change_cuts_established_flow','restart_recovery','internal_dns_ports_are_private','failure_at_every_step_rolls_back','tunnel_that_cannot_start_leaves_other_connections'],
 ];
 async function run(names){
   const tests=[];let result=null,clean=false;

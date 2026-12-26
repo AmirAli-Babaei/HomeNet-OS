@@ -56,6 +56,12 @@ def forward_allowed(config, forward, alive, up):
             and forward['wan'] in alive and dns_tunnel(config, device['id'], up) is False)
 
 
+def reachable(alive, platform, fam):
+    """Health is measured over IPv4. An uplink without an address in a family cannot carry it,
+    and must not keep it from another uplink that can."""
+    return [i for i in alive if (platform.wans[i - 1].addr4 if fam == 4 else platform.wans[i - 1].addr6)]
+
+
 def remaining(row, used_day, used_month):
     out = {}
     if row['dailyBytes']:
@@ -137,28 +143,35 @@ def nft(config, alive, up, profiles, usage, hour, platform=LAB):
              'ip6 saddr fe80::/10 counter drop comment "link_local_egress"',
              'ip6 saddr :: counter drop comment "link_local_egress"',
              'ct mark != 0 goto steer']
+    paths4, paths6 = (reachable(alive, platform, fam) for fam in (4, 6))
+    families = [('', alive)] if paths4 == paths6 == list(alive) else [('meta nfproto ipv4 ', paths4), ('meta nfproto ipv6 ', paths6)]
     for r in ordered_rules(c):
-        for m in matches(devices[r['device']], 'saddr') if r['device'] else ['']:
-            head = f'{m} {svc(r)}'.strip()
+        if r['device']:
+            heads = [(m, paths6 if m.startswith('ip6') else paths4) for m in matches(devices[r['device']], 'saddr')]
+        else:
+            heads = families
+        for m, usable in heads:
+            head = f'{m.strip()} {svc(r)}'.strip()
             if r['action'] == 'vpn':
                 t = next((t for t in r['tunnels'] if t in up), None)
                 rows.append(f'{head} ct mark set {VPN + t} goto steer' if t else f'{head} counter drop comment "kill_switch"')
-            elif r['wan'] in alive:
+            elif r['wan'] in usable:
                 rows.append(f'{head} ct mark set {r["wan"]} goto steer')
             elif r['action'] == 'forced':
                 rows.append(f'{head} counter drop comment "forced_wan_down"')
-    pool = alive if c['wan']['mode'] != 'strict' else [i for i in alive if i == c['wan']['order'][0]]
-    if not pool:
-        rows.append('counter drop comment "no_wan"')
-    elif c['wan']['mode'] == 'weighted' and len(pool) > 1:
-        parts, at = [], 0
-        for i in pool:
-            w = c['wan']['weights'][i - 1]
-            parts.append(f'{at}-{at + w - 1} : {i}' if w > 1 else f'{at} : {i}')
-            at += w
-        rows.append(f'ct mark set numgen random mod {at} map {braces(parts)} goto steer')
-    else:
-        rows.append(f'ct mark set {pool[0]} goto steer')
+    for family, usable in families:
+        pool = usable if c['wan']['mode'] != 'strict' else [i for i in usable if i == c['wan']['order'][0]]
+        if not pool:
+            rows.append(f'{family}counter drop comment "no_wan"')
+        elif c['wan']['mode'] == 'weighted' and len(pool) > 1:
+            parts, at = [], 0
+            for i in pool:
+                w = c['wan']['weights'][i - 1]
+                parts.append(f'{at}-{at + w - 1} : {i}' if w > 1 else f'{at} : {i}')
+                at += w
+            rows.append(f'{family}ct mark set numgen random mod {at} map {braces(parts)} goto steer')
+        else:
+            rows.append(f'{family}ct mark set {pool[0]} goto steer')
     steer = ['meta mark set ct mark']
     for t in xr:
         steer += [f'ct mark {VPN + t} meta nfproto ipv4 meta l4proto {{ tcp, udp }} tproxy ip to 127.0.0.1:{TPROXY + t} accept',
