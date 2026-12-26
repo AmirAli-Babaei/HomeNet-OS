@@ -33,8 +33,9 @@ class CakeAutorate:
         # without this the rate would saw up and down around the capacity of the line.
         self.hold_rounds, self.held, self.knee = hold_rounds, 0, None
 
-    def step(self, *, rtt_ms, load_kbit):
-        """Process one sample and return the new shaping decision."""
+    def step(self, *, rtt_ms, load_kbit, lost=False):
+        """Process one sample and return the new shaping decision. lost: no answer came, so rtt_ms is only a
+        guess; it may shrink the rate but says nothing about the normal delay of the line."""
         if self.offload_active:
             return {
                 'rateKbit': self.rate_kbit,
@@ -58,9 +59,9 @@ class CakeAutorate:
             }
 
         rtt = float(rtt_ms)
-        if self.baseline_rtt_ms is None:
+        if self.baseline_rtt_ms is None and not lost:
             self.baseline_rtt_ms = rtt
-        delta = rtt - self.baseline_rtt_ms
+        delta = rtt - (self.baseline_rtt_ms or 0.0)
         high_load = load_kbit >= self.rate_kbit * self.high_load_ratio
 
         # Delay is judged against the least rate, not the present one: when a mobile link drops to a
@@ -71,7 +72,8 @@ class CakeAutorate:
             self.knee, self.held = self.rate_kbit, self.hold_rounds
             self.rate_kbit = next_rate
             # Move baseline slightly up on sustained congestion so it never locks low forever.
-            self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
+            if not lost:
+                self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
         elif high_load and delta <= self.delay_threshold_ms * 0.5:
             next_rate = min(self.max_kbit, int(max(self.rate_kbit + 64, self.rate_kbit * self.up_factor)))
             if self.held:
@@ -91,6 +93,6 @@ class CakeAutorate:
         return {
             'rateKbit': self.rate_kbit,
             'action': action,
-            'baselineRttMs': round(self.baseline_rtt_ms, 2),
+            'baselineRttMs': None if self.baseline_rtt_ms is None else round(self.baseline_rtt_ms, 2),
             'deltaRttMs': round(delta, 2),
         }

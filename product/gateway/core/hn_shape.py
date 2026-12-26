@@ -66,5 +66,5 @@ class Rates:
         for k, a in self.auto.items():
             busy = load[k] >= a.min_kbit * a.high_load_ratio
             if rtt_ms is not None or busy:
-                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k])
+                a.step(rtt_ms=1000.0 if rtt_ms is None else rtt_ms, load_kbit=load[k], lost=rtt_ms is None)
         return [k for k, v in self.now().items() if v != old[k]]

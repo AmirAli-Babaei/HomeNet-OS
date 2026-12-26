@@ -3,6 +3,7 @@ import copy
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import hn_config as cfg
@@ -84,6 +85,19 @@ class Settling(unittest.TestCase):
         self.assertEqual(s.now(), before)
         self.assertEqual(s.step(None, {'downKbit': before['downKbit'], 'upKbit': 0}), ['downKbit'], 'busy and silent: the queue is full')
 
+    def test_lost_answers_do_not_move_the_normal_delay(self):
+        s = hn_shape.Rates({**ROW, 'downMinKbit': 2000})
+        a = s.auto['downKbit']
+        s.step(None, {'downKbit': 20000, 'upKbit': 0})
+        self.assertIsNone(a.baseline_rtt_ms, 'the first sample was lost')
+        s.step(30, {'downKbit': 100, 'upKbit': 0})
+        for _ in range(30):
+            s.step(None, {'downKbit': 20000, 'upKbit': 0})
+        self.assertEqual(a.baseline_rtt_ms, 30)
+        self.assertEqual(a.rate_kbit, 2000)
+        s.step(130, {'downKbit': 2000, 'upKbit': 0})
+        self.assertEqual(a.rate_kbit, 2000, 'a long queue is still a long queue')
+
     def test_fixed_rate_never_moves(self):
         s = hn_shape.Rates(ROW)
         self.assertEqual(s.step(900, {'downKbit': 20000, 'upKbit': 5000}), [])
@@ -110,6 +124,15 @@ class Core(Controller):
         self.assertNotIn('hnifbw1', self.k.links)
         self.shape(None, None, None)
         self.assertEqual((self.core.shapers, [x for x in self.k.links if 'hnifbw' in x]), ({}, []))
+
+    def test_device_made_anew_gets_its_queue_again(self):
+        self.shape(None, ROW, None)
+        real = self.k.__class__.__call__
+        for there in (True, False):
+            shown = lambda k, *argv, **kw: mock.Mock(returncode=0, stdout='qdisc cake 4e1: root hnifbw2' if there else 'qdisc noqueue 0: root') if argv[:3] in (('tc', 'qdisc', 'show'), ('tc', 'filter', 'show')) else real(k, *argv, **kw)
+            with mock.patch.object(self.k.__class__, '__call__', shown):
+                self.core.check_queues()
+            self.assertEqual(self.core.reshape, set() if there else {2})
 
     def test_uplink_that_returns_gets_its_queue_again(self):
         self.shape(None, ROW, None)

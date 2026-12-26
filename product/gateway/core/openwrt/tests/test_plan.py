@@ -25,7 +25,7 @@ READY = {'recovery_gates': [{'id': 'GATE-01', 'status': 'SATISFIED'}]}
 def report(memory='total=900000 available=500000', storage='90000', arch='aarch64', kernel='4.19.205', **kw):
     kw.setdefault('off', test_compat.VENDOR)
     text = test_compat.report(kernel, **kw).replace('aarch64', arch)
-    return f'{text}\nmemory_kb {memory}\noverlay_free_kb {storage}\ndnsmasq yes\npython3 yes\nubus yes\n'
+    return f'{text}\nmemory_kb {memory}\noverlay_free_kb {storage}\ndnsmasq yes\npython3 yes\nubus yes\nip_uidrange yes\nflow_offloading off\n'
 
 
 class Plan(unittest.TestCase):
@@ -55,6 +55,9 @@ class Plan(unittest.TestCase):
         self.only('kernel_features', text=report(off=(*test_compat.VENDOR, 'IFB')))
         self.only('kernel_features', text=report().replace('hw_nat not_loaded', 'hw_nat loaded'))
         self.only('programs', text=report().replace('python3 yes', 'python3 no'))
+        for name, good, bads in (('ip_uidrange', 'yes', ('no', '')), ('flow_offloading', 'off', ('on', 'unknown', ''))):
+            for bad in bads:
+                self.only(name, text=report().replace(f'{name} {good}', f'{name} {bad}' if bad else ''))
         self.only('memory', text=report(memory='total=200000 available=20000'))
         self.only('memory', text=report(memory='total= available='))
         self.only('storage', text=report(storage='100'))

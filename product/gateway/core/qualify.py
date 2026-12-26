@@ -1011,7 +1011,7 @@ def kernel_state(c):
     for fam in ('-4', '-6'):
         rows += cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()
         rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
-    for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu'):
+    for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu', 'hnw1', 'hnw2', 'hnw3'):
         rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()]
         rows += [f'{dev} {side} {re.sub("(fh|handle) [0-9a-fx:]+|index [0-9]+", "", x)}' for side in ('ingress', 'egress', 'root') for x in cmd('tc', 'filter', 'show', 'dev', dev, side, ns=GW, check=False).stdout.splitlines()]
     rows += [x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines()]
@@ -1035,7 +1035,8 @@ def _(b):
     vpn = lambda *ids: {'tunnels': [{'id': i, 'enabled': True, 'bond': False} for i in ids]}
     old = dict(devices=[device(1, 10, downKbit=20000), device(2, 11)], vpn=vpn(1), rules=[rule(1, 'vpn', tunnels=[1])])
     new = b.set(devices=[device(1, 10, downKbit=30000, upKbit=9000, group=1), device(2, 11, dailyBytes=10 ** 9)], groups=[group(1, downKbit=40000)], vpn=vpn(1, 2),
-                rules=[rule(1, 'vpn', tunnels=[1, 2]), rule(2, 'preferred', 2)], dns={'blocked': ['ads.lab']}, wan={'order': [2, 1, 3]},
+                rules=[rule(1, 'vpn', tunnels=[1, 2]), rule(2, 'preferred', 2)], dns={'blocked': ['ads.lab']},
+                wan={'order': [2, 1, 3], 'shape': [{'downKbit': 60000, 'upKbit': 30000, 'downMinKbit': 0, 'upMinKbit': 0}, None, None]},
                 firewall={'blocks': [], 'forwards': [{'wan': 1, 'protocol': 'tcp', 'port': 8080, 'device': 2, 'toPort': 46000}]})
     b.set(**old)
     assert b.until(lambda: c.up == [1]) and l.ask() == '10.250.1.2', c.rtt
