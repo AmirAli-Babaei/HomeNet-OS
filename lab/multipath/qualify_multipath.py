@@ -201,8 +201,9 @@ def address_and_port_change(w):
         w.dial(servers=((ECHO4, 46601), (ECHO4, 46602)))
 
         def readdress():
-            cmd('ip', 'address', 'add', new + '/24', 'dev', 'hnw1', ns=GW)
+            # In this order: with the first address of a network the kernel removes the others of it as well.
             cmd('ip', 'address', 'del', old + '/24', 'dev', 'hnw1', ns=GW)
+            cmd('ip', 'address', 'add', new + '/24', 'dev', 'hnw1', ns=GW)
             cmd('ip', 'route', 'replace', 'default', 'via', LAB.wans[0].via4, 'dev', 'hnw1', 'metric', 101, ns=GW)
         r = w.stream(22, [(5, readdress), (13, lambda: nat(mapping(46602)))])
         out = {**brief(r), 'firstLinkAfterNewAddress': w.bytes(r, 0, 9, 12), 'afterNewPort': [w.bytes(r, i, 17, 21) for i in range(3)], 'counters': w.status()['counters']}
@@ -210,8 +211,8 @@ def address_and_port_change(w):
         return out
     finally:
         cmd('nft', 'delete', 'table', 'ip', 'hn_map', ns=NET, check=False)
-        cmd('ip', 'address', 'add', old + '/24', 'dev', 'hnw1', ns=GW, check=False)
         cmd('ip', 'address', 'del', new + '/24', 'dev', 'hnw1', ns=GW, check=False)
+        cmd('ip', 'address', 'add', old + '/24', 'dev', 'hnw1', ns=GW, check=False)
         cmd('ip', 'route', 'replace', 'default', 'via', LAB.wans[0].via4, 'dev', 'hnw1', 'metric', 101, ns=GW, check=False)
 
 
@@ -241,9 +242,12 @@ def inside_wireguard(w):
     ears = [subprocess.Popen(['ip', 'netns', 'exec', GW, 'tcpdump', '-nn', '-l', '-i', d, 'tcp'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for d in DEVICES]
     time.sleep(1)
     r = w.stream(18, [(6, lambda: w.lab.outage(1, True)), (12, lambda: w.lab.outage(1, False))])
-    for e in ears:
-        e.terminate()
-    seen = [x for e in ears for x in e.communicate(timeout=5)[0].splitlines()]
+    # Proof that each ear hears: one plain attempt per uplink, to a port that nobody serves.
+    for d in DEVICES:
+        cmd('python3', '-c', "import socket,sys;s=socket.socket();s.settimeout(1);s.setsockopt(1,25,sys.argv[1].encode());s.connect_ex((sys.argv[2],9))", d, ECHO4, ns=GW)
+    rows = [qualify.captured(e) for e in ears]
+    assert all(any(f'{ECHO4}.9' in x for x in r) for r in rows), ('control: an ear is deaf', rows)
+    seen = [x for r in rows for x in r if f'{ECHO4}.9' not in x]
     out = {**brief(r), 'tcpSeenOutside': seen[:6], 'perLink': [w.bytes(r, i, 0, 18) for i in range(3)]}
     assert r['intact'] and r['longestGapSeconds'] < 6 and all(x > 100000 for x in out['perLink']) and not seen, out
     return out
@@ -301,6 +305,7 @@ def ip_packets_through_the_stream(w):
             assert run.poll() is None and time.monotonic() < end, log.read_text()[-600:]
             time.sleep(.2)
         return run
+    cmd('modprobe', 'tun')
     ready(NET, 'server', 'hntun', '127.0.0.1', 46510)
     w.serve(target=46510)
     w.dial(port=46510)

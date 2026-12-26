@@ -145,6 +145,7 @@ class Path:
         self.got, self.told, self.echo = 0, 0, None        # bytes from the peer, what it knows of them, and its last ping
         self.sent, self.arrived, self.rate, self.rtt, self.since = 0, 0, 0.0, None, now
         self.ended, self.timer, self.late = False, None, False  # a confirmation that waits a moment for more to confirm
+        self.repeat = False  # say again how far the stream has come
 
     def hurry(self):
         self.timer, self.late = None, True
@@ -189,6 +190,7 @@ class Session:
         # From the peer: the next byte in order, early chunks, chunks in order, bytes taken by the application.
         self.expect, self.held, self.end, self.ready, self.given = 0, {}, None, collections.deque(), 0
         self.edge, self.acked, self.ack_due, self.ack_timer = LEAST_WINDOW, 0, False, None
+        self.said = None  # the last confirmation
         self.in_done = self.peer_done = self.closed = self.told_end = False
         self.usual = LATE_SECONDS  # seconds from sending a chunk to its confirmation, smoothed
         self.room, self.data, self.over, self.reason = asyncio.Event(), asyncio.Event(), asyncio.Event(), None
@@ -218,7 +220,10 @@ class Session:
             self.writer.close()
         else:
             # A reset and not an end: the application must not take half of a file for the whole one.
-            self.writer.get_extra_info('socket').setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, LINGER)
+            try:
+                self.writer.get_extra_info('socket').setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, LINGER)
+            except OSError:
+                pass  # the application was first, and its socket is gone; the rest must still be cleared away
             self.writer.transport.abort()
         for p in list(self.paths):
             p.alive = False
@@ -424,7 +429,12 @@ class Session:
         if self.ack_due and (not path.suspect or all(p.suspect for p in self.paths)):
             self.ack_due, self.acked = False, self.given
             self.edge = max(self.edge, self.given + self.budget.window())
-            return b'A', self.given + self.in_done, WINDOW_FIELD.pack(self.edge - self.given)
+            self.said = b'A', self.given + self.in_done, WINDOW_FIELD.pack(self.edge - self.given)
+            return self.said
+        if path.repeat:
+            path.repeat = False
+            if self.said:
+                return self.said
         if self.finished() and not self.ack_due and not path.ended:
             path.ended = True
             return b'Z', 0, b''
@@ -435,7 +445,9 @@ class Session:
             path.told, path.late = path.got, False
             return b'C', path.got, b''
         if now - path.ping >= PING_SECONDS:
-            path.ping = now
+            # The last word on how far the stream has come may have died with another path. If the window was full then,
+            # both ends would wait for each other for ever. So each path repeats it.
+            path.ping, path.repeat = now, True
             self.told_end = False
             return b'P', int(now * 1e6), b''
         if self.queue and path.free():
