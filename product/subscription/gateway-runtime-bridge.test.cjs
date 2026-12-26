@@ -172,17 +172,21 @@ test('HN-N2 contract: unified envelope, RBAC/invalid-role blocking, public candi
   assert.equal(unk.op, 'doesNotExist');
   assert.equal(unk.code, 'UNKNOWN_OPERATION');
 
-  // Verify bridge calls public getEvaluatedCandidates(), never private _candidates()
+  // Verify bridge calls public getEvaluatedCandidates(), never private _candidates() directly
+  const origPub = manager.getEvaluatedCandidates.bind(manager);
+  let publicCalls = 0;
+  manager.getEvaluatedCandidates = (...args) => { publicCalls += 1; return origPub(...args); };
   const origPriv = manager._candidates.bind(manager);
-  let privCalledFromBridge = false;
+  let privCalledDirectlyFromBridge = false;
   manager._candidates = (...args) => {
-    const stack = new Error().stack || '';
-    if (stack.includes('gateway-runtime-bridge.cjs')) privCalledFromBridge = true;
+    const immediateCaller = (new Error().stack || '').split('\n')[2] || '';
+    if (immediateCaller.includes('gateway-runtime-bridge.cjs')) privCalledDirectlyFromBridge = true;
     return origPriv(...args);
   };
   const pol = await gw.dispatch('evaluatePolicy', { deviceId: 'dev1', service: 'gemini', domain: 'api.example.org' }, { role: 'viewer', nowMs: 1000 });
   assert.equal(pol.ok, true);
-  assert.equal(privCalledFromBridge, false);
+  assert.equal(publicCalls, 1);
+  assert.equal(privCalledDirectlyFromBridge, false);
 
   // recordTraffic returns explicit in-memory markers alongside totals
   const rec = await gw.dispatch('recordTraffic', { deviceId: 'dev1', counters: { down4: 100, up4: 50, down6: 0, up6: 0 } }, { role: 'admin', nowMs: 1000 });
