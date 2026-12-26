@@ -126,7 +126,8 @@ async function main() {
     if (!ov1.body.processHealth.anyRunning) throw new Error('OVERVIEW_ANYRUNNING_FALSE');
 
     // 5. Invalid config update rejected; real Xray PID stays alive & passes payload
-    const badUpd = await call('POST', '/api/vpn/dispatch', TOKENS.admin, { op: 'safeConfigUpdate', input: { tunnelId: 't-real', config: { engine: 'xray', config: { invalid: true } } } });
+    const badCfg = { engine: 'xray', config: { inbounds: [{ port: 'not-a-port', protocol: 'vless' }], outbounds: [{ protocol: 'bogus-proto' }] } };
+    const badUpd = await call('POST', '/api/vpn/dispatch', TOKENS.admin, { op: 'safeConfigUpdate', input: { tunnelId: 't-real', config: badCfg } });
     if (badUpd.status !== 422 || !badUpd.body.data.keptRunning) throw new Error(`BAD_UPD_FAIL:${badUpd.status}:${badUpd.body.code}`);
     const proofAfterBad = await stack.processRuntime.verify({ tunnelId: 't-real' });
     if (!proofAfterBad.trafficVerified) throw new Error('LKG_PAYLOAD_LOST');

@@ -175,7 +175,6 @@ function withTimeout(work, ms) {
     timer = setTimeout(() => {
       const e = new Error('OPERATION_TIMEOUT'); e.code = 'OPERATION_TIMEOUT'; reject(e);
     }, ms);
-    if (timer.unref) timer.unref();
   });
   return Promise.race([Promise.resolve().then(work), timeout])
     .finally(() => clearTimeout(timer));
