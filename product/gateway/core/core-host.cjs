@@ -5,6 +5,7 @@ const {parseSubscription}=require('../../subscription/parse.cjs');
 const {filterVlessNodes,sanitizeProfileName,buildProfileImportPayload}=require('../../subscription/core-bridge.cjs');
 const {stripSecrets,containsSecretMaterial,canonicalString,sha256Hex}=require('../backup.cjs');
 const {createVpnRuntimeHost}=require('../vpn-runtime-host.cjs');
+const {resolveVpnRuntimeOptions}=require('../vpn-runtime-startup.cjs');
 const {createPersistentLedger,validateState:validateLedgerState}=require('../persistent-ledger.cjs');
 const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary,SCOPE_FIELDS}=require('../config-backup.cjs');
 const {buildOverview}=require('../overview.cjs');
@@ -666,16 +667,21 @@ function rpc(serial){
 }
 async function start({port=0,options={}}={}){
   const {boot,delay}=require('../../../lab/gateway-qemu/core/vm.cjs');let ready;const up=new Promise(r=>{ready=r;});
-  const vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
-  const request=rpc(vm.serial);
-  await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  const vpn=resolveVpnRuntimeOptions({env:options.env??process.env,existingOptions:options,createStack:options.createVpnStack});
+  const serveOptions={...options,...vpn.options};
+  let vm,request;
+  try{
+    vm=await boot('serve',{persist:true,onLine:l=>{if(l.includes('HN_CORE_READY'))ready();if(/HN_ERROR|Traceback/.test(l))console.error(l);}});
+    request=rpc(vm.serial);
+    await Promise.race([up,vm.exit.then(()=>{throw Error('GUEST_EXITED');}),delay(120000).then(()=>{vm.child.kill();throw Error('GUEST_NOT_READY');})]);
+  }catch(e){try{await vpn.stop();}catch{}throw e;}
   const tokens={admin:crypto.randomBytes(24).toString('hex'),operator:crypto.randomBytes(24).toString('hex'),viewer:crypto.randomBytes(24).toString('hex')};
-  const server=serve(request,tokens,options);await new Promise(r=>server.listen(port,'127.0.0.1',r));
-  const close=async()=>{server.closeAllConnections();server.close();try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
-  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log};
+  const server=serve(request,tokens,serveOptions);await new Promise(r=>server.listen(port,'127.0.0.1',r));
+  const close=async()=>{server.closeAllConnections();server.close();try{await vpn.stop();}catch{}try{await request('shutdown');}catch{}const t=setTimeout(()=>vm.child.kill(),40000);await vm.exit;clearTimeout(t);};
+  return {url:`http://127.0.0.1:${server.address().port}`,tokens,request,close,exit:vm.exit,log:vm.log,vpnRuntime:{mode:vpn.mode}};
 }
 if(require.main===module)start({port:Number(process.env.HN_PORT??0)}).then(s=>{
-  console.log('Panel:',s.url);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
+  console.log('Panel:',s.url);console.log('VPN runtime:',s.vpnRuntime.mode);if(process.env.HOMENET_LEDGER_PATH)console.log('Persistent ledger:',process.env.HOMENET_LEDGER_PATH);else console.log('Ledger: in-memory (set HOMENET_LEDGER_PATH for persistent accounting)');console.log('Admin session key:',s.tokens.admin);console.log('Operator session key:',s.tokens.operator);console.log('Viewer session key:',s.tokens.viewer);
   let closing=false;const end=()=>{if(!closing){closing=true;s.close().then(()=>process.exit(0));}};process.on('SIGINT',end);process.on('SIGTERM',end);
   if(process.env.HN_STDIN_QUIT){process.stdin.on('data',end);}
   s.exit.then(()=>{if(!closing)process.exit(1);});

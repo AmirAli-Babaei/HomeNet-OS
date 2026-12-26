@@ -9,6 +9,10 @@
  * with a clear, itemised error instead of pretending to start when a
  * dependency is missing.
  *
+ * VPN runtime: $HOMENET_VPN_RUNTIME=real activates the real stack
+ *          (runtime-factory.cjs) via core-host start(); unset keeps the
+ *          honest default (process UNAVAILABLE, refresh 501);
+ *          =unavailable removes the bridge. See vpn-runtime-startup.cjs.
  * Options: --port <0-65535>  (default: $HN_PORT or 0 = free port)
  *          --home <dir>      lab state dir (default: $HN_LAB_HOME or
  *                            <repo>/.homenet-lab); config/ and logs/ are
@@ -32,6 +36,7 @@ const REQUIRED_FILES = [
   'product/gateway/core/panel.js',
   'product/gateway/core/panel-i18n.js',
   'product/gateway/backup.cjs',
+  'product/gateway/vpn-runtime-startup.cjs',
   'product/gateway/config-backup.cjs',
   'product/subscription/parse.cjs',
   'product/subscription/core-bridge.cjs',
@@ -96,6 +101,9 @@ async function main(argv = process.argv.slice(2), { env = process.env, log = con
   let opts;
   try { opts = parseArgs(argv, env); } catch (e) { error(`lab-start: ${e.message}`); error(USAGE); return 2; }
   if (opts.help) { log(USAGE); return 0; }
+  let vpnMode;
+  try { vpnMode = require('./vpn-runtime-startup.cjs').parseVpnRuntimeMode(env); }
+  catch (e) { error(`lab-start: ${e.message}: HOMENET_VPN_RUNTIME must be unset, "real", or "unavailable". Nothing was started.`); return 2; }
 
   const report = checkEnvironment({ root, home: opts.home });
   if (!report.ok) {
@@ -118,7 +126,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, log = con
   const start = startHost ?? require('./core/core-host.cjs').start;
   let session;
   try {
-    session = await start({ port: opts.port });
+    session = await start({ port: opts.port, options: { env } });
   } catch (e) {
     error(`lab-start: lab guest failed to start: ${e.message}`);
     error('No panel is being served. Check the guest/QEMU lab setup; nothing on the host was changed.');
@@ -130,6 +138,7 @@ async function main(argv = process.argv.slice(2), { env = process.env, log = con
       `${new Date().toISOString()} started panel=${session.url} port=${opts.port}\n`);
   } catch { /* log dir is best-effort; the panel is already up */ }
   log(`Panel: ${session.url}`);
+  log(`VPN runtime: ${session.vpnRuntime?.mode ?? vpnMode}${vpnMode === 'real' ? ' (real stack; tunnels start only via the panel/API)' : vpnMode === 'unavailable' ? ' (bridge removed, UNAVAILABLE)' : ' (process UNAVAILABLE, refresh unsupported)'}`);
   log(`Admin session key: ${session.tokens.admin}`);
   log(`Viewer session key: ${session.tokens.viewer}`);
   log('LAB_ONLY: isolated lab guest, not connected to a real modem. Press Ctrl+C to stop.');
