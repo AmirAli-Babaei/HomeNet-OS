@@ -44,7 +44,7 @@ jobs:
       - name: Run OpenWrt stub unit tests when present
         run: |
           if [ -f product/gateway/core/openwrt/tests/test_openwrt.py ]; then
-            python -B -m unittest product/gateway/core/openwrt/tests/test_openwrt.py
+            python -B -m unittest product/gateway/core/openwrt/tests/test_openwrt.py product/gateway/core/openwrt/tests/test_plan.py
           else
             echo "product/gateway/core/openwrt/tests/test_openwrt.py not present on this branch; skipping."
           fi
