@@ -67,9 +67,11 @@ def multipath_exchange():
         lab.CLIENT_PROGRAM = program
         for ns in reversed(created):
             lab.command('ip', 'netns', 'del', ns, check=False)
-        remaining = lab.command('ip', 'netns', 'list', check=False).stdout.strip()
-        print('HN_N1_OBSERVER_CLEANUP', 'EMPTY' if not remaining else 'FAILED', flush=True)
-        if remaining:
+        listing = lab.command('ip', 'netns', 'list', check=False)
+        remaining = listing.stdout.strip()
+        clean = listing.returncode == 0 and not remaining
+        print('HN_N1_OBSERVER_CLEANUP', 'EMPTY' if clean else 'FAILED', flush=True)
+        if not clean:
             raise RuntimeError('NAMESPACE_CLEANUP_FAILED')
 
 

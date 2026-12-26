@@ -19,3 +19,4 @@
 - `observer-1798292154312.json`: دریافت داده واقعی و مشاهده ۳ subflow از همان fd؛ تشخیص TCP fallback نیز موفق. به علت نبود شاهد payload هر subflow وضعیت UNVERIFIED است. قرارداد و محدودیت ادغام با Xray در `MUSE_OBSERVER_CONTRACT.md` است.
 - `wireguard-1798291097899.json`: تست آماده WireGuard در محیط ایزوله موفق، شامل IPv4/IPv6، قطع tunnel، failover و tcpdump با کنترل مثبت. تنظیمات ویندوز و مودم تغییر نکردند.
 - رگرسیون: `python -B -m unittest discover -s product/gateway/core/tests`: 260 تست، 11 skipped؛ تست‌های هدفمند Node قرارداد و payload: 7 موفق. هیچ نتیجه ناموفق throughput به موفق تغییر داده نشده است.
+- بازآزمایی نهایی کنترل exit code پاک‌سازی: `observer-1798292346793.json` موفق. PR #143 حین این مأموریت خارج از این نوبت در `373cf39` ادغام شد؛ تغییرات تکمیلی به PR پیگیری نیاز دارند.
