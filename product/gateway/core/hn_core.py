@@ -302,9 +302,10 @@ class Core:
         # src_valid_mark must stay 0: with TPROXY marks the client's address would be
         # looked up in the tunnel's "local default" table and dropped as a martian.
         cmd('sysctl', '-qw', 'net.ipv4.ip_forward=1', 'net.ipv6.conf.all.forwarding=1', 'net.ipv4.conf.all.rp_filter=0',
-            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
+            'net.ipv4.conf.default.rp_filter=0', 'net.ipv4.conf.all.src_valid_mark=0', 'net.ipv4.conf.all.send_redirects=0', *(['net.mptcp.enabled=1'] if self.p.mptcp else []), ns=n)
         for z in self.p.zones:
-            cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', ns=n)
+            # A redirect would tell the client of a hairpin to go to the device directly, past the translation.
+            cmd('sysctl', '-qw', f'net.ipv4.conf.{z.dev}.rp_filter=0', f'net.ipv4.conf.{z.dev}.send_redirects=0', ns=n)
         if not n:
             self.reclaim()
         for ifb in ('hnifbd', 'hnifbu'):

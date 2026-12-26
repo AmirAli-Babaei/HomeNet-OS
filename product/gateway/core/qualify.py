@@ -1049,6 +1049,58 @@ def _(b):
     return out
 
 
+@check('home_reaches_its_own_forward_by_the_public_address')
+def _(b):
+    """Hairpin: the same address works at home and outside, but opens nothing that policy closes."""
+    c, l = b.core, b.lab
+    l.spawn(LAN, 'python3', '-u', '-c', ECHO, A)
+    time.sleep(.4)
+    rows = [{'wan': w, 'protocol': p, 'port': port, 'device': 1, 'toPort': 46000} for w, p, port in ((1, 'tcp', 8080), (2, 'tcp', 8080), (1, 'udp', 8081), (1, 'udp', 53))]
+    two = [device(1, 10), device(2, 11)]
+    home = lambda src=B, dst=W1, kind='tcp', port=8080, **kw: l.ask(src, dst, kind, port, **kw)
+
+    def put(**kw):
+        b.set(**{'devices': two, 'firewall': {'blocks': [], 'forwards': rows}, **kw})
+    b.set(devices=two)
+    assert home() is None, 'control: without a forward there is nothing'
+    put()
+    c.account()
+    before = copy.deepcopy(c.days)
+    out = {'open': [home(), home(A), home(dst=W2), home(kind='udp', port=8081)], 'outside': l.ask('198.18.1.2', W1, 'tcp', 8080, ns=NET),
+           'closed': [home(port=8082), home(dst=W3), home(port=46000), home(C6, 'fd42:6:1::1')], 'guest': home('10.200.1.10', ns=GUEST)}
+    c.account()
+    used = {k: [n - o for n, o in zip(v, before.get(day, {}).get(k, [0, 0]))] for day, e in c.days.items() for k, v in e.items() if k == 'd2'}
+    # A forward of port 53 must not give anybody at home another resolver.
+    b.set(dns={'blocked': ['ads.lab']}, devices=two, firewall={'blocks': [], 'forwards': rows})
+    out['resolver'] = l.lookup('ads.lab', B, W1)
+    put(devices=[device(1, 10), device(2, 11, blocked=True)])
+    out['blockedClient'] = home()
+    put(devices=[device(1, 10, blocked=True), device(2, 11)])
+    out['blockedTarget'] = home()
+    put(firewall={'blocks': [{'device': 2, 'protocol': 'tcp', 'port': 8080, 'destination': None}], 'forwards': rows})
+    out['firewalledClient'] = home()
+    put(wan={'enabled': [False, True, True]})
+    out['disabledWan'] = [home(), home(dst=W2)]
+    if 1 not in c.profiles:
+        c.profile_import(1, 'wg1', l.wireguard(1), [])
+    stop_server = ('ip', 'link', 'set', 'hnsw1', 'down')
+    cmd(*stop_server, ns=NET)
+    try:
+        # The tunnel never comes up. A device that needs it stays off the internet; what is at home stays at home.
+        put(vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(2, 'vpn', tunnels=[1])])
+        out['vpnClient'] = [home(), l.ask(B), l.lookup(src=B, server=W1)]
+        put(vpn={'tunnels': [{'id': 1, 'enabled': True, 'bond': False}]}, rules=[rule(1, 'vpn', tunnels=[1])])
+        out['vpnTarget'] = home()
+    finally:
+        cmd('ip', 'link', 'set', 'hnsw1', 'up', ns=NET)
+        b.set()
+    gate = '10.200.0.1'
+    assert out == {'open': [gate] * 4, 'outside': '198.18.1.2', 'closed': [None] * 4, 'guest': None, 'resolver': 'RCODE3', 'blockedClient': None, 'blockedTarget': None,
+                   'firewalledClient': None, 'disabledWan': [None, gate], 'vpnClient': [gate, None, None], 'vpnTarget': None}, out
+    assert not any(any(v) for v in used.values()), ('traffic at home counted as internet use', used)
+    return out
+
+
 @check('path_needs_a_resolver_that_answers')
 def _(b):
     # An error reply proves that something answers, not that names resolve on this path.
