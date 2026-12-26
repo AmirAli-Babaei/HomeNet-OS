@@ -13,7 +13,7 @@ import math
 
 class CakeAutorate:
     def __init__(self, *, min_kbit, max_kbit, initial_kbit=None, delay_threshold_ms=20.0,
-                 down_factor=0.80, up_factor=1.05, high_load_ratio=0.50, offload_active=False):
+                 down_factor=0.80, up_factor=1.05, high_load_ratio=0.50, offload_active=False, hold_rounds=0):
         if type(min_kbit) is not int or type(max_kbit) is not int or min_kbit < 64 or max_kbit < min_kbit:
             raise ValueError('INVALID_RATE_BOUNDS')
         if initial_kbit is None:
@@ -29,6 +29,9 @@ class CakeAutorate:
         self.high_load_ratio = float(high_load_ratio)
         self.offload_active = bool(offload_active)
         self.baseline_rtt_ms = None
+        # The rate that filled the queue last time. For hold_rounds samples growth stops just below it;
+        # without this the rate would saw up and down around the capacity of the line.
+        self.hold_rounds, self.held, self.knee = hold_rounds, 0, None
 
     def step(self, *, rtt_ms, load_kbit):
         """Process one sample and return the new shaping decision."""
@@ -60,15 +63,21 @@ class CakeAutorate:
         delta = rtt - self.baseline_rtt_ms
         high_load = load_kbit >= self.rate_kbit * self.high_load_ratio
 
-        if delta > self.delay_threshold_ms and high_load:
+        # Delay is judged against the least rate, not the present one: when a mobile link drops to a
+        # third, the traffic that still gets through is far below the present rate.
+        if delta > self.delay_threshold_ms and load_kbit >= self.min_kbit * self.high_load_ratio:
             next_rate = max(self.min_kbit, int(self.rate_kbit * self.down_factor))
             action = 'shrink' if next_rate < self.rate_kbit else 'at_min'
+            self.knee, self.held = self.rate_kbit, self.hold_rounds
             self.rate_kbit = next_rate
             # Move baseline slightly up on sustained congestion so it never locks low forever.
             self.baseline_rtt_ms = self.baseline_rtt_ms * 0.99 + rtt * 0.01
         elif high_load and delta <= self.delay_threshold_ms * 0.5:
             next_rate = min(self.max_kbit, int(max(self.rate_kbit + 64, self.rate_kbit * self.up_factor)))
-            action = 'grow' if next_rate > self.rate_kbit else 'at_max'
+            if self.held:
+                self.held -= 1
+                next_rate = max(self.rate_kbit, min(next_rate, int(self.knee * 0.95)))
+            action = 'grow' if next_rate > self.rate_kbit else 'at_max' if next_rate == self.max_kbit else 'hold'
             self.rate_kbit = next_rate
             if rtt < self.baseline_rtt_ms:
                 self.baseline_rtt_ms = self.baseline_rtt_ms * 0.7 + rtt * 0.3

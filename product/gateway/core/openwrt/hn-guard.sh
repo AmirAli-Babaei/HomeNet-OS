@@ -49,10 +49,12 @@ clean() {
   for x in $sets HN_PORTS; do ipset destroy "$x" 2>/dev/null; done
   for d in /sys/class/net/*; do
     d=${d##*/}
+    # Our queue on an uplink, by its handle; the kernel then puts its default one back.
+    tc qdisc show dev "$d" root 2>/dev/null | grep -q ' 4e1: ' && tc qdisc del dev "$d" root
     # Before the links: a redirect to a missing device drops everything on the LAN.
     { tc filter show dev "$d" ingress; tc filter show dev "$d" egress; } 2>/dev/null | grep -q hnifb && tc qdisc del dev "$d" clsact
   done
-  for d in hnifbd hnifbu hnwg1 hnwg2 hnwg3 hnwg4 hnwg5 hnwg6 hnwg7 hnwg8; do ip link del "$d" 2>/dev/null; done
+  for d in hnifbd hnifbu hnwg1 hnwg2 hnwg3 hnwg4 hnwg5 hnwg6 hnwg7 hnwg8 hnifbw1 hnifbw2 hnifbw3 hnifbw4 hnifbw5 hnifbw6 hnifbw7 hnifbw8; do ip link del "$d" 2>/dev/null; done
   for f in -4 -6; do
     # A rule is ours only if priority, kind and table all match; mwan3 or netifd may share a priority.
     ip $f rule show | awk '

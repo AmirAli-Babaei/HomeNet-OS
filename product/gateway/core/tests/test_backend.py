@@ -34,6 +34,7 @@ class FakeKernel:
     def __init__(self):
         self.t = {f: {t: {c: [] for c in chains} for t, chains in BUILTIN.items()} for f in (4, 6)}
         self.sets, self.links, self.rules, self.routes = {}, set(), [], []
+        self.bytes = {f'hnw{i}': 0 for i in (1, 2, 3)}
         self.fail, self.log = lambda argv, text: False, []
 
     def __call__(self, *args, ns=None, input=None, check=True, timeout=15):
@@ -94,6 +95,8 @@ class FakeKernel:
 
     def ip(self, argv, _):
         fam, a = (argv[1], argv[2:]) if argv[1] in ('-4', '-6') else ('', argv[1:])
+        if a == ['-j', '-s', 'link']:
+            return json.dumps([{'ifname': d, 'stats64': {'rx': {'bytes': n}, 'tx': {'bytes': n}}} for d, n in self.bytes.items()])
         if a[:2] == ['link', 'add']:
             if a[2] in self.links:
                 raise RuntimeError('File exists')
