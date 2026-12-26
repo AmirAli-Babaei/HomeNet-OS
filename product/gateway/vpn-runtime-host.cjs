@@ -65,8 +65,10 @@ const VPN_OPS = Object.freeze({
   safeConfigUpdate: 'admin', rollbackTunnel: 'admin',
   recordTraffic: 'admin', getTrafficAccounting: 'viewer',
   evaluatePolicy: 'viewer',
-  getPolicyConflicts: 'viewer', compilePolicy: 'viewer',
-  getGroupStatus: 'viewer', getRuntimeTelemetry: 'viewer',
+  // AGY #153 contract ops (viewer; bridge may not implement them yet,
+  // dispatch then honestly surfaces the bridge error as UNAVAILABLE).
+  getRuntimeTelemetry: 'viewer', getPolicyConflicts: 'viewer',
+  compilePolicy: 'viewer', getGroupStatus: 'viewer',
 });
 const READ_OPS = Object.freeze(Object.keys(VPN_OPS).filter((o) => VPN_OPS[o] === 'viewer'));
 // Admin ops mutate subscription/runtime/ledger state -> single lock.
@@ -428,12 +430,7 @@ function createVpnRuntimeHost(options = {}) {
     if (runtime && typeof runtime.statusAll === 'function') {
       try {
         const all = runtime.statusAll();
-        // Registered-but-empty: no tunnel process exists, so the process
-        // plane is UNAVAILABLE (registration flag still reports true).
-        if (Array.isArray(all)) {
-          tunnels = all;
-          provenance = all.length ? (isMock(runtime) ? 'MOCK' : 'LAB') : 'UNAVAILABLE';
-        }
+        if (Array.isArray(all)) { tunnels = all; provenance = isMock(runtime) ? 'MOCK' : 'LAB'; }
       } catch { tunnels = null; }
     }
     if (tunnels === null && Array.isArray(bridgeTunnels)) {

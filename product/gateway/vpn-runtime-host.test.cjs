@@ -129,7 +129,11 @@ test('RBAC mirror: viewer/operator cannot write, unknown op 404, FA messages', a
   const bad = await host.dispatch('nope', {}, admin);
   assert.equal(bad.http, 404);
   assert.equal(bad.body.code, 'UNKNOWN_OPERATION');
+  // 23 prior ops + 4 AGY #153 viewer ops (telemetry/conflicts/compile/groups).
   assert.equal(Object.keys(VPN_OPS).length, 27);
+  for (const op of ['getRuntimeTelemetry', 'getPolicyConflicts', 'compilePolicy', 'getGroupStatus']) {
+    assert.equal(VPN_OPS[op], 'viewer', op);
+  }
 });
 
 test('refresh without fetcher -> 501 FETCHER_REQUIRED (core-host contract)', async () => {
