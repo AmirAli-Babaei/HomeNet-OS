@@ -224,5 +224,7 @@ def migrate(old):
 
 
 def in_hours(hours, hour):
+    if hour is None:  # the time is not known: only a device without a schedule passes
+        return hours == [0, 24]
     start, end = hours
     return start <= hour < end if start < end else hour >= start or hour < end
