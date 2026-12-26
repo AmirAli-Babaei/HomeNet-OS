@@ -9,6 +9,8 @@ const {resolveVpnRuntimeOptions}=require('../vpn-runtime-startup.cjs');
 const {createPersistentLedger,validateState:validateLedgerState}=require('../persistent-ledger.cjs');
 const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extractBackupConfig,mergePreservedSecrets,validateGatewayConfig,redactSecrets,checkBackupCompatibility,summarizeConfigHistory,devicePolicySummary,SCOPE_FIELDS}=require('../config-backup.cjs');
 const {buildOverview}=require('../overview.cjs');
+const {buildInternetCenter,validatePolicySet,previewPolicyChange}=require('../control-center.cjs');
+const {buildTrafficCenter}=require('../traffic-center.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
 const {validateBondingStatus,createUnknownBondingStatus}=require('../bonding-contract.cjs');
 const {bondingDisplay}=require('../observer-bonding.cjs');
@@ -87,7 +89,7 @@ function validatePersistentState(ps){
   if(digest!==ps.sha256&&rawDigest!==ps.sha256)return bad(['PERSISTENT_DIGEST_MISMATCH']);
   return {ok:true,errors:[],state,seq:state.seq,devices:Object.keys(state.devices).length};
 }
-const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/usability-view.js':['usability-view.js','text/javascript; charset=utf-8']};
+const assets={'/':['panel.html','text/html; charset=utf-8'],'/panel.css':['panel.css','text/css; charset=utf-8'],'/panel-i18n.js':['panel-i18n.js','text/javascript; charset=utf-8'],'/panel.js':['panel.js','text/javascript; charset=utf-8'],'/usability-view.js':['usability-view.js','text/javascript; charset=utf-8'],'/control-view.js':['control-view.js','text/javascript; charset=utf-8']};
 // Route -> [operation, role, accepted fields]. Nothing else is ever forwarded.
 const routes={
   'GET /api/status':['status','viewer',[]],
@@ -142,7 +144,82 @@ const routes={
   'GET /api/health':['health','viewer',[]],
   'GET /api/modem':['modem','viewer',[]],
   'GET /api/errors':['errors','viewer',[]],
+  'GET /api/control/internet':['control-internet','viewer',[]],
+  'GET /api/control/traffic':['control-traffic','viewer',[]],
+  'POST /api/control/policy/preview':['control-policy-preview','operator',['rules','revision']],
+  'POST /api/control/policy/validate':['control-policy-validate','operator',['rules','revision']],
 };
+// --- Control centre adapters (control-center.cjs / traffic-center.cjs) ---
+// No parallel state: internet/traffic/policy views are built per-request
+// from the SAME active config (backend status) and the SAME persistent
+// ledger the accounting endpoints use. Schema-2 ids are numeric; the
+// control modules use string ids, mapped once here: WAN n -> "wan<n>",
+// device/group id -> "<id>", tunnel n -> "vpn<n>". The mapping is returned
+// as `refs` so clients never have to guess it.
+const plainObj=v=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
+const WAN_VIEW=[['5G (D5H)','cellular'],['فیبر','fiber'],['DSL','dsl']];
+function controlRefs(config){
+  const ids=(list,prefix='')=>Array.isArray(list)?list.filter(x=>plainObj(x)&&(typeof x.id==='number'||typeof x.id==='string')).map(x=>prefix+x.id):[];
+  const wan=config?.wan;const count=plainObj(wan)?Math.max(...['order','enabled','weights'].map(k=>Array.isArray(wan[k])?wan[k].length:0),0):0;
+  return {wanIds:Array.from({length:count},(_,i)=>'wan'+(i+1)),
+    deviceIds:ids(config?.devices),groupIds:ids(config?.groups),
+    vpnIds:ids(config?.vpn?.tunnels,'vpn')};
+}
+// Schema-2 wan{mode,order,enabled,weights} -> control-center multiwan
+// input, plus the guest's WAN observations. Guest status carries no
+// observedAt, so observations stay STALE (never LIVE); a missing wans
+// array leaves every metric UNAVAILABLE. Modes the centre cannot
+// represent (latency/strict) are mapped for ordering only and flagged:
+// configuredMode stays authoritative, the mapped mode is a view.
+function internetCenterInput(config,statusResult){
+  const wan=config?.wan;if(!plainObj(wan))return null;
+  const order=Array.isArray(wan.order)?wan.order:[];
+  const enabled=Array.isArray(wan.enabled)?wan.enabled:[];
+  const weights=Array.isArray(wan.weights)?wan.weights:[];
+  const count=Math.max(order.length,enabled.length,weights.length);
+  if(!count)return null;
+  const configuredMode=typeof wan.mode==='string'?wan.mode:null;
+  const mode=configuredMode==='strict'?'single':configuredMode==='latency'?'failover':configuredMode;
+  const wans=Array.from({length:count},(_,i)=>{
+    const n=i+1,rank=order.indexOf(n);
+    return {id:'wan'+n,name:WAN_VIEW[i]?.[0]??('WAN '+n),type:WAN_VIEW[i]?.[1]??'other',
+      enabled:enabled[i]!==false,priority:rank>=0?rank+1:n,
+      weight:Number.isInteger(weights[i])&&weights[i]>0?weights[i]:1,
+      preferred:rank===0||(rank<0&&i===0)};
+  });
+  const observed=Array.isArray(statusResult?.wans)?statusResult.wans.filter(w=>plainObj(w)&&Number.isInteger(w.id)).map(w=>({
+    id:'wan'+w.id,linkUp:typeof w.healthy==='boolean'?w.healthy:null,
+    health:w.healthy==null?'UNKNOWN':w.healthy?'HEALTHY':'DOWN',
+    latencyMs:Number.isFinite(w.rttMs)?w.rttMs:null,
+    counters:{rxBytes:Number.isSafeInteger(w.rxBytes)?w.rxBytes:null,
+      txBytes:Number.isSafeInteger(w.txBytes)?w.txBytes:null}})):undefined;
+  return {input:{multiwan:{mode,wans},wanStates:observed},configuredMode,
+    modeApproximated:mode!==configuredMode};
+}
+// Current policy rules derived from the active config's schema-2 rules
+// ({device,action,wan,tunnels,protocol,port}); preview diffs/rollback
+// are always against this server truth, never client-supplied "current".
+function currentPolicyRules(config){
+  if(!Array.isArray(config?.rules))return [];
+  return config.rules.filter(plainObj).map((r,i)=>({
+    id:'rule-'+(i+1),priority:100+i*10,
+    match:{deviceId:r.device==null?null:String(r.device),
+      protocol:typeof r.protocol==='string'?r.protocol:null,
+      port:Number.isInteger(r.port)?r.port:null},
+    action:r.action==='vpn'
+      ?{vpnId:Array.isArray(r.tunnels)&&r.tunnels.length?'vpn'+r.tunnels[0]:null}
+      :{wanId:Number.isInteger(r.wan)?'wan'+r.wan:null}}));
+}
+const POLICY_ERROR_FA={
+  INVALID_RULES:'قواعد سیاست باید یک فهرست باشند.',TOO_MANY_RULES:'تعداد قواعد از سقف مجاز بیشتر است.',
+  DUPLICATE_RULE_ID:'دو قاعده شناسهٔ یکسان دارند.',SAME_PRIORITY_CONTRADICTION:'دو قاعده با اولویت یکسان برای یک مقصد، اقدام متناقض دارند.',
+  FIREWALL_CONFLICT:'قواعد با فایروال تعارض دارند.',SHADOWED:'این قاعده زیر سایهٔ قاعدهٔ دیگری است و هرگز اجرا نمی‌شود.',DUPLICATE_RULE:'این قاعده تکراری است.',REDUNDANT:'این قاعده زائد است و اثری اضافه نمی‌کند.',
+  UNKNOWN_DEVICE:'دستگاه انتخاب‌شده در تنظیمات فعال نیست.',UNKNOWN_GROUP:'گروه انتخاب‌شده در تنظیمات فعال نیست.',
+  UNKNOWN_WAN:'خط انتخاب‌شده در تنظیمات فعال نیست.',UNKNOWN_VPN:'تونل انتخاب‌شده در تنظیمات فعال نیست.',
+  EMPTY_ACTION:'قاعده باید دست‌کم یکی از خط، VPN، DNS، QoS یا فایروال را مشخص کند.',
+  INVALID_ID:'شناسهٔ قاعده معتبر نیست.',DEVICE_GROUP_MISMATCH:'دستگاه عضو گروه دیگری است.'};
+const faIssues=list=>(Array.isArray(list)?list:[]).map(e=>({...e,
+  messageFa:POLICY_ERROR_FA[e.code??e.kind]??'این مورد معتبر نیست و چیزی اعمال نشد.'}));
 const same=(a,b)=>{const h=x=>crypto.createHash('sha256').update(x).digest();return crypto.timingSafeEqual(h(a),h(b));};
 function role(header,tokens){
   const value=/^Bearer (\S+)$/.exec(header??'')?.[1]??'';let found=null;
@@ -471,6 +548,90 @@ function serve(request,tokens,options={}){
           cellular:defaultCellularStatus(),
         });
         return reply(200,{...ov,role:who});
+      }
+
+// --- Control centre: internet / traffic / policy preview ---
+      // Viewer reads, operator previews/validates; preview is a dry run
+      // (applied:false) against the active config and never mutates it
+      // or the ledger. Backend unreachable -> 503 FA, never fake data.
+      if(op==='control-internet'||op==='control-traffic'
+        ||op==='control-policy-preview'||op==='control-policy-validate'){
+        let a;try{a=await activeConfig();}catch(e){return reply(503,{error:'ACTIVE_CONFIG_UNAVAILABLE'});}
+        const refs=controlRefs(a.config);
+        if(op==='control-internet'){
+          const built=internetCenterInput(a.config,a);
+          if(!built)return reply(200,{ok:false,status:'UNAVAILABLE',provenance:'UNAVAILABLE',
+            labOnly:true,wans:[],bonding:{status:'UNVERIFIED',verified:false},
+            errors:[{code:'WAN_CONFIG_UNAVAILABLE',messageFa:'پیکربندی خط‌های اینترنت در تنظیمات فعال نیست؛ مقداری ساخته نمی‌شود.'}],
+            messageFa:'مرکز اینترنت در دسترس نیست (UNAVAILABLE)؛ پیکربندی خط‌ها در تنظیمات فعال پیدا نشد.',
+            revision:a.revision,pending:isPending(a),refs,role:who});
+          const center=buildInternetCenter(built.input,{now:nowMs()});
+          const enabledWans=center.wans.filter(w=>w.enabled);
+          const provenance=!center.ok||!enabledWans.length?'UNAVAILABLE'
+            :enabledWans.every(w=>w.provenance==='UNAVAILABLE')?'UNAVAILABLE'
+            :enabledWans.some(w=>w.provenance==='UNAVAILABLE')?'PARTIAL':'STALE';
+          return reply(200,{...center,errors:faIssues(center.errors),
+            warnings:[...faIssues(center.warnings),
+              ...(built.modeApproximated?[{code:'MODE_VIEW_APPROXIMATION',
+                messageFa:'روش فعلی خط‌ها در مرکز کنترل معادل دقیق ندارد؛ ترتیب خط‌ها نمایشی است و روش واقعی همان روش تنظیمات است.'}]:[])],
+            status:!center.ok?'UNAVAILABLE':provenance==='UNAVAILABLE'?'UNAVAILABLE':provenance==='PARTIAL'?'PARTIAL':'OK',
+            provenance,configuredMode:built.configuredMode,
+            revision:a.revision,pending:isPending(a),refs,role:who});
+        }
+        if(op==='control-traffic'){
+          const dailyDays=query.dailyDays===undefined?14:Number(query.dailyDays);
+          const monthlyMonths=query.monthlyMonths===undefined?12:Number(query.monthlyMonths);
+          if(!Number.isSafeInteger(dailyDays)||dailyDays<1||dailyDays>366
+            ||!Number.isSafeInteger(monthlyMonths)||monthlyMonths<1||monthlyMonths>36)
+            return reply(400,{error:'INVALID_REQUEST',
+              messageFa:'بازهٔ گزارش مصرف معتبر نیست؛ روزهای روزانه ۱ تا ۳۶۶ و ماه‌های ماهانه ۱ تا ۳۶ است.'});
+          // Whitelisted config subset only; WAN/VPN counter planes have
+          // no accounted source here, so they stay UNAVAILABLE rather
+          // than reusing raw guest counters as period usage.
+          const pick=(list,fields)=>Array.isArray(list)?list.filter(plainObj)
+            .map(x=>Object.fromEntries(fields.filter(f=>x[f]!==undefined).map(f=>[f,x[f]]))):[];
+          const center=buildTrafficCenter({config:{
+              devices:pick(a.config.devices,['id','name','group','dailyBytes','monthlyBytes']),
+              groups:pick(a.config.groups,['id','name','dailyBytes','monthlyBytes']),
+              wan:plainObj(a.config.wan)?{mode:a.config.wan.mode,order:a.config.wan.order,
+                weights:a.config.wan.weights,enabled:a.config.wan.enabled}:undefined,
+              vpn:{tunnels:pick(a.config.vpn?.tunnels,['id','enabled','bond'])}},
+            ledger:ledger??null,nowMs:nowMs(),dailyDays,monthlyMonths});
+          if(!center.ok)return reply(503,{error:center.error??'SERVICE_UNAVAILABLE',
+            status:'UNAVAILABLE',degraded:true,accounting:ledgerInfo(who),
+            messageFa:'مرکز مصرف در دسترس نیست (UNAVAILABLE)؛ مصرفی ساخته یا صفر فرض نمی‌شود.',
+            revision:a.revision,role:who});
+          return reply(200,{...center,accounting:ledgerInfo(who),
+            provenance:ledger?'persistent-ledger':'UNAVAILABLE',
+            noteFa:ledger?'مصرف از دفتر حسابداری پایدار خوانده شده است؛ خط و VPN صفحهٔ جدا هستند و به مجموع دستگاه‌ها اضافه نمی‌شوند.'
+              :'دفتر حسابداری پایدار پیکربندی نشده است؛ مصرف در دسترس نیست (UNAVAILABLE) و صفر فرض نمی‌شود.',
+            revision:a.revision,pending:isPending(a),refs,role:who});
+        }
+        // Policy preview/validate (operator+; viewer already refused).
+        if(!Array.isArray(input.rules))return reply(400,{error:'INVALID_REQUEST',
+          messageFa:'قواعد سیاست باید به‌صورت فهرست (rules) ارسال شوند؛ چیزی اعمال نشد.'});
+        if(Object.hasOwn(input,'revision')){
+          if(!Number.isInteger(input.revision)||input.revision<0)
+            return reply(400,{error:'INVALID_REQUEST',messageFa:'شمارهٔ نسخهٔ تنظیمات معتبر نیست؛ چیزی اعمال نشد.'});
+          if(input.revision!==a.revision)return reply(409,{error:'REVISION_CONFLICT',currentRevision:a.revision});
+        }
+        const ctx={...refs,primaryWanId:refs.wanIds[0]??null};
+        if(op==='control-policy-validate'){
+          const v=validatePolicySet(input.rules,ctx);
+          logAudit('control-policy-validate',who,{revision:a.revision,ok:v.ok});
+          return reply(v.ok?200:422,{...(v.ok?{}:{error:'VALIDATION_FAILED'}),
+            ok:v.ok,applied:false,dryRun:true,errors:faIssues(v.errors),
+            warnings:faIssues(v.warnings),conflicts:faIssues(v.conflicts),
+            value:v.value,revision:a.revision,refs,role:who});
+        }
+        const current=currentPolicyRules(a.config);
+        const prev=previewPolicyChange(current,input.rules,ctx);
+        logAudit('control-policy-preview',who,{revision:a.revision,ok:prev.ok});
+        return reply(prev.ok?200:422,{...(prev.ok?{}:{error:'VALIDATION_FAILED'}),
+          ...prev,errors:faIssues(prev.errors),warnings:faIssues(prev.warnings),
+          conflicts:faIssues(prev.conflicts),currentRules:current,
+          noteFa:'پیش‌نمایش خشک است؛ چیزی اعمال یا ذخیره نشد و برنامهٔ بازگشت (Rollback) فقط طرح است.',
+          revision:a.revision,pending:isPending(a),refs,role:who});
       }
 
       // --- HN-N3 VPN integration: AGY bridge via vpn-runtime-host ---
