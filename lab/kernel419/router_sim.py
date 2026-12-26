@@ -320,7 +320,7 @@ def event_without_a_change_keeps_connections(s):
 
 def queues():
     """Our queue on the first uplink, the redirect of what arrives there, and the device behind it."""
-    return ('4e1:' in cmd('tc', 'qdisc', 'show', 'dev', 'hnw1', 'root'), 'hnifbw1' in cmd('tc', 'filter', 'show', 'dev', 'hnw1', 'ingress', check=False).stdout, Path('/sys/class/net/hnifbw1').exists())
+    return ('4e1:' in cmd('tc', 'qdisc', 'show', 'dev', 'hnw1', 'root'), 'hnifbw1' in cmd('tc', 'filter', 'show', 'dev', 'hnw1', 'ingress', check=False).stdout, cmd('ip', 'link', 'show', 'hnifbw1', check=False).returncode == 0)
 
 
 @test
@@ -347,6 +347,8 @@ def disable_brings_everything_back(s):
     # Another program's rule at one of the same priorities must stay.
     foreign = ('pref', 70, 'fwmark', '0x100/0xf00', 'lookup', 101)
     cmd('ip', 'rule', 'add', *foreign)
+    # The core gets no chance to tidy up: hn-guard.sh has to do it alone.
+    os.kill(int(PID.read_text()), signal.SIGKILL)
     p = run(SETUP, 'disable')
     assert cmd('ip', 'rule', 'show', 'pref', 70).split()[3:5] == ['fwmark', '0x100/0xf00'], p.stdout
     cmd('ip', 'rule', 'del', *foreign)
@@ -366,6 +368,7 @@ def main():
     failed = []
     try:
         lab.start()
+        cmd('mount', '-t', 'sysfs', 'sys', '/sys')  # hn-guard.sh reads /sys/class/net, which belongs to the network it was mounted in
         assert not list(Path('/etc/init.d').glob('homenet*'))
         for d in (STUBS, S / 'procd'):
             d.mkdir(parents=True)

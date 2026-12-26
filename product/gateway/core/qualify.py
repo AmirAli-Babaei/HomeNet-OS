@@ -1048,7 +1048,8 @@ def kernel_state(c):
         rows += cmd('ip', fam, 'rule', 'show', ns=GW).splitlines()
         rows += sorted(x for x in cmd('ip', fam, 'route', 'show', 'table', 'all', ns=GW).splitlines() if re.search(r'table 1\d\d\b', x))
     for dev in ('hnlan', 'hnguest', 'hnifbd', 'hnifbu', 'hnw1', 'hnw2', 'hnw3'):
-        rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()]
+        rows += [f'{dev} {x}' for kind in ('qdisc', 'class') for x in cmd('tc', kind, 'show', 'dev', dev, ns=GW).splitlines()
+                 if not x.startswith(('class fq_codel', 'class cake'))]  # those are the flows of this moment
         rows += [f'{dev} {side} {re.sub("(fh|handle) [0-9a-fx:]+|index [0-9]+", "", x)}' for side in ('ingress', 'egress', 'root') for x in cmd('tc', 'filter', 'show', 'dev', dev, side, ns=GW, check=False).stdout.splitlines()]
     rows += [x.split(':')[1].strip() for x in cmd('ip', '-o', 'link', 'show', ns=GW).splitlines()]
     rows += [f'dns{tid} {(hn_core.RUN / f"dns{tid}.conf").read_text()} running={p.poll() is None}' for tid, p in sorted(c.dns.items())]
