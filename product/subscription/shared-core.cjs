@@ -436,20 +436,41 @@ class SharedCoreManager {
 
   async stopAll() {
     const tasks = [];
+    const failed = [];
+    let stopped = 0;
     for (const core of this.sharedCores.values()) {
       if (core.handle) {
         const h = core.handle;
         core.handle = null;
         core.pid = null;
         core.state = 'STOPPED';
-        tasks.push(Promise.resolve().then(() => h.stop()));
+        tasks.push(
+          Promise.resolve()
+            .then(() => h.stop())
+            .then(() => { stopped += 1; })
+            .catch(() => { failed.push(core.coreId); }),
+        );
       } else {
         core.state = 'STOPPED';
       }
     }
-    if (this.dedicated) tasks.push(this.dedicated.stopAll());
-    const settled = await Promise.allSettled(tasks);
-    return { ok: settled.every((r) => r.status === 'fulfilled') };
+    let dedicatedRes = { ok: true, stopped: 0, failed: [] };
+    if (this.dedicated) {
+      tasks.push(
+        Promise.resolve()
+          .then(() => this.dedicated.stopAll())
+          .then((res) => { dedicatedRes = res || dedicatedRes; })
+          .catch(() => { dedicatedRes = { ok: false, stopped: 0, failed: ['dedicated'] }; }),
+      );
+    }
+    await Promise.allSettled(tasks);
+    const allFailed = [...failed, ...(Array.isArray(dedicatedRes.failed) ? dedicatedRes.failed : [])];
+    const totalStopped = stopped + (Number.isInteger(dedicatedRes.stopped) ? dedicatedRes.stopped : 0);
+    return {
+      ok: allFailed.length === 0 && dedicatedRes.ok !== false,
+      stopped: totalStopped,
+      failed: allFailed,
+    };
   }
 
   telemetry() {

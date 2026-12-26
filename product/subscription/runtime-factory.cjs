@@ -336,7 +336,13 @@ function createRealVpnStack({
     stopAll: async () => {
       const schedRes = refreshScheduler ? refreshScheduler.stop() : { ok: true };
       const sharedRes = await sharedCoreManager.stopAll();
-      return { ok: Boolean(schedRes.ok && sharedRes.ok), schedulerStopped: Boolean(schedRes.ok), sharedAndDedicatedStopped: Boolean(sharedRes.ok) };
+      return {
+        ok: Boolean(schedRes.ok && sharedRes.ok),
+        stopped: sharedRes.stopped,
+        failed: sharedRes.failed,
+        schedulerStopped: Boolean(schedRes.ok),
+        sharedAndDedicatedStopped: Boolean(sharedRes.ok),
+      };
     },
   });
 }
