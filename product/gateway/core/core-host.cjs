@@ -10,6 +10,7 @@ const {configDigest,createAuthoritativeBackup,previewAuthoritativeBackup,extract
 const {buildOverview}=require('../overview.cjs');
 const {validateMultiWanConfig}=require('../multiwan.cjs');
 const {validateBondingStatus,createUnknownBondingStatus}=require('../bonding-contract.cjs');
+const {bondingDisplay}=require('../observer-bonding.cjs');
 const {validateDevicesConfig}=require('../devices.cjs');
 const {validateQosConfig}=require('../qos.cjs');
 const {validateQuotaConfig}=require('../quota.cjs');
@@ -186,6 +187,17 @@ function serve(request,tokens,options={}){
       note:'دفتر پایدار پیکربندی شده ولی در دسترس نیست؛ مصرفی به‌عنوان پایدار ثبت نمی‌شود.'};
     return {persistence:'in-memory',resetsOnRestart:true,degraded:false,
       note:'دفتر حسابداری فقط در حافظه است و با ری‌استارت پاک می‌شود.'};
+  };
+  // Bonding display consumes the Codex MPTCP observer contract
+  // (hn_mptcp_observer.observe_socket payload) via observer-bonding.cjs.
+  // Injection only (options.bondingObserver / options.bondingStatus, value
+  // or fn); default is no observer. Status stays UNVERIFIED until a
+  // per-path payload observer proves traffic on distinct WANs.
+  const bondingNow=async()=>{
+    let observer=null,engineStatus=null;
+    try{observer=typeof options.bondingObserver==='function'?await options.bondingObserver():options.bondingObserver??null;}catch{observer={status:'UNVERIFIED',mptcp:null,subflowCount:null,paths:[],reason:'OBSERVER_UNAVAILABLE'};}
+    try{engineStatus=typeof options.bondingStatus==='function'?await options.bondingStatus():options.bondingStatus??null;}catch{engineStatus=null;}
+    return bondingDisplay({engineStatus,observer});
   };
   // --- VPN bridge hosted by vpn-runtime-host (DI fetcher/runtime) ---
   const bridgeOpt=Object.hasOwn(options,'vpnGateway')?options.vpnGateway
@@ -375,7 +387,10 @@ function serve(request,tokens,options={}){
         if(!input.bundle||typeof input.bundle!=='object'||Array.isArray(input.bundle))return reply(400,{error:'INVALID_BUNDLE'});
         try{const a=await activeConfig();const prev=previewAuthoritativeBackup(input.bundle,{config:a.config,revision:a.revision});if(isPending(a)&&Array.isArray(prev.warnings))prev.warnings.push('CONFIRM_PENDING_ACTIVE');
           const ps=Object.hasOwn(input,'persistentState')&&input.persistentState!==null?validatePersistentState(input.persistentState):null;
+          const seqRegression=Boolean(ps&&ps.ok&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
           const persistentState=ps?{included:true,valid:ps.ok,seq:ps.seq,devices:ps.devices,errors:ps.errors,
+            currentSeq:ledger?.seq??null,seqRegression,
+            ...(seqRegression?{warning:'PERSISTENT_SEQ_REGRESSION: restoring an older ledger snapshot; replaying counters recorded after it will recount that interval unless sampleIds are reused'}:{}),
             ledgerAvailable:Boolean(ledger),confidentiality:'local-only',shareable:false}:{included:false};
           if(ps&&!ps.ok){prev.ok=false;prev.errors=[...(prev.errors??[]),...ps.errors];}
           if(ps&&ps.ok&&!ledger&&Array.isArray(prev.warnings))prev.warnings.push('PERSISTENT_LEDGER_UNAVAILABLE');
@@ -429,7 +444,7 @@ function serve(request,tokens,options={}){
         }
         // Config verified; now the persistent ledger. A failure here is
         // a partial restore and is reported as such, never as success.
-        let persistentRestored=false,persistentSeq=null;
+        let persistentRestored=false,persistentSeq=null;const persistentSeqRegression=Boolean(ps&&ledger&&Number.isInteger(ledger.seq)&&ps.seq<ledger.seq);
         if(ps){
           const pr=restorePersistentState(ps);
           if(!pr.ok){
@@ -440,7 +455,7 @@ function serve(request,tokens,options={}){
           persistentRestored=true;persistentSeq=pr.seq;
         }
         logAudit('backup-restore',who,{revision:after.revision,restoredFromRevision:prev.backupRevision,recoveryScope:prev.recoveryScope,secretsPreservedFromActive,persistentRestored,persistentSeq});
-        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
+        return reply(200,{...(r.result??{}),revision:after.revision,restoredFromRevision:prev.backupRevision,secretsPreservedFromActive,confirmationRequired:confirmSeconds>0,confirmSeconds,persistentRestored,persistentSeq,persistentSeqRegression,ledger:ledgerInfo(who),...SCOPE_FIELDS,role:who});
       }
 
       if(op==='overview'){
@@ -449,7 +464,7 @@ function serve(request,tokens,options={}){
         const ov=await buildOverview({
           system:st?{revision:st.revision,pending:Boolean(st.pending),uptimeSec:st.uptimeSec??'UNKNOWN',cpuPct:st.cpuPct??'UNKNOWN',ramPct:st.ramPct??'UNKNOWN',storagePct:st.storagePct??'UNKNOWN'}:null,
           multiwan:Array.isArray(st?.wans)?redactSecrets(st.wans):null,
-          bonding:createUnknownBondingStatus(),
+          bonding:await bondingNow(),
           devices:st?.config?devicePolicySummary(st.config):null,
           vpn:Array.isArray(st?.tunnels)?st.tunnels.map(t=>({id:t.id??null,name:t.name??null,type:t.type??null,healthy:t.healthy??null})) :null,
           cellular:defaultCellularStatus(),
@@ -526,7 +541,7 @@ function serve(request,tokens,options={}){
       }
       if(op==='bonding'){
         const ks=await wanAdapter.getKernelSupport();
-        return reply(200,{...validateBondingStatus(null).value,kernel:ks.kernel??null,
+        return reply(200,{...await bondingNow(),kernel:ks.kernel??null,
           kernelProvenance:ks.provenance??'UNAVAILABLE',
           modes:Object.keys(wanInt.BONDING_MODE_INFO??{}),role:who});
       }
