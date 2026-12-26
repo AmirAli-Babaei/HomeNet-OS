@@ -11,6 +11,7 @@ class Nftables:
     """One atomic transaction for both families. Needs a kernel with nf_tables."""
     def __init__(self, platform, cmd):
         self.p, self.cmd, self.ready, self.intact = platform, cmd, False, True
+        self.made = {}  # {(kind, name)} of the last install, in order
 
     def start(self):
         pass
@@ -33,8 +34,17 @@ class Nftables:
 
     def install(self, config, alive, up, profiles, usage, hour, account):
         account()
-        self.cmd('nft', '-f', '-', ns=self.p.ns, input=hn_render.nft(config, alive, up, profiles, usage, hour, self.p))
-        self.ready = self.intact = True
+        text = hn_render.nft(config, alive, up, profiles, usage, hour, self.p)
+        made = dict.fromkeys(re.findall(r'^(counter|quota|chain) (\S+) ', text, re.M))
+        self.cmd('nft', '-f', '-', ns=self.p.ns, input=self.renew(text, made) if self.ready else text)
+        self.made, self.ready, self.intact = made, True, True
+
+    def renew(self, text, made):
+        """The same policy, but the counters that are still wanted stay. A new table would lose what passes between
+        the reading above and the moment it takes over."""
+        body = ''.join(x for x in text.split(hn_render.NEW_TABLE)[1].splitlines(True) if (m := re.match(r'counter (\S+) ', x)) is None or ('counter', m[1]) not in self.made)
+        gone = [f'delete {kind} inet hn_core {name}\n' for kind in ('chain', 'quota', 'counter') for k, name in self.made if k == kind and (kind != 'counter' or (k, name) not in made)]
+        return 'flush table inet hn_core\n' + ''.join(gone) + body
 
     def spent(self, config, usage):
         return set()  # an nftables quota covers every protocol by itself
