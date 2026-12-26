@@ -39,7 +39,7 @@ jobs:
           fi
 
       - name: Run baseline Python unit tests
-        run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py tests/test_release_report_b18.py tests/test_all_tests_wired_in_ci.py
+        run: python -B -m unittest tests/test_mock_modem_api.py product/quota/test_contract.py tests/test_hnet06_tools.py tests/test_release_report_b18.py tests/test_acceptance_matrix.py tests/test_all_tests_wired_in_ci.py
 
       - name: Run OpenWrt stub unit tests when present
         run: |
